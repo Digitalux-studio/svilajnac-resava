@@ -10,9 +10,9 @@ const unavailable='Soba nije dostupna. Proveri kod i adresu servera.'
 const failed='Server nije mogao da nastavi partiju. Napravite novu sobu.'
 const graceMs=25000, lobbyIdleMs=20*60*1000
 
-// One server owns one match. Socket ownership is separate from the slot so
+// Each instance owns one match. Socket ownership is separate from the slot so
 // a short network change need not replace the player's character with a bot.
-function createRooms({createMatch,air,cars,version}){
+function createRooms({createMatch,air,cars,version,roomCode,onEnd}){
   const clients=new Set()
   let room=null,stopped=false,nextSweep=0
 
@@ -34,7 +34,9 @@ function createRooms({createMatch,air,cars,version}){
   function end(message){
     const old=room
     room=null
-    if(old)for(const p of old.players.values())if(p.client)disconnect(p.client,message)
+    if(!old)return
+    for(const p of old.players.values())if(p.client)disconnect(p.client,message)
+    onEnd?.()
   }
   function send(c,raw,replaceable=false){
     if(!c)return
@@ -84,7 +86,7 @@ function createRooms({createMatch,air,cars,version}){
     if(!validName(m.name))return disconnect(c,'Unesi ispravan nadimak do 18 znakova.')
     if(m.t==='host'&&typeof m.long==='boolean'){
       if(room)return disconnect(c,'Server već ima sobu. Pridruži se pomoću koda ili sačekaj kraj partije.')
-      room={code:newCode(),long:m.long,players:new Map(),changed:now,match:null,latest:null}
+      room={code:roomCode??newCode(),long:m.long,players:new Map(),changed:now,match:null,latest:null}
     }else if(m.t==='join'){
       if(!room||m.code!==room.code)return disconnect(c,unavailable)
       if(room.match)return disconnect(c,'Partija je već počela. Sačekaj sledeću sobu.')
@@ -141,7 +143,7 @@ function createRooms({createMatch,air,cars,version}){
       publish()
     }
   }
-  function accept(ws){
+  function accept(ws,{hello}={}){
     const now=performance.now()
     const c={ws,joined:now,alive:now,ping:now,pongAt:0,credit:90,paid:now,teamAt:0,player:null}
     ws.on('error',()=>{if(clients.has(c))disconnect(c,'',true)})
@@ -162,6 +164,8 @@ function createRooms({createMatch,air,cars,version}){
       if(!m||typeof m.t!=='string'||m.t.length>32)return disconnect(c,'Neispravna poruka.')
       try{receive(c,m,now)}catch{end(failed)}
     })
+    // The public listener already consumed the first frame to route this socket.
+    if(hello)receive(c,hello,now)
   }
   function sweep(now){
     for(const c of clients){
@@ -186,6 +190,7 @@ function createRooms({createMatch,air,cars,version}){
   },50)
   timer.unref()
   function close(){
+    if(stopped)return
     stopped=true
     clearInterval(timer)
     end('Server je ugašen.')
@@ -194,4 +199,4 @@ function createRooms({createMatch,air,cars,version}){
   return {accept,close}
 }
 
-module.exports={createRooms}
+module.exports={createRooms,newCode}
