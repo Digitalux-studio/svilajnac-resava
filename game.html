@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="sr-Latn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#13202b"><meta name="description" content="Istraži Svilajnac u 3D. Vozi pored Mare Resavkinje ili prošetaj kroz Krivu čaršiju na telefonu i računaru.">
+<link rel="icon" href="data:,">
+<title>Svilajnac V21 · Full HD  •  Operacija Resava</title>
+<style>/*FONTS*/
+/*CSS*/</style></head>
+<body>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<symbol id="tuning" viewBox="0 0 24 24"><path d="M3 7h4m5 0h9M3 17h10m5 0h3"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></symbol>
+<symbol id="flag" viewBox="0 0 24 24"><path d="M5 22V3m0 1c5-5 9 4 16 0v11c-7 3-11-5-16 0"/><path d="M10 3v9m6-6v8M5 9c6-5 10 4 16 0"/></symbol>
+<symbol id="walking" viewBox="0 0 24 24"><circle cx="14" cy="3" r="1.86"/><path d="m4 12 2-4 6-1 3 4 4 1m-7-5-2 7 4 3 1 5m-5-8-2 5-4 3"/></symbol>
+<symbol id="car" viewBox="0 0 24 24"><path d="m3 10 3-6h12l3 6 1 2v7H2v-7l1-2Zm0 0h18M5 19v2m14-2v2M5 14h3m8 0h3M2 8H1m21 0h1"/></symbol>
+<symbol id="mission" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></symbol>
+<symbol id="volume" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Zm13-1q4 4 0 8m3-11q7 7 0 14"/></symbol>
+<symbol id="muted" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Zm13 0 6 6m0-6-6 6"/></symbol>
+<symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></symbol>
+<symbol id="location" viewBox="0 0 24 24"><path d="M19.5 10C19.5 16 12 22 12 22S4.5 16 4.5 10a7.5 7.5 0 1 1 15 0Z"/><circle cx="12" cy="10" r="2.3"/></symbol>
+<symbol id="keyb" viewBox="0 0 24 24"><rect x="1" y="5" width="22" height="14" rx="2"/><path d="M5 9h.1m3.4 0h.1m3.4 0h.1m3.4 0h.1m3.4 0h.1M5 12h.1m3.4 0h.1m3.4 0h.1m3.4 0h.1m3.4 0h.1M8 15h8"/></symbol>
+<symbol id="mapicon" viewBox="0 0 24 24"><path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3V6Zm7-3v15m6-12v15"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="m8 4 8 8-8 8"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4"/></symbol>
+</svg>
+<canvas id="screen"></canvas>
+<div id="shade"></div>
+<div id="home" hidden>
+  <div id="stamp"><i></i> SRBIJA <em></em> POMORAVLJE <b>1:1</b> <strong id="stamp21">V21</strong></div>
+  <div id="choices">
+    <div class="logo"><h1><img src="__LOGO12__" width="1500" height="708" alt="Svilajnac — Operacija Resava"></h1></div>
+    <div id="modes">
+     <button class="mode" data-mode="story"><svg><use href="#location"/></svg><span>Život grada<small>Komšijska štafeta  ·  3 priče i finale</small></span><svg><use href="#arrow"/></svg></button>
+     <button class="mode" data-mode="free"><svg><use href="#car"/></svg><span>Slobodna vožnja<small>6 automobila  ·  Istraži Svilajnac</small></span><svg><use href="#arrow"/></svg></button>
+     <button class="mode" data-mode="walk"><svg><use href="#walking"/></svg><span>Šetnja čaršijom<small>12 pečata  ·  15 otvorenih lokala</small></span><svg><use href="#arrow"/></svg></button>
+     <button class="mode" data-mode="mission"><svg><use href="#mission"/></svg><span>Operacija Resava<small>Prekini signal u tri zone i izbegni poteru</small></span><svg><use href="#arrow"/></svg></button>
+     <button class="mode" data-mode="race"><svg><use href="#flag"/></svg><span>Trka na vreme<small>Gradski krug  ·  3,27 km  ·  35 kapija</small></span><svg><use href="#arrow"/></svg></button>
+     <button class="mode" data-mode="disaster"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 2 22 20H2L12 2ZM12 9v5m0 2v1.6"/></svg><span>Disaster<small>Država i gerila  ·  Preživi tri talasa</small></span><svg><use href="#arrow"/></svg></button>
+    </div>
+  </div>
+  <div id="bottom"><button id="homeWalk20" class="link"><svg><use href="#location"/></svg>Kuće · 7</button><button id="detailStart" class="link"><svg><use href="#location"/></svg>45 detalja · 6</button><button id="tourStart" class="link"><svg><use href="#location"/></svg>10 lokacija</button><button class="link help"><svg><use href="#keyb"/></svg> Komande</button><button class="link atlas"><svg><use href="#mapicon"/></svg> Mapa grada</button><button id="streetStart" class="link"><svg><use href="#location"/></svg> 137 ulica · Foto-patrola</button></div>
+  <div id="sceneLabel"><svg><use href="#location"/></svg><span>Mara Resavkinja<small>44.23453° N &ensp;21.19660° E</small></span></div>
+</div>
+<div id="hud" hidden>
+ <div id="danger"></div>
+ <div id="goal"><div class="kicker" id="stage"></div><strong id="task"></strong><span id="sub"></span></div>
+ <div id="score"></div>
+ <button id="pauseBtn" class="icon"><svg><use href="#pause"/></svg></button>
+ <div id="radar"><button class="atlas" aria-label="Prikaži mapu"><canvas width="360" height="360" id="mini"></canvas></button><div id="street"></div></div>
+ <div id="status"><div id="health"><b>+</b><span id="hp">100</span><div id="bar"><div></div></div></div><div id="dash"><div id="tach" hidden><div id="damage12" hidden></div><div id="motorName"></div><div id="rev"><div></div></div></div><div id="speedRow"><div id="stat"></div><div id="gear" hidden></div></div></div></div>
+ <div id="aim"><i></i><i></i><i></i><i></i><b></b></div>
+ <div id="waypoint"><i></i><span></span></div>
+ <div id="storyLine" hidden></div><div id="storyKeys" hidden><button id="next8" data-key="KeyN">N</button><button id="ride8" data-key="KeyL">L</button><button id="quit8" data-key="KeyU">U</button><button data-key="KeyY">Y</button></div><div id="notice"></div><div id="prompt"></div><div id="hold"><div></div></div>
+ <div id="touch"><div id="stick"><i></i></div><div id="pads"><button data-key="KeyB">B</button><button data-key="KeyV">V</button><button data-key="KeyJ">J</button><button data-key="KeyF">F</button><button data-key="KeyE">E</button><button data-key="fire">◉</button><button data-key="Space">↑</button></div></div>
+</div>
+<div id="toolbar" hidden><button id="options" class="icon" aria-label="Podešavanja" title="Podešavanja"><svg><use href="#tuning"/></svg></button><button id="volumeB" class="icon" aria-label="Zvuk" title="Zvuk"><svg><use href="#volume"/></svg></button><button id="full" aria-label="Ceo ekran" title="Ceo ekran" class="icon"><svg><use href="#expand"/></svg></button></div>
+<div id="overlay" hidden>
+ <section hidden id="tourPanel" aria-labelledby="tourTitle">
+   <header><div><div class="kicker">Svilajnac &nbsp; / &nbsp; Slobodna šetnja</div><h2 id="tourTitle">Deset lokacija</h2></div><button class="back" aria-label="Nazad">×</button></header>
+   <div id="tourCards"></div>
+   <footer>Izaberi lokaciju za početak šetnje <span>1 – 9, 0 &nbsp; Izaberi &nbsp; · &nbsp; Esc &nbsp; Nazad</span></footer>
+ </section>
+ <section hidden id="depthPanel" aria-label="Foto-patrola">
+  <header><div><div class="kicker">Svilajnac &nbsp; / &nbsp; 137 ulica</div><h2>Foto-patrola</h2></div><span id="depthCount"></span><button id="depthClose" aria-label="Zatvori">×</button></header>
+  <div id="depthBody">
+   <div><canvas id="depthPlot" width="700" height="500"></canvas>
+    <div class="depthBar"><button id="depthPrev" aria-label="Prethodna tačka">‹</button><input type="range" id="depthMeter" min="0" step="1" aria-label="Položaj u ulici"><button id="depthNext" aria-label="Sledeća tačka">›</button></div>
+   </div>
+   <div id="depthInfo">
+    <select id="depthStreet" aria-label="Ulica"></select>
+    <div id="depthStat"><b id="depthNo"></b><span id="depthDist"></span></div>
+    <div class="kicker" id="depthOrigin"></div><p id="depthNote"></p>
+    <a id="depthRef" target="_blank" rel="noopener noreferrer">Pogledaj na Google Street View ↗</a>
+    <p>Prati žute tačke. Stani u krug i okreni kameru niz ulicu. Miran kadar dobija pečat.</p>
+    <div class="depthActions"><button id="depthGo">Uđi u kadar</button><button id="patrolGo"></button></div>
+    <button hidden id="saveDepth">Sačuvaj poslednju razglednicu ↓</button>
+    <canvas id="postcard" width="1024" height="576" hidden></canvas>
+   </div>
+  </div>
+ </section>
+ <div id="storePanel" hidden>
+   <div class="kicker" id="storeKind"></div>
+   <h2 id="storeName"></h2>
+   <div id="storeStreet"></div>
+   <div id="passport">
+     <div id="passportTitle"></div>
+     <div id="seals"></div>
+     <div id="stampInfo"></div>
+   </div>
+   <button id="storeEnter" class="solid" hidden></button>
+   <span id="interpretation" hidden>Enterijer je umetnička procena.</span>
+   <button id="storeNext" class="solid"></button>
+   <button id="storeClose" class="link">Nastavi šetnju</button>
+   <button id="storeMap" class="link">Prikaži na mapi</button>
+ </div>
+ <div id="pausePanel" class="panel" hidden>
+   <div class="kicker">SVILAJNAC &nbsp; / &nbsp; RESAVA</div>
+   <h2 id="heading">Pauza</h2><p id="detail"></p>
+   <button class="solid" id="resume">Nastavi</button>
+   <button class="solid" id="exitRoom" hidden>Izađi na ulicu</button>
+   <button hidden class="link" id="tourPause">Obilazak · 10 lokacija</button>
+   <button hidden class="link" id="patrolPause">Foto-patrola · 137 ulica</button>
+   <button id="again" class="solid">Počni ponovo</button>
+   <div class="pair"><button class="link help"><svg><use href="#keyb"/></svg> Komande</button><button class="link atlas"><svg><use href="#mapicon"/></svg> Mapa grada</button></div>
+   <button class="link" id="quit">Glavni meni</button>
+ </div>
+ <div id="guide" class="panel" hidden>
+  <div class="kicker">OPERACIJA RESAVA</div><h2>Komande</h2>
+  <p><b>Život grada</b> &ensp; <b>Y</b> razgovor ili radnja, <b>N</b> sledeća priča dok si peške. Pronađi Žućinu lopticu, vrati Ivi tri dodavanja i sačekaj belog goluba. <b>R</b> ponavlja završenu priču. U finalu <b>Y</b> pokreće pešačku štafetu, a <b>L</b> dostavu kolima. <b>U</b> prekida izazov. U kolima <b>N</b> menja auto.</p>
+  <p><b>Disaster</b> • Brani se 120 sekundi. Plavi štit označava saveznike iz Države. Narandžasti trougao označava Gerilu i dronove. Drži levi klik ili <b>Q</b> za impulse iz auta ili peške. Mišem usmeri pogled, <b>F</b> za ulaz i izlaz. Svaki isključen protivnik vraća šest poena štita.</p>
+  <p>U šetnji priđi izlogu i pritisni <b>E</b> za podatke o lokalu. Na mapi izaberi jedan od 15 lokala sa ulazom. <b>E</b> kod pulta, <b>F</b> za izlaz. Za 12 pečata prati <b>G</b>. Za obilazak kuća pritisni <b>7</b>, za prethodnu <b>Shift + 7</b>. Za 45 detalja fasada pritisni <b>6</b>, za prethodni <b>Shift + 6</b>. Za panorame pritisni <b>K</b>, za polja i prugu kreni unazad sa <b>Shift + K</b>. <b>O</b> otvara foto-patrolu, <b>I</b> ide duž ulice, <b>Shift + I</b> nazad, <b>U</b> prekida zadatak. Za obilazak 137 ulica pritisni <b>J</b>, za prethodnu <b>Shift + J</b>. U misiji impulsima isključi dronove pa drži <b>E</b> u žutom krugu.</p>
+  <div id="controls">
+    <span>Hodanje i vožnja</span><b>W A S D</b>
+    <span>Pogled i nišanjenje</span><b>Miš ili strelice</b>
+    <span>Impuls / zum</span><b>Levi / desni klik</b>
+    <span>Punjenje / prekid veze</span><b>R / drži E</b>
+    <span>Lagani hod / sprint / skok</span><b>X / Shift / razmak</b>
+    <span>Ulazak ili izlazak / drugi auto</span><b>F / N</b>
+    <span>Kočnica / ručna / pogled nazad</span><b>S / razmak / C</b>
+    <span>Pozovi ili vrati auto</span><b>V</b>
+    <span>Prvo lice, treće lice, visina</span><b>B</b>
+    <span>Mapa / pauza</span><b>M / Esc ili P</b>
+  </div>
+  <p class="small">U šetnji i slobodnoj vožnji <b>T</b> vodi do sledećeg mesta, <b>Shift + T</b> do prethodnog, a <b>H</b> skriva ili vraća prikaz komandi. Na mapi traži lokal ili kućni broj. <b>Q</b> šalje impuls.</p>
+  <button class="solid back">Nazad</button>
+ </div>
+ <div id="settings" class="panel" hidden>
+   <header class="settings-head">
+    <div><div class="kicker">SVILAJNAC &nbsp; / &nbsp; V21</div><h2>Podešavanja</h2></div>
+    <div class="stats21"><b id="render21"></b><span id="frame21"></span></div>
+   </header>
+   <div class="settings-body">
+    <section>
+     <label id="prikaz21">Prikaz igre</label>
+     <div class="profiles21" role="group" aria-labelledby="prikaz21">
+      <button data-profile="full">Full HD<small>1080p · fiksno</small></button>
+      <button data-profile="eco">Mirni FHD<small>1080p · 30 FPS</small></button>
+      <button data-profile="mobile">Telefon<small>Prema ekranu</small></button>
+      <button data-profile="auto">Dinamički<small>720p – 1080p</small></button>
+      <button data-profile="balanced">720p<small>Fiksno</small></button>
+      <button data-profile="cinema">Filmski<small>Dodatni efekti</small></button>
+     </div>
+     <p class="small" id="budget" aria-live="polite"></p>
+     <label id="fps21">Ograničenje FPS</label>
+     <div class="picker" role="group" aria-labelledby="fps21"><button data-rate="30">30</button><button data-rate="60">60</button><button data-rate="0">Maksimum</button></div>
+    </section>
+    <section>
+     <label>Doba dana</label>
+     <div class="picker"><button data-sky="0">Dan</button><button data-sky="1">Predveče</button><button data-sky="2">Sumrak</button></div>
+     <label>Kolovoz</label>
+     <div class="picker"><button data-rain="0">Suv</button><button data-rain="1">Posle kiše</button></div>
+     <label class="switch"><input type="checkbox" id="film12" checked> Filmske boje iz trejlera</label>
+     <label class="switch"><input type="checkbox" id="portrait" checked> Fokus na sagovornika</label>
+     <label class="switch"><input type="checkbox" id="numbers"> FPS, rezolucija i kilometraža</label>
+    </section>
+   </div>
+   <button class="solid back">Nazad</button>
+ </div>
+  <!--ATLAS-->
+</div>
+<div id="perf" hidden></div>
+<div id="loading"><div><strong>SVILAJNAC</strong><span>Učitavam igru i mapu grada…</span></div></div>
+<script>/*GAME*/</script>
+</body></html>

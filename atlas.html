@@ -1,0 +1,67 @@
+<div id="atlas" hidden aria-label="Mapa Svilajnca" role="dialog" aria-modal="true">
+  <canvas id="big" tabindex="0" aria-label="Interaktivna mapa. Pomeraj strelicama, zumiraj tasterima plus i minus."></canvas>
+  <div class="atlas-side">
+    <div class="atlas-head">
+      <button id="back" class="back" type="button" aria-label="Nazad" title="Nazad (Esc)">
+        <svg viewBox="0 0 24 24"><path d="M20 12H4M11 5l-7 7 7 7"/></svg><span>Nazad</span>
+      </button>
+      <div class="atlas-country">POMORAVLJE <i></i> SRBIJA</div>
+    </div>
+    <div class="atlas-title">Svilajnac</div>
+    <div class="atlas-searchbox">
+      <svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg>
+      <input id="atlasSearch" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="Lokal, adresa ili koordinate" placeholder="Lokal, adresa ili koordinate" aria-controls="atlasResults" role="combobox" aria-expanded="false" aria-autocomplete="list">
+      <button id="atlasClear" type="button" aria-label="Obriši pretragu" hidden><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div id="atlasActive" hidden>
+      <span id="atlasActiveTitle"></span>
+      <button id="atlasStop" type="button" title="Obriši rutu" aria-label="Obriši rutu"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>Obriši rutu</button>
+    </div>
+    <div id="atlasSearchBody">
+      <section id="atlasShortcuts">
+        <header class="atlas-eyebrow">Lokali sa ulazom<button type="button" id="onlyRooms" aria-pressed="false">Prikaži sve</button></header>
+        <div><button data-shop="ex-caffe">Ex Caffe</button><button data-shop="milanovic-kriva-43">Milanović</button><button data-shop="braca-ilic-kriva">Braća Ilić</button></div>
+      </section>
+      <div id="atlasResultsTitle" class="atlas-eyebrow">Mesta u blizini</div>
+      <div id="atlasResults" role="listbox" aria-label="Rezultati"></div>
+    </div>
+    <div id="atlasSelected" hidden>
+      <div class="atlas-eyebrow">
+        <span id="atlasType">Odredište</span>
+        <button id="atlasDrop" aria-label="Poništi izbor" title="Poništi izbor"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+      <div class="atlas-destination" aria-live="polite">
+        <svg viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+        <span id="atlasPlace"></span>
+      </div>
+      <div id="atlasInfo" hidden><span id="atlasAddress"></span> <a id="atlasSource" target="_blank" rel="noopener noreferrer">Izvor ↗</a><small id="atlasAccuracy"></small></div>
+      <div id="atlasDistance"></div>
+      <div id="atlasCoords"><span id="atlasGPS"></span><a target="_blank" rel="noopener noreferrer" id="atlasExternal" title="Otvori obližnju panoramu na Google mapama u novoj kartici">Street View ↗</a></div>
+      <div class="atlas-actions">
+        <button type="button" id="atlasRoute"><svg viewBox="0 0 24 24"><path d="M12 2 2 12l10 10 10-10Z"/><path d="M9 15v-4h6m-2-2 2 2-2 2"/></svg>Ruta</button>
+        <button type="button" id="atlasTravel"><svg viewBox="0 0 24 24"><path d="m4 5 7 7-7 7M13 5l7 7-7 7"/></svg>Brzo putovanje</button>
+        <button type="button" id="atlasVisit" hidden><svg viewBox="0 0 24 24"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3.2"/></svg>Pogled s ulice</button>
+      </div>
+    </div>
+    <div class="atlas-hint" id="atlasHint"></div>
+  </div>
+  <div class="atlas-tools">
+    <div class="atlas-north" aria-label="Sever">N<svg viewBox="0 0 26 35"><path d="M13 1 2 33l11-7Z" fill="currentColor"/><path d="M13 1v25l11 7Z" fill="#738394"/></svg></div>
+    <div class="atlas-group">
+      <button type="button" id="atlasPlus" title="Približi (+)" aria-label="Približi"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
+      <button type="button" id="atlasMinus" title="Udalji (−)" aria-label="Udalji"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+    </div>
+    <div class="atlas-group">
+      <button type="button" id="atlasLocate" title="Moja pozicija" aria-label="Moja pozicija"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/></svg></button>
+      <button type="button" id="atlasFit" title="Prikaži ceo grad" aria-label="Prikaži ceo grad"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6M8 12h8"/></svg></button>
+    </div>
+  </div>
+  <div id="atlasScale" aria-hidden="true"></div>
+  <div class="atlas-legend">
+    <span><svg viewBox="0 0 20 20"><path fill="#5eddec" d="M10 1 2 19l8-4 8 4Z"/></svg>Ti</span>
+    <span><svg viewBox="0 0 20 20"><path stroke-width="2" stroke="#cee4e9" d="m2 10 3-6h10l3 6v6H2Zm0 0h16M4 13h2m8 0h2"/></svg>Auto</span>
+    <span><svg viewBox="0 0 20 20"><path fill="#ffca50" d="m10 1 9 9-9 9-9-9Z"/></svg>Cilj</span>
+    <span id="atlasFoeKey"><svg viewBox="0 0 20 20"><circle fill="#ff635e" cx="10" cy="10" r="7"/></svg>Dron</span>
+  </div>
+  <div class="atlas-credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a> · <a href="https://esa-worldcover.org/en/data-access" target="_blank" rel="noopener noreferrer" title="© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium">ESA WorldCover 2021</a></div>
+</div>

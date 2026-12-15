@@ -1,0 +1,20 @@
+{
+  "name": "svilajnac-resava",
+  "version": "21.0.0",
+  "description": "Svilajnac V21 · Full HD i upravljanje dodirom",
+  "scripts": {
+    "build": "node build.cjs",
+    "test": "node build.cjs --verify"
+  },
+  "type": "commonjs",
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.21.0",
+    "@fontsource/barlow": "^5.3.1",
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "esbuild": "^0.28.2",
+    "fflate": "^0.8.4",
+    "three": "^0.187.0"
+  },
+  "private": true
+}
