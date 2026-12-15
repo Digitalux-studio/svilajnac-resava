@@ -30,6 +30,9 @@ test('invites support manual codes, chat messages, PWA launches and old URLs',()
   for(const input of ['','ABCD1234','#soba=ABCD2345X','abc','?soba=%zz','https://']){
     assert.equal(inviteCode(input),'')
   }
+  assert.equal(inviteCode('1abc-2345'),'1ABC2345')
+  assert.equal(inviteCode('https://svilajnac-resava.vercel.app/?soba=1ABC2345#soba=1ABC2345'),'1ABC2345')
+  assert.equal(inviteCode('A1BC2345'),'')
 })
 
 test('phone signaling uses only direct paths and recovers after returning to the lobby',()=>{

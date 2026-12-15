@@ -26,11 +26,17 @@ U virtuelnom gradu svi satovi stali su na 23.59. Policija vraća zajednički gra
 - Stani u krug da ga povežeš. Protivnik u krugu zaustavlja preuzimanje. Isključen relej ubrzava preuzimanje do popravke. Prvi tim koji kontroliše sve zone pobeđuje. Na isteku odlučuju zone, zatim timska isključenja. Ako su oba rezultata jednaka, meč je nerešen.
 - **M** ili dodir male mape bira sledeću zonu. U svojoj slobodnoj zoni sa aktivnim relejem peške biraj opremu brojevima **1–6** ili dugmetom **V**. Na raspolaganju su dva kratka i četiri duga izmišljena impulsna uređaja. **Klik**, **Q** ili **◉** pokreće impuls. Štit se obnavlja posle osam sekundi bez štete. Oštećenja auta ostaju do kraja meča.
 
-Online režim je za prijatelje. [PeerJS Cloud](https://peerjs.com/peerserver.html) povezuje pregledače preko WebRTC-a. Igra koristi Google i Cloudflare STUN za pronalaženje direktne veze. IP adresa može biti vidljiva drugom učesniku. Neke mreže sprečavaju povezivanje. Domaćin vodi meč u memoriji i treba da drži igru otvorenu, ekran uključen i vezu aktivnom. Pauza ne zaustavlja sat. Ako domaćin izađe, meč se završava. Rezultati se ne čuvaju na serveru. Za veću grupu biraj računar sa stabilnom odlaznom vezom kao domaćina.
+**Javni server** je početni izbor na [glavnoj adresi igre](https://svilajnac-resava.vercel.app/#soba=). Svaki uređaj ostvaruje sopstvenu šifrovanu WebSocket vezu sa serverom u Frankfurtu. Igrači mogu biti na različitim mrežama. Kod počinje brojem **1**. Otvaranje linka ili unos koda bira vrstu veze. QR kod nastaje u samoj igri.
+
+Server računa partiju i kad domaćin meča izađe. Pre početka meča izlazak domaćina zatvara sobu. Mesto posle gubitka veze ostaje rezervisano do 25 sekundi. Vrati se u isti prozor, bez osvežavanja. Koristi nadimak i podeli kod samo sa saigračima. Podaci o učesnicima i toku meča ostaju u memoriji servera do kraja partije ili ponovnog pokretanja servera.
+
+Server prima do četiri sobe po 30 igrača. To je ograničenje prijema, a brzina igre zavisi od opterećenja. [Render Free](https://render.com/docs/free) može uspavati servis posle 15 minuta neaktivnosti. U tom slučaju prvo povezivanje može trajati oko minut. Sačekaj u lobiju. Ako je javni server zauzet, izaberi **Direktno P2P** ili preuzmi mini-server.
+
+**Direktno P2P** koristi [PeerJS Cloud](https://peerjs.com/peerserver.html) za spajanje pregledača i Google i Cloudflare STUN za pronalaženje direktne veze. IP adresa može biti vidljiva drugom učesniku. Neke mreže sprečavaju povezivanje. Domaćin vodi meč u memoriji i treba da drži igru otvorenu, ekran uključen i vezu aktivnom. Pauza ne zaustavlja sat. Ako domaćin izađe, meč se završava.
 
 Ako šalješ poziv sa telefona, vrati se u igru posle slanja i sačekaj da se u sobi pojavi nadimak gosta. Gost može i da nalepi celu pozivnicu u **Kod ili link**, pa izabere **Uđi u sobu**. Ako ostane u pregledaču aplikacije za poruke, probajte isti link u Chrome-u ili Safariju.
 
-Pregledači na javnom linku se povezuju direktno. Ako mreža sprečava komunikaciju uređaja, probajte glavnu Wi-Fi mrežu umesto mreže za goste. U novijim pregledačima na HTTPS-u igra čuva mesto pri kratkom prekidu P2P veze do 24 sekunde. Vrati se u isti prozor. Zatvaranje ili osvežavanje stranice briše ključ za nastavak.
+U novijim pregledačima na HTTPS-u igra čuva mesto pri kratkom prekidu P2P veze do 24 sekunde. Vrati se u isti prozor. Zatvaranje ili osvežavanje stranice briše ključ za nastavak.
 
 ### Mini-server na računaru
 
@@ -73,6 +79,8 @@ Pokreni lokalni HTTP server iz foldera `public`, na primer pomoću `python -m ht
 Za samostalni HTML koji se pokreće dvoklikom koristi `node build.cjs --standalone` i otvori `public/standalone.html`. To izdanje radi bez servera. Komanda `npm test` proverava veb izdanje, manifest, spisak fajlova za čuvanje, komande i oznake izvora.
 
 ## Automatska objava
+
+Javni server je zaseban Node.js proces. Na Render Free koristi javni repozitorijum, `npm ci --no-fund --no-audit`, `node server/internet.cjs` i proveru `/healthz`. Jedna instanca služi sve sobe preko `/match`. Objavu novog serverskog koda proveri posebno u Renderu. Ponovno pokretanje zatvara aktivne partije. Za test na istom računaru koristi `node server/internet.cjs` bez promenljivih za javno slušanje.
 
 Svaka izmena poslata na granu `main` pokreće Vercel. Kada se `npm run build` i objava foldera `public` uspešno završe, osveži [isti link za igru](https://svilajnac-resava.vercel.app/) na telefonu ili računaru.
 

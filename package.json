@@ -4,7 +4,7 @@
   "description": "Svilajnac V21 · Full HD i upravljanje dodirom",
   "scripts": {
     "build": "node build.cjs",
-    "test": "node build.cjs --verify && node arena.test.cjs && node p2p-reconnect.test.cjs && node --test server/rooms.test.cjs"
+    "test": "node build.cjs --verify && node arena.test.cjs && node p2p-reconnect.test.cjs && node --test server/rooms.test.cjs server/internet.test.cjs"
   },
   "type": "commonjs",
   "dependencies": {
