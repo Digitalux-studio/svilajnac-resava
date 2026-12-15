@@ -1,0 +1,464 @@
+[
+  {
+    "id": "most",
+    "name": "Most kod osnovne škole",
+    "tag": "Resava",
+    "x": -132.65,
+    "z": 325.941,
+    "eye": [
+      -132.65,
+      325.941,
+      -141.827,
+      336.777,
+      1.05
+    ]
+  },
+  {
+    "id": "posta",
+    "name": "Pošta 35210",
+    "tag": "Svetog Save",
+    "x": -57.4,
+    "z": 282.12,
+    "eye": [
+      -57.4,
+      282.12,
+      -69.33,
+      292.48,
+      3.7
+    ]
+  },
+  {
+    "id": "kultura",
+    "name": "Centar za kulturu",
+    "tag": "Glavni ulaz",
+    "x": -39.8,
+    "z": 309.3,
+    "eye": [
+      -39.8,
+      309.3,
+      -50.4,
+      318.36,
+      4.01
+    ]
+  },
+  {
+    "id": "park",
+    "name": "Gradski park",
+    "tag": "Omladinsko kolo",
+    "x": -63.2368860515918,
+    "z": 365.6615011010245,
+    "eye": [
+      -63.2368860515918,
+      365.6615011010245,
+      -66.86,
+      368.81,
+      1.4900000000000002
+    ]
+  },
+  {
+    "id": "dino",
+    "name": "Dino park",
+    "tag": "Dinosvil i jezero",
+    "x": -310.05,
+    "z": 297.74,
+    "eye": [
+      -298.7,
+      288.1,
+      -309.2,
+      277.1,
+      2.56
+    ]
+  },
+  {
+    "id": "bazen",
+    "name": "Gradski bazeni",
+    "tag": "Letnji kompleks",
+    "x": -364,
+    "z": 197,
+    "eye": [
+      -364,
+      197,
+      -317,
+      214,
+      1.28
+    ]
+  },
+  {
+    "id": "topoljar",
+    "name": "Hotel Topoljar",
+    "tag": "Kružni prilaz",
+    "x": -152,
+    "z": 484,
+    "eye": [
+      -152,
+      484,
+      -139,
+      469,
+      4.23
+    ]
+  },
+  {
+    "id": "osnovna",
+    "name": "OŠ „Jovan Jovanović Zmaj”",
+    "tag": "Školski trg",
+    "x": -251.65,
+    "z": 389.27,
+    "eye": [
+      -251.65,
+      389.27,
+      -260.37,
+      399.16,
+      2.69
+    ]
+  },
+  {
+    "id": "poljoprivredna",
+    "name": "Poljoprivredno-veterinarska škola",
+    "tag": "Škola sa domom",
+    "x": -167.6,
+    "z": 594.81,
+    "eye": [
+      -167.6,
+      594.81,
+      -180.8,
+      610.9,
+      4.13
+    ]
+  },
+  {
+    "id": "topPark",
+    "name": "Park Topoljar",
+    "tag": "Spomenik prema školi",
+    "x": -221.21,
+    "z": 456.34,
+    "eye": [
+      -221.21,
+      456.34,
+      -214.81,
+      464.13,
+      2.68
+    ]
+  },
+  {
+    "id": "igraliste",
+    "name": "Igralište u Gradskom parku",
+    "tag": "Dve ljuljaške",
+    "x": -28.5,
+    "z": 403.4,
+    "eye": [
+      -28.5,
+      403.4,
+      -37.6,
+      419.1,
+      1.86
+    ]
+  },
+  {
+    "id": "kule",
+    "name": "Igralište Topoljar",
+    "tag": "Kule i vrteška",
+    "x": -184.3,
+    "z": 501.15,
+    "eye": [
+      -184.3,
+      501.15,
+      -189.9,
+      514.1,
+      1.5199999999999998
+    ]
+  },
+  {
+    "id": "skolaPut",
+    "name": "Staza od škole",
+    "tag": "Do spomenika",
+    "x": -228.89,
+    "z": 446.99,
+    "eye": [
+      -228.89,
+      446.99,
+      -214.81,
+      464.13,
+      2.41
+    ]
+  },
+  {
+    "id": "skolskiTrg",
+    "name": "Školski trg",
+    "tag": "Glavni ulaz i rampa",
+    "x": -246.74,
+    "z": 384.54,
+    "eye": [
+      -246.74,
+      384.54,
+      -259.72,
+      398.42,
+      2.5199999999999996
+    ]
+  },
+  {
+    "id": "dvoriste",
+    "name": "Školsko dvorište",
+    "tag": "Plato i zastave",
+    "x": -242.48,
+    "z": 436.53,
+    "eye": [
+      -242.48,
+      436.53,
+      -251.77,
+      425.4,
+      2.13
+    ]
+  },
+  {
+    "id": "tereni",
+    "name": "Školski tereni",
+    "tag": "Atletska staza",
+    "x": -204.59,
+    "z": 382.24,
+    "eye": [
+      -204.59,
+      382.24,
+      -233.71,
+      351.83,
+      1.75
+    ]
+  },
+  {
+    "id": "aleja",
+    "name": "Aleja od mosta",
+    "tag": "Prilaz školi",
+    "x": -193.89,
+    "z": 383.84,
+    "eye": [
+      -193.89,
+      383.84,
+      -216.71,
+      409.04,
+      1.41
+    ]
+  },
+  {
+    "id": "spoj",
+    "name": "Spoj kod spomenika",
+    "tag": "Park Topoljar",
+    "x": -226,
+    "z": 434.63,
+    "eye": [
+      -226,
+      434.63,
+      -233.69,
+      443.72,
+      0.8200000000000001
+    ]
+  },
+  {
+    "id": "kejSkola",
+    "name": "Kej kod škole",
+    "tag": "Ka Aleji",
+    "x": -204,
+    "z": 288.59,
+    "eye": [
+      -204,
+      288.59,
+      -177.2,
+      340.1,
+      1.45
+    ]
+  },
+  {
+    "id": "kejPark",
+    "name": "Kej kod parka",
+    "tag": "Gradska obala",
+    "x": -75,
+    "z": 418.36,
+    "eye": [
+      -75,
+      418.36,
+      -128.55,
+      391.11,
+      3.65
+    ]
+  },
+  {
+    "id": "busMost",
+    "name": "Most kod stanice",
+    "tag": "Prelaz preko Resave",
+    "x": -292.11,
+    "z": 115.14,
+    "eye": [
+      -292.11,
+      115.14,
+      -317.8,
+      121.12,
+      1.42
+    ]
+  },
+  {
+    "id": "parkMost",
+    "name": "Most kod parka",
+    "tag": "Uski pešački most",
+    "x": -23.93,
+    "z": 444.3,
+    "eye": [
+      -23.93,
+      444.3,
+      -31.2,
+      471.9,
+      1.47
+    ]
+  },
+  {
+    "id": "maliFudbal",
+    "name": "Mali fudbal",
+    "tag": "Ulaz na teren",
+    "x": -234.95,
+    "z": 320.73,
+    "eye": [
+      -234.95,
+      320.73,
+      -228.67,
+      313.87,
+      1.32
+    ]
+  },
+  {
+    "id": "prilazSkoli",
+    "name": "Škola sa ulice",
+    "tag": "Kralja Petra I",
+    "x": -313.22,
+    "z": 447.81,
+    "eye": [
+      -313.22,
+      447.81,
+      -295.13,
+      425.06,
+      2.32
+    ]
+  },
+  {
+    "id": "nis18",
+    "name": "NIS pumpa",
+    "tag": "Kralja Petra I",
+    "x": -851,
+    "z": 177,
+    "eye": [
+      -851,
+      177,
+      -833,
+      195,
+      3.03
+    ]
+  },
+  {
+    "id": "krugNis",
+    "name": "Kružni tok kod NIS-a",
+    "tag": "Kralja Petra I",
+    "x": -816.05,
+    "z": 172.21,
+    "eye": [
+      -816.05,
+      172.21,
+      -831,
+      162,
+      1.46
+    ]
+  },
+  {
+    "id": "prodavnice18",
+    "name": "Lokali kod Žar Mance",
+    "tag": "Kralja Petra I",
+    "x": -753.8,
+    "z": 186.6,
+    "eye": [
+      -753.8,
+      186.6,
+      -762,
+      210,
+      2.13
+    ]
+  },
+  {
+    "id": "servis18",
+    "name": "Kod Agroopreme",
+    "tag": "Kralja Petra I",
+    "x": -640.1,
+    "z": 229.1,
+    "eye": [
+      -640.1,
+      229.1,
+      -632,
+      195,
+      3.58
+    ]
+  },
+  {
+    "id": "razdelna18",
+    "name": "Bulevar kod Dino parka",
+    "tag": "Kralja Petra I",
+    "x": -375.6,
+    "z": 359.3,
+    "eye": [
+      -375.6,
+      359.3,
+      -346,
+      335,
+      3.61
+    ]
+  },
+  {
+    "id": "dom18",
+    "name": "Preko puta Doma učenika",
+    "tag": "Kralja Petra I",
+    "x": -223.7,
+    "z": 509.8,
+    "eye": [
+      -223.7,
+      509.8,
+      -268,
+      524,
+      3.9
+    ]
+  },
+  {
+    "id": "ukras18",
+    "name": "Ukras i Tip Top",
+    "tag": "Kralja Petra I",
+    "x": -129.4,
+    "z": 573,
+    "eye": [
+      -129.4,
+      573,
+      -111,
+      554,
+      2.61
+    ]
+  },
+  {
+    "id": "stacionar18",
+    "name": "Prilaz stacionaru",
+    "tag": "Kralja Petra I",
+    "x": 7.6,
+    "z": 729.7,
+    "eye": [
+      7.6,
+      729.7,
+      26,
+      722,
+      2.4
+    ]
+  },
+  {
+    "id": "hitna18",
+    "name": "Kružni tok kod stare Hitne",
+    "tag": "Kralja Petra I",
+    "x": 42,
+    "z": 776,
+    "eye": [
+      42,
+      776,
+      69,
+      792,
+      1.72
+    ]
+  }
+]

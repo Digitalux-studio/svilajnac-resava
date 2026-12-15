@@ -1,0 +1,116 @@
+/* Keep controls in CSS pixels, independently of the scene render scale. */
+@media (pointer:coarse){
+ #screen,#hud #stick,#hud [data-key]{touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none}
+ #hud{
+   --l21:max(12px,env(safe-area-inset-left));--r21:max(12px,env(safe-area-inset-right));
+   --t21:max(9px,env(safe-area-inset-top));--b21:max(14px,env(safe-area-inset-bottom));
+   --key21:clamp(44px,12vmin,56px);--gap21:6px;
+   --stick21:clamp(104px,29vmin,138px);--radar21:clamp(66px,19vmin,106px);
+   --keys21:calc(3 * var(--key21) + 2 * var(--gap21))
+ }
+ #hud #pauseBtn{
+   top:var(--t21);right:auto;left:var(--l21);width:46px;height:46px;
+   border-radius:50%;background:#0b1829df;color:white;z-index:2
+ }
+ #hud #radar{right:auto;left:calc(var(--l21) + 55px);top:var(--t21);bottom:auto;width:var(--radar21)}
+ #hud #radar button{width:100%;border-width:2px}
+ #hud #goal{
+   top:var(--t21);left:auto;right:var(--r21);min-width:0;
+   max-width:min(48vw,calc(100vw - var(--l21) - var(--r21) - var(--radar21) - 66px));
+   padding:6px 13px 7px 9px;border-left-width:3px
+ }
+ #hud #stage{font-size:clamp(10px,2.5vmin,13px);letter-spacing:.09em}
+ #hud #task{font-size:clamp(17px,4vmin,23px);margin:2px 0;line-height:1.05}
+ #hud #sub{display:block;font-size:clamp(12px,2.8vmin,15px);line-height:1.13}
+ #hud #score{
+   top:calc(var(--t21) + var(--radar21) + 3px);right:auto;left:calc(var(--l21) + 55px);
+   text-align:center;min-width:var(--radar21);padding:0 4px;line-height:23px;font-size:17px
+ }
+ #hud #stick{
+   left:auto;right:var(--r21);bottom:var(--b21);width:var(--stick21);height:var(--stick21);
+   background:radial-gradient(circle,#0f192671 35%,#0e1c2a90 70%);border:2px solid #fff8;
+   box-shadow:0 2px 6px #06142446,inset 0 0 0 6px #fff1
+ }
+ #hud #stick i{height:41%;width:41%;background:#e9edf1d6;box-shadow:0 2px 5px #05152177;pointer-events:none}
+ #hud #stick.held21{border-color:#ffde8a}
+ #hud #stick.held21 i{background:var(--gold)}
+ #hud #pads{
+   right:auto;left:var(--l21);bottom:var(--b21);gap:var(--gap21);pointer-events:none;
+   grid-template-columns:repeat(3,var(--key21));grid-auto-rows:var(--key21)
+ }
+ #hud #storyKeys{
+   gap:var(--gap21);top:auto;right:auto;
+   bottom:calc(var(--b21) + 2 * var(--key21) + 2 * var(--gap21));left:var(--l21)
+ }
+ #hud #status.driving~#storyKeys{bottom:calc(var(--b21) + var(--keys21) + var(--gap21))}
+ #hud #touch [data-key],#hud #storyKeys [data-key]{
+   display:flex;flex-direction:column;align-items:center;justify-content:center;
+   width:var(--key21);height:var(--key21);gap:2px;line-height:1;
+   border-radius:50%;border:1px solid #eff6ffc2;
+   font:800 18px/1 var(--cond);color:white;background:#0c192adc;
+   box-shadow:0 2px 5px #06142446;text-shadow:0 1px 2px #0005
+ }
+ #hud #storyKeys [data-key]{color:#ffda80}
+ #hud [data-label]::after{content:attr(data-label);font:700 clamp(10px,2.52vmin,12px)/1 Barlow,sans-serif}
+ #pads [data-key=KeyB]{grid-area:1/3}
+ #pads [data-key=KeyV]{grid-area:1/2}
+ #pads [data-key=KeyJ],#pads [data-key=fire]{grid-area:1/1}
+ #pads [data-key=KeyF]{grid-area:2/3}
+ #pads [data-key=KeyE]{grid-area:2/2}
+ #pads [data-key=Space]{grid-area:2/1}
+ #status.driving~#touch [data-key=Space]{grid-area:3/3}
+ #hud #touch [data-key=KeyE]{background:#ffca51ef;color:#172331;text-shadow:none}
+ #hud.inside #touch #pads [data-key=KeyE]{display:flex}
+ #hud #touch [data-key=fire]{font-size:23px}
+ #hud #touch [data-key=KeyW],#hud #touch [data-key=KeyS]{
+   height:auto;border-radius:13px;font:800 17px/1 var(--cond);
+   text-transform:uppercase;letter-spacing:.03em;gap:9px
+ }
+ #hud #touch [data-key=KeyW]{grid-area:2/1/4/2;background:#ffca51e8;color:#112132;text-shadow:none}
+ #hud #touch [data-key=KeyS]{grid-area:2/2/4/3;background:#501f23df;border-color:#ffa89a}
+ #pads :is([data-key=KeyW],[data-key=KeyS])::before{
+   content:"";width:47%;height:15px;border-block:3px solid currentColor;
+   background:linear-gradient(currentColor,currentColor) center/100% 3px no-repeat;opacity:.67;box-sizing:border-box
+ }
+ #hud #touch [data-key].held21,#hud #storyKeys [data-key].held21{
+   border-color:white;background:white;color:#122331;text-shadow:none;transform:scale(.94)
+ }
+ #hud #status{
+   bottom:var(--b21);right:50%;transform:translateX(50%);gap:8px;
+   padding:6px 11px;border-radius:6px;clip-path:none
+ }
+ #hud #health{font-size:19px}
+ #hud #damage12{font-size:10px}
+ #hud #notice,#hud #storyLine,#hud #prompt{
+   width:max-content;max-width:calc(100vw - 2 * var(--keys21) - var(--l21) - var(--r21) - 15px);
+   font-size:clamp(12px,3.25vmin,16px);line-height:1.18;padding:6px 9px;text-wrap:balance
+ }
+ #hud #notice{top:calc(var(--t21) + var(--radar21) + 5px)}
+ #hud #storyLine,#hud #prompt{bottom:calc(var(--b21) + 68px)}
+ #hud #hold{bottom:calc(var(--b21) + 60px)}
+ #hud #storyLine:not([hidden])~#prompt{visibility:hidden}
+ #hud #storyLine:not([hidden])~#notice{visibility:hidden}
+ #pausePanel{
+   max-height:calc(97vh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+   max-width:calc(96vw - env(safe-area-inset-left) - env(safe-area-inset-right));
+   overscroll-behavior:contain
+ }
+}
+@media (pointer:coarse) and (max-width:559px) and (orientation:portrait){
+ #hud #status{bottom:calc(var(--b21) + var(--keys21) + 22px)}
+ #hud #notice,#hud #storyLine,#hud #prompt{max-width:84vw}
+ #hud #notice{top:calc(var(--t21) + var(--radar21) + 49px)}
+ #hud #storyLine,#hud #prompt{bottom:calc(var(--b21) + var(--keys21) + 90px)}
+ #hud #status[hidden]~#storyLine,#hud #status[hidden]~#prompt{bottom:calc(var(--b21) + var(--keys21) + 26px)}
+ #hud #hold{bottom:calc(var(--b21) + var(--keys21) + 79px)}
+ #pausePanel{max-height:calc(100vh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 83px);margin-top:50px}
+}
+@media (pointer:coarse) and (max-height:500px) and (orientation:landscape){
+ #pausePanel{width:min(430px,calc(100vw - 188px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+   margin-right:152px;padding:12px 20px}
+ #pausePanel h2{font-size:28px;margin:3px 0}
+ #pausePanel p,#pausePanel .pair{margin:5px 0}
+ #pausePanel .solid{height:42px}
+ #hud #tach{width:9em}
+ #hud #notice{top:calc(var(--t21) + var(--radar21) + 8px)}
+}
