@@ -17,7 +17,7 @@ Posle kratkog prekida vratite se u isti prozor igre u roku od 25 sekundi.
 Gašenje servera sa Ctrl+C završava meč. Nema čuvanja partija na disku.
 
 Lokalni kod važi samo na adresi tog servera. Na glavnom Vercel linku
-igrači koriste P2P. Ne mešaj kodove. Ako telefon ne vidi računar, proveri
+igrači koriste javni server ili P2P. Ako telefon ne vidi računar, proveri
 da li si na glavnom Wi-Fi-ju i da li mreža dopušta pristup računaru.
 Server ne menja zaštitni zid ni ruter. Ne izlaži lokalni HTTP internetu.
 Koristi nadimke i pokreći server samo na mreži kojoj veruješ.
