@@ -32,44 +32,35 @@ test('invites support manual codes, chat messages, PWA launches and old URLs',()
   }
 })
 
-test('ICE settings keep provider keys server-side and permit direct play on outage',async t=>{
-  const headers={origin:'https://svilajnac-resava.vercel.app','x-resava-game':'disaster','sec-fetch-site':'same-origin'}
-  const original={...process.env}
-  const originalFetch=global.fetch
-  t.after(()=>{global.fetch=originalFetch;for(const k of ['METERED_DOMAIN','METERED_TURN_API_KEY']){
-    if(k in original)process.env[k]=original[k]
-    else delete process.env[k]
-  }})
-  let calls=0,offline=false
-  global.fetch=async()=>{
-    calls++
-    if(offline)throw Error('test offline')
-    return {ok:true,json:async()=>[
-      {urls:['turns:standard.relay.metered.ca:443?transport=tcp','turn:bad.invalid:443'],username:'fixture',credential:'short',apiKey:'omit'}
-    ]}
+test('phone signaling uses only direct paths and recovers after returning to the lobby',()=>{
+  const {EventEmitter}=require('node:events')
+  const {readFileSync}=require('node:fs')
+  const source=readFileSync(require.resolve('./src/arenaNet.js'),'utf8')
+  const code=esbuild.transformSync(source,{format:'cjs'}).code
+  const mod={exports:{}},doc=new EventTarget(),win=new EventTarget()
+  let peer,restored=false
+  class Peer extends EventEmitter{
+    constructor(id,options){super();peer=this;this.options=options}
+    reconnect(){this.disconnected=false;this.emit('open')}
+    destroy(){this.destroyed=true}
   }
-  async function invoke(h=headers){
-    const result={status:200}
-    const res={status(code){result.status=code;return res},end(){},setHeader(k,v){result[k]=v},json(v){result.body=v}}
-    await require('./api/ice.js')({method:'POST',headers:h},res)
-    return result
-  }
-  delete process.env.METERED_TURN_API_KEY
-  assert.deepEqual((await invoke()).body,{iceServers:[]})
-  process.env.METERED_DOMAIN='svilajnac.metered.live'
-  process.env.METERED_TURN_API_KEY='fixture-api'
-  assert.equal((await invoke({...headers,origin:'https://somewhere.invalid'})).status,403)
-  assert.equal(calls,0)
-  const [a,b]=await Promise.all([invoke(),invoke()])
-  assert.deepEqual(a,b)
-  assert.equal(calls,1)
-  assert.equal(a['Cache-Control'],'private, no-store')
-  assert.deepEqual(a.body.iceServers,[{urls:'turns:standard.relay.metered.ca:443?transport=tcp',username:'fixture',credential:'short'}])
-  offline=true
-  delete require.cache[require.resolve('./api/ice.js')]
-  delete require.cache[require.resolve('./relay.cjs')]
-  assert.deepEqual((await invoke()).body,{iceServers:[]})
+  new Function('module','require','document','window','RTCPeerConnection',code)(mod,()=>({Peer}),doc,win,class {})
+  const net=mod.exports.arenaNet({event:type=>{if(type==='restored')restored=true}})
+  try{
+    net.host()
+    peer.emit('open')
+    const servers=peer.options.config.iceServers
+    assert(servers.length>=2)
+    assert(servers.every(s=>s.urls.startsWith('stun:')&&!s.urls.includes('turn.peerjs.com')))
+    doc.hidden=true;peer.disconnected=true;peer.emit('disconnected')
+    doc.dispatchEvent(new Event('visibilitychange'))
+    assert(!restored)
+    doc.hidden=false;doc.dispatchEvent(new Event('visibilitychange'))
+    assert(restored)
+  }finally{net.close()}
+  assert(peer.destroyed)
 })
+
 const players=Array.from({length:30},(_,id)=>({id,team:id%2}))
 const match=(options={})=>createMatch({long:false,air,cars:[],players,fill:false,...options})
 const at=(u,p)=>Object.assign(u,{x:p.x,z:p.z})
