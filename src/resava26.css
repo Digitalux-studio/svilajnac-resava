@@ -1,0 +1,89 @@
+/* Two main modes, four quick trips. Controls keep their natural touch size. */
+#shade{background:linear-gradient(90deg,#07111ef0,#0c172bb0 27%,#10172613 66%),linear-gradient(0deg,#071423d9,transparent 21%,transparent 78%,#07152665)}
+#home #modes{grid-template-columns:1fr 1fr;width:clamp(372px,34vw,540px);gap:clamp(7px,1.18vh,14px);margin-top:3.4vh}
+#home #modes button.mode{font:800 clamp(17px,1.32vw,25px)/1 var(--cond);letter-spacing:.012em;clip-path:none;border-radius:10px;
+ background:#0f2032df;color:#f4f4f1;height:clamp(54px,7vh,82px);padding:0 .8em;gap:.58em;border:1px solid #afc6dd40;box-shadow:0 4px 18px #080d161f}
+#home #modes .mode svg:first-child{color:#a4c6d8;flex:none}
+#home #modes .mode svg:last-child{display:none}
+#home #modes .mode small{display:none}
+#home #modes button:is([data-mode=story],[data-mode=disaster]){
+ grid-column:1/-1;height:clamp(70px,9.6vh,108px);font-size:clamp(24px,3.3vh,38px);padding:0 .85em;gap:.7em}
+#home #modes button[data-mode=disaster]{grid-row:2;background:linear-gradient(118deg,#123c53f5,#132538ee);border-color:#6ed6fc7a}
+#home #modes button[data-mode=disaster] svg:first-child{color:#82eaff}
+#home #modes button[data-mode=story]{background:linear-gradient(115deg,#ffd17e,#ff994d);border-color:#ffdc9c;color:#172030}
+#home #modes button[data-mode=story] svg:first-child{color:#172030}
+#home #modes button:is([data-mode=story],[data-mode=disaster]) svg:last-child{display:block;width:.63em}
+#home #modes button:is([data-mode=story],[data-mode=disaster]) small{display:block;margin-top:5px;font:600 clamp(13px,1.8vh,18px)/1 Barlow,sans-serif;opacity:.91}
+#home #modes .mode:hover,#home #modes .mode:focus-visible{outline:2px solid #fff;outline-offset:1px;transform:translateX(4px);filter:brightness(1.12)}
+#home .logo img{width:min(34vw,45vh,500px)}
+#home #choices{top:49%;bottom:auto;transform:translateY(-50%)}
+#hud #goal,#hud #status,#hud #storyLine,#hud #notice,#hud #prompt{clip-path:none;border-radius:8px}
+#hud #goal{background:linear-gradient(120deg,#0c1c2df7,#10212fd9);border-left:3px solid #ffc377}
+#hud #aim.assisted26::after{content:"";position:absolute;width:29px;height:29px;border:2px solid #79f8ef;transform:translate(-50%,-50%);border-radius:50%;box-shadow:0 0 10px #44e8d57a}
+#phoneBtn26{position:absolute;pointer-events:auto;right:var(--p);top:calc(var(--p) + 115px);display:flex;align-items:center;gap:6px;
+ padding:10px 13px;background:#101f30e8;color:#ffcf85;border:1px solid #ffcb7b85;border-radius:9px;font:700 16px/1 Barlow,sans-serif}
+#phoneBtn26 svg{width:20px;height:20px}
+#hud.inside #phoneBtn26,#hud.inside #storyKeys{display:none}
+#phone26{width:min(690px,94vw);max-height:92dvh;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding:clamp(14px,3vmin,27px);
+ background:linear-gradient(135deg,#17374a,#0e1c2b 67%);border:1px solid #98cde261;border-radius:20px;color:#f7f7f5;
+ box-shadow:0 24px 80px #020b15b0;text-align:left;font:600 16px/1.32 Barlow,sans-serif}
+#phone26::backdrop{background:#05111e75}
+#phone26 header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+#phone26 h2,#phone26 h3{margin:2px 0;font:900 34px/1 var(--cond);text-transform:uppercase}
+#phone26 h3{font-size:22px;margin:13px 0 7px}
+#phone26 header small{font:700 12px/1 Barlow,sans-serif;letter-spacing:.16em;color:#ffcf85}
+#phone26 .body26,#phone26 .chips26,#phone26 .nav26{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+#phone26 .nav26{grid-template-columns:repeat(3,1fr);gap:5px}
+#phone26 p{margin:0 0 11px;color:#d1e2eb}
+#phone26 .chips26{gap:7px}
+#phone26 .chips26 div{padding:9px;background:#081827bf;border-radius:9px;color:#adbfcb;font-size:13px}
+#phone26 .chips26 b{display:block;color:#93f3cf;font-size:17px}
+#phone26 .progress26{height:4px;background:#7893af42;border-radius:5px;margin:13px 0}
+#phone26 .progress26 i{display:block;background:#ffb858;height:100%;border-radius:5px}
+#phone26 button{color:white;border:1px solid #7094ad6b;background:#264053;border-radius:9px;min-height:41px;padding:8px;font:700 15px/1.12 Barlow,sans-serif}
+#phone26 button:hover,#phone26 button:focus-visible{border-color:#ffca75}
+#phone26 button[aria-pressed=true]{background:#20556d;border-color:#67d1fc}
+#phone26 button:disabled{opacity:.65;cursor:default}
+#phone26 [data-do=save]{background:#ffc16d;color:#132433;width:100%}
+#phone26 [data-do=close]{width:42px;font-size:25px;padding:0}
+#phone26 .swatch26{display:flex;align-items:center;gap:12px;padding-inline:13px}
+#phone26 .swatch26:before{content:"";width:21px;height:21px;border-radius:50%;background:var(--tint);border:1px solid #fff8}
+#detail26{display:grid;gap:6px;margin-bottom:10px}
+#detail26 p:last-child,#save26{color:#b6ccdc;font-size:13px;line-height:1.3;margin:7px 0}
+@media(pointer:coarse){
+ #phoneBtn26{top:calc(var(--t21) + 79px);right:var(--r21);padding:9px;min-height:42px;font-size:14px}
+ #phoneBtn26 kbd{display:none}
+ #hud.story26 #storyLine{bottom:calc(var(--b21) + 51px)}
+ #hud #touch [data-key=fire]{background:#893e2fd9}
+ #hud #touch [data-key=fire].held21{background:#ffbd70}
+}
+@media(max-width:600px){
+ #phone26 .body26{grid-template-columns:1fr}
+ #home #modes{width:88vw}
+ #home .logo img{width:min(80vw,42vh)}
+ #home #modes button.mode{padding:0 .6em;font-size:clamp(14px,4.3vw,19px);gap:.43em}
+ #home #modes button:is([data-mode=story],[data-mode=disaster]){font-size:25px}
+ #home #bottom{gap:8px}
+ #home #bottom .link{font-size:clamp(11px,3.15vw,15px)}
+ #hud.story26 #storyLine{bottom:calc(var(--b21) + var(--keys21) + 40px)}
+}
+@media(max-height:600px) and (orientation:landscape){
+ #home #modes{gap:5px;width:min(48vw,380px);margin-top:1.7vh}
+ #home .logo img{width:min(33vw,39vh)}
+ #home #modes button.mode{height:clamp(29px,9.6vh,50px);border-radius:6px;font-size:clamp(13px,1.99vw,18px);gap:.38em;padding:0 .65em}
+ #home #modes button:is([data-mode=story],[data-mode=disaster]){height:clamp(41px,12.6vh,68px);font-size:clamp(17px,4.6vh,25px)}
+ #home #modes button:is([data-mode=story],[data-mode=disaster]) small{font-size:12px;margin-top:2px}
+ #home #choices{top:50%}
+ #phone26{font-size:14px;max-height:95dvh;padding:10px 15px}
+ #phone26 header{margin-bottom:7px}
+ #phone26 h2{font-size:25px}
+ #phone26 .chips26 div{padding:6px 9px}
+ #phone26 button{min-height:36px;padding:6px}
+ #phone26 .body26{grid-template-columns:1fr 1fr}
+}
+@media(max-height:360px) and (orientation:landscape){
+ #home .logo img{width:31vh}
+ #home #modes button.mode{font-size:14px}
+ #home #modes button:is([data-mode=story],[data-mode=disaster]){font-size:16px}
+ #phoneBtn26{padding:5px;min-height:34px}
+}

@@ -49,7 +49,7 @@ export function droneSpace(g){
 
  // Retain the nearest surface vector for sliding, without allocating per query.
  let nx=0,nz=0
- function clear(x,z){
+ function clear(x,z,margin=pad){
    nx=nz=0
    if(!(x>=west+pad&&x<=east-pad&&z>=north+pad&&z<=south-pad))return false
    const list=tiles.get(key(floor(x/cell),floor(z/cell)))
@@ -57,7 +57,7 @@ export function droneSpace(g){
    for(const item of list){
      const {l,r,t,b,f}=item.f?item:corners(item)
      if(x<l||x>r||z<t||z>b)continue
-     let inside=false,nearest=pad*pad
+     let inside=false,nearest=margin*margin
      for(let i=0,j=f.length-2;i<f.length;j=i,i+=2){
        const ax=f[j],az=f[j+1],dx=f[i]-ax,dz=f[i+1]-az
        if((az>z)!==(f[i+1]>z)&&x<ax+dx*(z-az)/dz)inside=!inside
@@ -65,7 +65,7 @@ export function droneSpace(g){
        const rx=x-ax-dx*k,rz=z-az-dz*k,dist=rx*rx+rz*rz
        if(dist<nearest){nearest=dist;nx=rx;nz=rz}
      }
-     if(inside||nearest<pad*pad)return false
+     if(inside||nearest<margin*margin)return false
    }
    return true
  }
@@ -104,7 +104,9 @@ export function droneSpace(g){
    }
    return u.x!==x||u.z!==z
  }
- const air={place,move,clear}
+ // Navigation clearance belongs to drones. Reuse the index for visual
+ // occlusion without artificially widening every facade by 1.4 metres.
+ const air={place,move,clear,clearPulse:(x,z)=>clear(x,z,.18)}
  spaces.set(grid,air)
  return air
 }

@@ -4,6 +4,10 @@ import {bindInvites,inviteFromURL} from './arenaInvite.js'
 // One lobby owns the connection from invitation to match. The heavy renderer
 // only attaches its handlers once its map, physics and shaders are usable.
 const $=id=>document.getElementById(id)
+try{
+ const saved=JSON.parse(localStorage.getItem('resava.tudjiDug1')||'null')
+ if($('storyTag26')&&saved?.version===1&&Number.isInteger(saved.step))$('storyTag26').textContent=saved.step===10?'Nastavi · Epilog':'Nastavi priču · '+(saved.step+1)+' / 10'
+}catch{}
 let engine,canOpen,action,match,lastState,resolveReady,failed=false
 const loaded=new Promise(resolve=>{resolveReady=resolve})
 function prepare(){

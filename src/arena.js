@@ -1,6 +1,8 @@
 import {arenaLobby} from './arenaLobby.js'
 import {createMatch,field,kits,sides,canEquip,letter} from './arenaRules.js'
 import {droneSpace} from './droneSpace.js'
+import {aimRay,sceneImpact,span} from './combatPulse.js'
+import {createStructures} from './destruction26.js'
 import {park} from './drive5.js'
 
 const {hypot,max,min,sin,cos,round}=Math
@@ -12,7 +14,7 @@ const shape=(a,n,k)=>Array.isArray(a)&&a.length===n&&a.every(v=>Array.isArray(v)
 function valid(m,s){
  return Number.isInteger(m.seq)&&m.seq>s.seq&&Number.isInteger(m.left)&&m.left>=0&&m.left<=1800&&
    [null,-1,0,1].includes(m.winner)&&Array.isArray(m.kills)&&m.kills.length===2&&m.kills.every(Number.isInteger)&&
-   shape(m.p,30,17)&&m.p.every(v=>Number.isInteger(v[0])&&v[0]>=0&&v[0]<60&&kits[v[9]]&&[0,1].includes(v[14])&&Math.abs(v[1])+Math.abs(v[2])<10000)&&
+   shape(m.p,30,17)&&m.p.every(v=>Number.isInteger(v[0])&&v[0]>=0&&v[0]<60&&Number.isInteger(v[9])&&kits[v[9]]&&[0,1].includes(v[14])&&Math.abs(v[1])+Math.abs(v[2])<10000)&&
    shape(m.d,20,5)&&shape(m.z,s.zones.length,4)&&m.z.every(z=>[0,1].includes(z[0]))&&
    shape(m.c,s.fleet.length,5)&&Array.isArray(m.fx)&&m.fx.length<=48&&shape(m.fx,m.fx.length,7)&&m.fx.every(v=>[0,1].includes(v[0]))
 }
@@ -45,7 +47,8 @@ export function arena({g,start,solo,notice,paused}){
    const team=players.find(v=>v.id===id).team
    const units=[]
    s=g.disaster={online:true,dedicated,id,team,long,p:g.p,zones,air,seq:0,life:0,kit:0,shield:40,dead:0,kills:[0,0],
-     left:long?1800:900,goal:null,focus:-1,vehicles:[],units,actors:units,targets:[],bolts:[],
+     left:long?1800:900,goal:null,focus:-1,vehicles:[],units,actors:units,targets:[],bolts:[],kitName:kits[0][0],
+     structures:null,
      fleet:g.cars.map(c=>({driver:-1,x:c.x,z:c.z})),clear:stop,tick,select,cycle,
      available:i=>s.fleet[i].driver<0&&s.fleet[i].damage<1,waiting:true}
    s.remote=new Map()
@@ -67,8 +70,16 @@ export function arena({g,start,solo,notice,paused}){
  function send(){
    if(!s.life||g.finished||!g.hp)return
    const p=g.p,c=g.driving,i=g.cars.indexOf(c)
+   const active=!paused()&&!document.hidden
+   const hold=!!(active&&s.authority&&(g.held.fire||g.held.KeyQ))
+   let fire=lastShot
+   if(hold&&!fire)fire=direction()
+   if(!fire)s.assist=false
+   const reload=!!(s.authority&&g.reload>0&&!s.charging&&!s.reloadSent)
+   if(reload)s.reloadSent=true
+   if(!g.reload)s.reloadSent=false
    const m={t:'move',life:s.life,x:fixed(p.x),z:fixed(p.z),y:fixed(p.y),a:fixed(p.angle),
-     c:i,k:chosen??s.kit,active:!paused()&&!document.hidden,fire:lastShot}
+     c:i,k:chosen??s.kit,active,fire,hold,reload}
    if(c&&c.damageAt>=0&&s.impactAt!==c.damageAt){
      s.impactAt=c.damageAt;m.impact=max(0,c.damage-(s.fleet[i].damage||0))
    }
@@ -106,6 +117,10 @@ export function arena({g,start,solo,notice,paused}){
    if(!me)return
    heard=performance.now();s.seq=m.seq;s.left=m.left;s.kills=m.kills;s.waiting=false
    const first=!s.life
+   if(Array.isArray(m.props)){
+     const structures=s.structures??createStructures()
+     if(structures.restore(m.props))s.structures=structures
+   }
    for(const z of s.zones){
      const [owner,progress,both,hp]=m.z[z.id]
      if(owner!==z.owner){
@@ -122,13 +137,13 @@ export function arena({g,start,solo,notice,paused}){
      Object.assign(d,{tx:x,tz:z,y,life,cycle})
    }
    s.units.length=0
-   for(const [id,x,z,yaw,hp,,car,life,,,,,flash,,team] of m.p){
+   for(const [id,x,z,yaw,hp,shield,car,life,,kit,,,flash,immune,team] of m.p){
      if(id===s.id)continue
      let u=s.remote.get(id)
      if(!u){u={id,team,x,z};s.remote.set(id,u)}
      const speed=min(9,hypot(x-u.x,z-u.z)*8)
      if(u.life!==life||distance(u,{x,z})>9){u.x=x;u.z=z}
-     Object.assign(u,{tx:x,tz:z,yaw,hp,speed,life,flash,driving:car>=0})
+     Object.assign(u,{tx:x,tz:z,yaw,hp,shield,kit,immune,speed,life,flash,driving:car>=0})
      s.units.push(u)
    }
    s.targets=s.units.concat(g.foes)
@@ -137,7 +152,7 @@ export function arena({g,start,solo,notice,paused}){
    hud.classList.toggle('fallen23',!hp)
    if(s.life!==life){
      relocate(g,x,z,yaw);g.charge=12;g.cool=g.reload=0;g.tap=false
-     s.life=life;chosen=null;lastShot=null
+     s.life=life;s.fired=0;s.pressed=false;chosen=null;lastShot=null
      if(!first)notice('Ponovo u igri  ·  Štit je obnovljen')
    }else if(!hp&&g.hp){
      relocate(g,x,z,yaw);g.emit('burst',g.p)
@@ -145,7 +160,7 @@ export function arena({g,start,solo,notice,paused}){
      // Short grace period for a seat request in flight. Repair a denied claim
      // or a stale movement estimate without rewinding every normal network step.
      const local=g.cars.indexOf(g.driving)
-     if(local!==car||distance(g.p,{x,z})>(car<0?6:25)){
+     if(local!==car||distance(g.p,{x,z})>(car<0?6:25)||car<0&&s.structures?.blocked(g.p.x,g.p.z,0)){
        s.mismatch??=heard
        if(heard-s.mismatch>470){
          relocate(g,x,z,yaw)
@@ -157,7 +172,19 @@ export function arena({g,start,solo,notice,paused}){
    if(hp+shield<g.hp+s.shield){g.emit('hurt');g.play('hurt')}
    if(tags>g.hits)g.emit('tag')
    g.hits=tags;g.score=points;g.hp=hp
-   Object.assign(s,{dead,shield,kit,killsMe:kills,deaths})
+   // Old rooms send only the first 17 fields. New rooms confirm energy and
+   // cadence on the same clock for the host and all guests.
+   s.authority=me.length>=20
+   if(s.authority){
+     const [charge,recharge,accepted]=me.slice(17,20)
+     if(accepted>s.fired){
+       g.fired+=accepted-s.fired;g.kick=1;g.play('pulse')
+     }
+     if(!s.charging&&recharge>0&&!g.reload)g.play('charge')
+     s.fired=accepted;s.charging=recharge>0
+     g.charge=charge;g.reload=recharge/1000
+   }
+   Object.assign(s,{dead,shield,kit,kitName:kits[kit][0],killsMe:kills,deaths})
    if(chosen===kit||heard>requestUntil)chosen=null
    for(const [i,c] of g.cars.entries()){
      const [x,z,a,driver,damage,...dents]=m.c[i],f=s.fleet[i]
@@ -168,8 +195,15 @@ export function arena({g,start,solo,notice,paused}){
      if(damage!==f.damage||c!==g.driving&&c.damage!==damage){c.damage=damage;c.dents=dents.length?dents:null}
      Object.assign(f,{driver,damage,x,z,a})
    }
-   for(const [team,x0,y0,z0,x1,y1,z1] of m.fx)if(s.bolts.length<56)
-     s.bolts.push({team,a:{x:x0,y:y0,z:z0},b:{x:x1,y:y1,z:z1},t:.133})
+   for(const [team,x0,y0,z0,x1,y1,z1,tool,kind] of m.fx){
+     const a={x:x0,y:y0,z:z0},b={x:x1,y:y1,z:z1}
+     if(s.bolts.length<56)s.bolts.push({team,a,b,t:.133})
+     if(tool===5)g.emit('burst',b)
+     if(kind!==-1||!kits[tool]||distance(g.p,a)>90)continue
+     const len=hypot(x1-x0,y1-y0,z1-z0)
+     if(!len||len>=span(tool)-.02)continue
+     sceneImpact(g,a,{x:(x1-x0)/len,y:(y1-y0)/len,z:(z1-z0)/len},len,tool,team)
+   }
    const blue=s.zones.filter(z=>!z.owner).length
    s.count=blue+' – '+(s.zones.length-blue)
    objective()
@@ -203,12 +237,16 @@ export function arena({g,start,solo,notice,paused}){
    objective();notice(title(s.goal)+'  ·  '+sides[s.goal.owner])
  }
  function select(i){
-   if(!s||!g.hp)return
+   if(!s||!g.hp||i!=null&&!kits[i])return
    if(!canEquip({...g.p,hp:g.hp,team:s.team,car:g.cars.indexOf(g.driving)},s.zones)){
      notice('Oprema je dostupna peške u zoni tvog tima');return
    }
    chosen=i??((chosen??s.kit)+1)%kits.length;requestUntil=performance.now()+900
-   notice(kits[chosen][0]+'   ·   '+(chosen+1)+' / 6',1.3)
+   notice(kits[chosen][0]+'   ·   '+(chosen+1)+' / '+kits.length,1.3)
+ }
+ function direction(){
+   const {d}=aimRay(g,s,true)
+   return [d.x,d.y,d.z].map(fixed)
  }
  function tick(dt,pulse){
    const f=1-Math.exp(-dt*19)
@@ -226,9 +264,20 @@ export function arena({g,start,solo,notice,paused}){
      s.air.move(d,(d.tx-d.x)*f,(d.tz-d.z)*f)
    }
    for(let i=s.bolts.length-1;i>=0;i--)if((s.bolts[i].t-=dt)<=0)s.bolts.splice(i,1)
-   if(!pulse||!g.hp||s.waiting||g.cool>0||g.reload||lastShot)return
-   const p=g.p,v=s.aim?.d
-   lastShot=v?[v.x,v.y,v.z].map(fixed):[-sin(p.angle)*cos(p.pitch),sin(p.pitch),-cos(p.angle)*cos(p.pitch)]
+   if(!g.hp||s.waiting)return
+   if(s.authority){
+     // Emit the press immediately, refresh the held direction in send().
+     // A stalled client cannot continue indefinitely without fresh input.
+     if(!pulse){s.pressed=false;s.assist=false;return}
+     if(!s.pressed){
+       s.pressed=true
+       lastShot=direction()
+       send()
+     }
+     return
+   }
+   if(!pulse||g.cool>0||g.reload||lastShot)return
+   lastShot=direction()
    g.kick=1;g.cool=kits[s.kit][1];g.fired++;g.play('pulse')
    if(!--g.charge)g.load()
    send()

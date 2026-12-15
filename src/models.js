@@ -1356,18 +1356,18 @@ function pulseDisplay(){
   const map=new T.CanvasTexture(canvas)
   map.anisotropy=4;map.colorSpace=T.SRGBColorSpace
   const material=basic({map})
-  let last=-1
-  const update=(fraction)=>{
+  let last=-1,previous=''
+  const update=(fraction,label='IMPULS')=>{
     const n=Math.round(12*clamp(fraction,0,1))
-    if(n===last)return
-    last=n
+    if(n===last&&label===previous)return
+    last=n;previous=label
     const cyan=n>3?'#59eeff':'#ff6128'
     c.fillStyle='#07181f';c.fillRect(0,0,512,240)
     c.fillStyle='#11414f'
     for(let j=14;j<512;j+=16)c.fillRect(j,0,1,240)
     for(let j=14;j<240;j+=16)c.fillRect(0,j,512,1)
     c.textAlign='left';c.fillStyle=cyan;c.font='bold 42px Arial'
-    c.fillText('IMPULS',25,57)
+    c.fillText(label,25,57)
     c.font='bold 97px Consolas,monospace'
     c.fillText(String(n).padStart(2,'0'),25,146)
     c.fillStyle='#7394a2';c.font='bold 42px Arial';c.fillText('/12',137,144)
@@ -1387,10 +1387,11 @@ function pulseDisplay(){
   update(1)
   return {update,material}
 }
-function gloveParts(g,d,m){
+function gloveParts(g,d,m,both=true){
   // Palm and wrist taper into a wide woven jacket cuff.
   const wool=0x303a46,pad=0x252d35,band=0xa26a37,leather=0x14191e
   const line=(a,b,r,c,k=r)=>g.tube(a,b,r,c,12,k)
+  if(both){
   line([-.343,-.327,.076],[-.113,-.151,-.251],.091,wool,.068)
   for(let i=0;i<3;i++){
     const a=[-.196,-.212,-.139],b=[-.125,-.16,-.24]
@@ -1421,6 +1422,7 @@ function gloveParts(g,d,m){
   g.ellipsoid([-.083,-.026,-.352],[.018,.019,.021],leather,12,8)
   g.ellipsoid([-.113,-.051,-.303],[.019,.011,.036],leather,12,7,[-.33,0,.62])
   for(let i=0;i<3;i++)d.pipe([[-.122,-.055+i*.005,-.299-i*.008],[-.103,-.041+i*.004,-.296-i*.009]],.0014,0x58616a,5)
+  }
   // Rear hand and sleeve.
   line([.123,-.273,.128],[.053,-.129,-.001],.083,wool,.059)
   g.round([.067,-.139,.009],[.138,.081,.097],leather,.04,[.586,.05,-.43],2)
@@ -1495,6 +1497,116 @@ function emitterParts(){
   gloveParts(g,rub,metal)
   return [ceramic,metal,rub,g,core,led,display].map(s=>s.build())
 }
+// Fictional field devices. Each kit has an independently authored profile
+// and indicator shapes. Cache the indexed surfaces only after first use.
+const deviceCache=[]
+const deviceNames=['Iskra','Eho','Talas','Spektar','Žaoka','Nova']
+const deviceTips=[[0,.027,-.245],[0,.048,-.234],[0,.013,-.486],[0,.055,-.63],
+ [-.085,.26,-.31],[0,.051,-.198]]
+function arcadeDevice(k){
+  const body=new Surface(),metal=new Surface(),grip=new Surface(),light=new Surface(),glass=new Surface()
+  const parts=[body,metal,new Surface(),grip,light,glass]
+  const ink=[0x48eeff,0xff69df,0x80ffb6,0xffcb42,0x749aff,0xff5823][k]
+  const caseColor=[0xdde9ed,0x693785,0x137a69,0x8a2516,0x3549a0,0xea6a25][k]
+  const mask=parts[2]
+  gloveParts(grip,mask,metal,k===3)
+  // Glove pads and a brushed wrist band follow the same anchor on all six.
+  metal.round([.059,-.132,.004],[.066,.026,.081],gun,.011,[.28,.11,-.32],1)
+  for(let j=0;j<3;j++)light.block([.04+.012*j,-.123,.035],[.007,.014,.006],ink,[.2,.07,-.33])
+  mask.round([0,-.061,-.044],[.075,.185,.089],coal,.028,[.25,0,0])
+  body.round([0,-.13,-.03],[.086,.036,.091],caseColor,.015)
+  if(k===0){
+    // Iskra: white ceramic arch and three cyan floating tiles.
+    mask.round([0,.006,-.126],[.079,.087,.202],rubber,.019)
+    body.round([0,.021,-.099],[.101,.094,.144],caseColor,.031)
+    metal.round([0,.019,-.03],[.086,.068,.044],gun,.015)
+    for(const d of [-1,1]){
+      body.round([.037*d,.031,-.194],[.028,.06,.112],caseColor,.012,[-.214,0,.05*d])
+      light.round([.038*d,.065,-.19],[.008,.009,.081],ink,.003,[-.214,0,0],1)
+      metal.round([.049*d,.009,-.105],[.013,.04,.093],steel,.005)
+      for(let j=0;j<4;j++)mask.block([d*.056,.014,-.129+.016*j],[.005,.034,.006],coal,[.38,0,0])
+      light.block([d*.019,.025,-.006],[.031,.007,.004],ink,[0,0,.52*d])
+    }
+    for(let j=0;j<3;j++){
+      metal.round([0,.067,-.123+j*.029],[.052,.008,.024],gun,.003,null,1)
+      light.round([0,.072,-.123+j*.029],[.031,.004,.013],ink,.002,null,1)
+    }
+    glass.ellipsoid([0,.031,-.209],[.023,.029,.042],white,12,6)
+  }else if(k===1){
+    // Eho: a recessed amethyst sphere surrounded by offset sound waves.
+    metal.ellipsoid([0,.02,-.12],[.09,.084,.109],gun,23,12)
+    body.ellipsoid([0,.05,-.106],[.097,.091,.095],caseColor,24,12)
+    mask.tube([0,.051,-.057],[0,.051,.009],.068,black,24,.064)
+    for(let j=0;j<3;j++){
+      const R=.052-j*.013
+      ringSeries(metal,0,.051,.007,'z',[[0,R+.008],[.006,R+.007,steel],[.004,R,gun]],24)
+      ringSeries(light,0,.051,.013,'z',[[0,R],[-.001,R-.006,ink]],24)
+    }
+    glass.ellipsoid([0,.051,.011],[.016,.016,.009],white,12,6)
+    for(let i=0;i<9;i++){
+      const angle=tau*i/9
+      const p=[.089*cos(angle),.049+.089*sin(angle),-.132]
+      metal.round(p,[.016,.04,.102],silver,.008,[0,0,angle],1)
+      light.round([p[0],p[1],-.077],[.012,.02,.01],ink,.004,[0,0,angle],1)
+    }
+  }else if(k===3){
+    // Spektar: amber ribbon between a pair of extended ruby fins.
+    mask.round([0,-.007,-.212],[.147,.111,.466],black,.036)
+    metal.round([0,.004,-.101],[.154,.105,.24],gun,.023)
+    light.round([0,.043,-.37],[.035,.021,.51],ink,.009)
+    for(const d of [-1,1]){
+      body.round([d*.064,.024,-.368],[.059,.097,.53],caseColor,.021,[-.068,0,0])
+      metal.round([d*.054,.073,-.375],[.027,.022,.466],steel,.009,[-.068,0,0])
+      light.round([d*.033,.06,-.354],[.008,.027,.44],ink,.004,[-.068,0,0])
+      body.round([d*.055,.034,-.091],[.066,.112,.193],caseColor,.024)
+      mask.round([d*.066,.06,-.092],[.029,.079,.171],rubber,.013)
+      for(let i=0;i<5;i++){
+        const z=-.21-i*.071
+        metal.round([d*.085,.062-.068*(z+.36),z],[.034,.044,.026],0x364557,.008,null,1)
+        light.block([d*.085,.086-.068*(z+.36),z],[.019,.004,.009],ink)
+      }
+    }
+    mask.round([0,.012,.019],[.116,.071,.026],coal,.009)
+    for(let j=-3;j<=3;j++)light.block([j*.013,.012,.033],[.008,.017+.005*(3-abs(j)),.003],ink)
+    glass.ellipsoid([0,.069,-.601],[.02,.027,.031],white,10,6)
+  }else if(k===4){
+    // Žaoka follows the arc of a faceted light crystal.
+    body.round([0,.003,-.068],[.097,.079,.096],caseColor,.025)
+    metal.round([0,.024,-.082],[.125,.04,.082],silver,.016)
+    const A=[-.054,.038,-.088],B=[.052,.039,-.093],C=[-.017,.109,-.222],D=deviceTips[k]
+    const left=[-.087,.194,-.171],right=[.028,.185,-.257]
+    body.face(A,C,D,left,caseColor)
+    metal.face(B,right,D,C,0xb0dffb)
+    metal.face(A,B,C,null,0x9297ce)
+    body.face(A,left,D,B,0x424990)
+    for(const pts of [[A,left,D],[B,right,D],[C,D]]){
+      light.pipe(pts,.0047,ink,6,true)
+    }
+    glass.ellipsoid([0,.037,-.059],[.019,.013,.017],white,12,6)
+    for(let j=0;j<3;j++)light.block([-.038+j*.036,.008,-.014],[.009,.027,.009],ink)
+  }else{
+    // Nova: a sealed copper sphere with curved light seams.
+    const xyz=[0,.047,-.094]
+    mask.ellipsoid(xyz,[.097,.098,.096],coal,22,12)
+    const band=(radius,theta,phase=0)=>samples(32,t=>{
+      const a=t*tau+phase,r=radius*cos(a)
+      return [radius*sin(a),xyz[1]+r*sin(theta),xyz[2]+r*cos(theta)]
+    })
+    for(let i=0;i<3;i++){
+      const a=PI*(i+.19)/3
+      body.pipe(band(.095,a),.012,caseColor,8,true)
+      light.pipe(band(.106,a),.004,ink,6,true)
+    }
+    metal.tube([0,.047,-.032],[0,.047,.008],.059,gun,22,.055)
+    ringSeries(light,0,.047,.009,'z',[[0,.049],[.002,.038,ink]],24)
+    glass.ellipsoid([0,.047,.01],[.024,.024,.008],white,14,6)
+    for(let j=0;j<8;j++){
+      const a=j*tau/8,x=.055*cos(a),y=.047+.055*sin(a)
+      metal.round([x,y,.009],[.014,.014,.014],silver,.003,[0,0,a],1)
+    }
+  }
+  return parts.map(p=>p.build())
+}
 export function createPulse(){
   if(!emitter)emitter=emitterParts()
   const root=new T.Group(),handheld=new T.Group()
@@ -1509,24 +1621,44 @@ export function createPulse(){
   const materials=[trimMaterial,alloy,soot,polymer,bright.clone(),bright,panel.material]
   for(let i=0;i<emitter.length;i++)add(handheld,emitter[i],materials[i],false,false)
   const colors=[0x71edff,0xf7a7ff,0x68ffc2,0xffda56,0x92a7ff,0xff704c]
-  const lengths=[.64,.75,.94,1.03,1.1,1.17]
+  const variants=[]
   const accent=bright.clone(),shell=trimMaterial.clone()
-  let variant=-1
-  root.userData.update=(t=0,charge=1,kit=-1)=>{
+  let variant=-1,current=handheld
+  root.userData.update=(t=0,charge=1,kit=-1,kick=0)=>{
+    if(!Number.isInteger(kit)||!deviceNames[kit])kit=-1
     if(variant!==kit){
       variant=kit
-      handheld.scale.set(.849,.849,.849*(lengths[kit]||1))
+      current.visible=false
+      root.name=deviceNames[kit]||'Impuls V'
+      if(kit<0||kit===2)current=handheld
+      else{
+        if(!variants[kit]){
+          const model=variants[kit]=new T.Group()
+          const geo=deviceCache[kit]??=arcadeDevice(kit)
+          model.name=deviceNames[kit]
+          model.scale.setScalar(kit===3?.81:kit===5?.744:.826)
+          for(let j=0;j<geo.length;j++)add(model,geo[j],materials[j],false,false)
+          root.add(model)
+        }
+        current=variants[kit]
+      }
+      current.visible=true
       handheld.children[5].material=kit<0?bright:accent
       handheld.children[0].material=kit<0?trimMaterial:shell
       if(kit>=0){
         accent.color.setHex(colors[kit])
         shell.color.setHex(colors[kit]).lerp(trimMaterial.color,.64)
       }
-      handheld.updateMatrix()
-      root.userData.tip.set(0,.013,-.486).applyMatrix4(handheld.matrix)
     }
-    materials[4].color.setHex(colors[kit]??0xffffff).multiplyScalar(.089+clamp(charge,0,1)*(.882+.092*sin(t*6)))
-    panel.update(charge)
+    if(current!==handheld){
+      const arc=kit===4?sin(kick*PI):0,orb=kit===5?kick:0
+      current.position.set((kit===3?.19:.151)-arc*.158,-.157+.026*arc+.02*orb,-.322-.12*orb)
+      current.rotation.set(.063-.8*arc+.17*orb,.142+.63*arc,-.078-.59*arc+.09*orb,'YXZ')
+      current.updateMatrix()
+    }
+    root.userData.tip.fromArray(deviceTips[kit]||deviceTips[2]).applyMatrix4(current.matrix)
+    materials[4].color.setHex(kit===2?colors[2]:0xffffff).multiplyScalar(.23+clamp(charge,0,1)*(.92+.092*sin(t*6))+.32*kick)
+    if(current===handheld)panel.update(charge,kit===2?'TALAS':'IMPULS')
   }
   return root
 }

@@ -2,6 +2,7 @@ import * as T from 'three'
 import {createDisasterModels} from './disasterModels12.js'
 import {createArenaView} from './arenaView.js'
 import {ground} from './layout.js'
+import {hitWeight} from './reaction26.js'
 const V=T.Vector3,mat=new T.Matrix4(),q=new T.Quaternion(),a=new V(),b=new V(),y=new V(0,1,0),scale=new V()
 const colors=[new T.Color(0x61f8ff).multiplyScalar(2),new T.Color(0xff4a13).multiplyScalar(2.4)]
 // A shield and an inverted open triangle are legible with or without colour.
@@ -27,6 +28,29 @@ export function disasterFX(scene,shadow){
  const frustum=new T.Frustum(),bounds=new T.Sphere(new V(),.6)
  let arena
  const aim={o:new V(),d:new V(),car:null}
+ const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')
+ let lastState,lastLife,lastHealth,hitAt,downAt
+ function response(g,s,cam,t){
+   const total=g.hp+(s.shield||0)
+   if(s!==lastState||s.life!==lastLife){
+     hitAt=downAt=-Infinity
+     lastState=s;lastLife=s.life
+   }else if(total<lastHealth){
+     hitAt=t
+     if(!g.hp)downAt=t
+   }
+   lastHealth=total
+   if(g.driving||reduced?.matches)return
+   const stagger=hitWeight(t-hitAt)
+   const fall=!g.hp?T.MathUtils.smoothstep(t-downAt,.034,.69):0
+   if(!(stagger||fall))return
+   // Presentation only, after sampling the real aim. The movement camera
+   // rebuilds its transform each frame, including on the first respawn tick.
+   cam.position.y-=Math.max(0,g.p.y-.41)*fall
+   cam.rotateZ(.027*stagger+.31*fall)
+   cam.rotateX(.018*stagger-.09*fall)
+   cam.updateMatrixWorld()
+ }
  function place(m,pos,rotation,size){m.setMatrixAt(m.count++,mat.compose(pos,rotation,size))}
  return function(g,cam,t,dt,quality,menu=false){
    const s=menu?null:g.disaster
@@ -40,6 +64,7 @@ export function disasterFX(scene,shadow){
    if(!s)return
    aim.o.copy(cam.position);aim.o.y-=ground(cam.position.x,cam.position.z)
    cam.getWorldDirection(aim.d);aim.car=g.driving;s.aim=aim
+   response(g,s,cam,t)
    line.count=markers[0].count=markers[1].count=0
    for(const u of s.targets||s.actors||s.units){
      const drone=u.drone||(u.hp===undefined&&u.life!==undefined)

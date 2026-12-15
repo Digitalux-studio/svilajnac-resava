@@ -102,7 +102,7 @@ export function arenaLobby({solo,begin,receive,leavePlayer,fail,notice,prepare})
     <button id="arenaDirect">Moj uređaj</button>
    </div>
    <div class="arFine" id="arenaRoute"></div>
-   <div class="arFine">Osvojite sve zone ili vodite na isteku. Botovi popunjavaju timove. Povratak u igru za 20 s. M ili dodir radara menja cilj.</div>
+   <div class="arFine">Osvoji sve zone ili vodi na isteku. Povratak za 20 s. U svakoj zoni možeš da srušiš paviljon, spomenik i auto. Promeni opremu u svojoj bazi.</div>
    <button id="arenaSolo">Igraj sam</button>
   </div>
   <div class="arStack" id="arenaEntry">

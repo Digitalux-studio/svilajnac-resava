@@ -5,7 +5,7 @@
    --l21:max(12px,env(safe-area-inset-left));--r21:max(12px,env(safe-area-inset-right));
    --t21:max(9px,env(safe-area-inset-top));--b21:max(14px,env(safe-area-inset-bottom));
    --key21:clamp(44px,12vmin,56px);--gap21:6px;
-   --stick21:clamp(104px,29vmin,138px);--radar21:clamp(66px,19vmin,106px);
+   --stick21:min(42vw,clamp(134px,39vmin,184px));--radar21:clamp(66px,19vmin,106px);
    --keys21:calc(3 * var(--key21) + 2 * var(--gap21))
  }
  #hud #pauseBtn{
@@ -31,7 +31,7 @@
    background:radial-gradient(circle,#0f192671 35%,#0e1c2a90 70%);border:2px solid #fff8;
    box-shadow:0 2px 6px #06142446,inset 0 0 0 6px #fff1
  }
- #hud #stick i{height:41%;width:41%;background:#e9edf1d6;box-shadow:0 2px 5px #05152177;pointer-events:none}
+ #hud #stick i{height:43%;width:43%;background:linear-gradient(150deg,#f9fbffd9,#adc1cbe6);border:2px solid #fff8;box-shadow:0 3px 10px #061e39a0;pointer-events:none}
  #hud #stick.held21{border-color:#ffde8a}
  #hud #stick.held21 i{background:var(--gold)}
  #status.driving~#touch #stick::before,#status.driving~#touch #stick::after{

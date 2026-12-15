@@ -35,6 +35,9 @@ export class Game {
  }
  reset(mode){
    this.touchDrive21=null
+   this.encounters26=null
+   this.encounterAt26=0;this.swing26=-1
+   this.syncStructures(null)
    this.disaster?.clear();this.disaster=null
    this.trafficModel.reset(this);this.traffic=null
    this.walkNoticeAt=-10
@@ -72,7 +75,23 @@ export class Game {
    if(this.mode==='mission')return tasks[Math.min(this.phase,tasks.length-1)]
    return null
  }
- get nearCar(){return this.cars.find((c,i)=>dist(c,this.p)<3.9&&(!this.disaster?.online||this.disaster.available(i)))}
+ get nearCar(){return this.cars.find((c,i)=>dist(c,this.p)<3.9&&(!this.disaster||c.damage<1)&&(!this.disaster?.online||this.disaster.available(i)))}
+ syncStructures(structures){
+   if(structures===this.props26&&this.revision26===structures?.revision)return
+   const bodies=this.bodies26??=new Map()
+   if(this.props26!==structures){
+     for(const body of bodies.values())this.world.removeCollider(body,false)
+     bodies.clear()
+     this.props26=structures
+   }
+   this.revision26=structures?.revision
+   if(!structures)return
+   for(const a of structures.items){
+     const old=bodies.get(a.id)
+     if(old&&!a.hp){this.world.removeCollider(old,false);bodies.delete(a.id)}
+     if(!old&&a.hp)bodies.set(a.id,this.solids.add(a.x,a.z,a.w,a.d,a.h))
+   }
+ }
  get living(){return this.foes.filter(d=>d.life>0)}
  syncPlayer(){
    this.human.setTranslation(xyz(this.p.x,.86+this.lift,this.p.z))
@@ -104,7 +123,10 @@ export class Game {
           if(!outside(x,z)||this.world.intersectionWithShape(xyz(x,.86,z),rot(0),this.human.shape))continue
           this.driving=null;this.touchDrive21=null;park(c);this.roll=0
           this.p.x=x;this.p.z=z;this.p.y=1.68;this.p.angle=this.target?angleTo(this.p,this.target):c.angle
-          this.p.pitch=0;this.human.setEnabled(true);this.syncPlayer();this.world.step();this.play('exit');return
+          // Keep the first-person camera and aim on the same slight down-angle.
+          // An exactly horizontal exit can clip the foreground on mobile WebGL.
+          this.p.pitch=this.disaster?-.04:0
+          this.human.setEnabled(true);this.syncPlayer();this.world.step();this.play('exit');return
         }
       }
       this.info('Pomeri auto na širi prostor')
@@ -385,6 +407,7 @@ export class Game {
  }
  tick(dt){
    if(this.finished)return
+   if(this.disaster)this.syncStructures(this.disaster.structures)
    const projecting=!!(this.mode==='free'&&(this.projectionPreview||this.story?.screen)&&dist(this.p,visits[3])<32)
    if(projecting!==this.screenUp){
      this.screenBody.setEnabled(projecting);this.screenUp=projecting

@@ -74,6 +74,14 @@ export function makeHero(scene){
   return (time,avatar)=>{
     hero.start()
     if(avatar&&avatar.alpha>.001){
+      if(actor.outfit!==avatar.outfit){
+        actor.outfit=avatar.outfit
+        actor.uniform12=null
+        if(avatar.outfit){
+          const c=new T.Color(avatar.outfit.color)
+          actor.uniform12=new Float32Array([.17,.154,.14,0, .18+c.r*4.6,.18+c.g*3.9,.18+c.b*3.2,0, .38,.37,.42,0,1.32,1.29,1.21,0,.952,.935,.924,.51])
+        }
+      }
       const dx=actor.x-avatar.x,dz=actor.z-avatar.z,distance=Math.hypot(dx,dz)
       const dt=previous==null||distance>1.9?0:clamp(time-previous,0,.16)
       const speed=Math.abs(avatar.speed||0),altitude=avatar.lift||0
@@ -87,6 +95,10 @@ export function makeHero(scene){
       actor.accel=lerp(actor.accel,dt?clamp((speed-actor.speed)/dt*.081,-1,1)*outside:0,blend)
       actor.glance=lerp(actor.glance,clamp(avatar.look||0,-1.04,1.04)*outside,blend)
       actor.pitch=lerp(actor.pitch,clamp(-(avatar.pitch||0),-.61,.65)*outside,blend)
+      if(avatar.swing>=0&&avatar.swing<.35){
+        const push=Math.sin(avatar.swing/.35*Math.PI)
+        actor.turn+=.59*push;actor.accel+=.55*push
+      }
       if(!dt||board)contact=1
       else if(actor.altitude>.001&&altitude<=.001)contact=0
       else contact+=dt

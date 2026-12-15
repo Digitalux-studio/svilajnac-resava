@@ -14,6 +14,7 @@ const paint=[0xb5b7b2,0x464e53,0x76221b,0x21436b,0xc4b79e,0x284644,0xc8cecf,0x22
 const tint=new T.Color(0xffffff)
 import {localize} from './neighbors8.js'
 import {createLiving} from './living8.js'
+import {poseEncounter} from './encounter26.js'
 const pedCount=[3,6,8],distanceWalk=[54,74,92]
 
 // Build short continuous promenades along real footways and road edges.
@@ -356,7 +357,10 @@ export function createLife(scene){
       walkerStep(a,p,fleet,dt,range,!!g.driving,menu,initial,time)
       if(a.action!=='chat'&&a.action!=='wave'){a.glance=glance;a.pitch=pitch}
     }
-    for(const a of state.walkers)visible.push(a)
+    for(const a of state.walkers){
+      if(g.encounters26||a.down26>=0||a.hit26>=0)poseEncounter(g,a)
+      visible.push(a)
+    }
     if(p.x> -154&&p.x<45&&p.z> -29&&p.z<280){
       let n=[3,5,8][q],reach=[23,33,42][q]
       for(const a of customers){

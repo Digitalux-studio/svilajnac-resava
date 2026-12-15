@@ -1,17 +1,13 @@
 import tour from './tour15.json'
 import {botController} from './arenaBots.js'
 import {applyDamage12} from './damage12.js'
+import {kits,cellCost,span,splash} from './combatPulse.js'
+import {createStructures} from './destruction26.js'
+export {kits}
 const {sin,cos,hypot,min,max,round,abs}=Math
 const dist=(a,b)=>hypot(a.x-b.x,a.z-b.z)
 const q=x=>round(x*100)/100
 export const sides=['Policija','Gerila']
-// Fictional pulse tools share the arcade energy cell. The last two modifiers
-// are multipliers for electronic targets and vehicle hulls, respectively.
-export const kits=[
- ['P1 Iskra',.22,19,1,.7],['P2 Eho',.43,32,1.2,.85],
- ['R1 Talas',.15,13,1,.8],['R2 Spektar',.24,17,1.9,.85],
- ['R3 Orion',.32,21,.9,1.9],['R4 Pulsar',.54,41,1.1,1]
-]
 const sites=[
  [0,0,'Mara'],[-57.9,127.26,'Stevan'],['posta','Pošta'],
  ['park','Gradski park'],['skolskiTrg','Školski trg'],['topPark','Topoljar'],
@@ -33,6 +29,30 @@ export function canEquip(u,zones){
 }
 export function createMatch({long,players,air,cars,fill=true}){
  const zones=field(long,air),people=new Map(),drones=[],effects=[]
+ const structures=createStructures()
+ const fieldAir={
+   clear:(x,z)=>air.clear(x,z)&&!structures.blocked(x,z),
+   place(u,x,z,pad=.35){
+     if(!air.place(u,x,z))return false
+     if(!structures.blocked(u.x,u.z,pad))return true
+     for(let i=1;i<80;i++){
+       const radius=2+i*.3,px=x+sin(i*2.4)*radius,pz=z+cos(i*2.4)*radius
+       if(air.clear(px,pz)&&!structures.blocked(px,pz,pad)){u.x=px;u.z=pz;return true}
+     }
+     return false
+   },
+   move(u,dx,dz,pad=.35){
+     const {x,z}=u
+     air.move(u,dx,dz)
+     if(!structures.blocked(u.x,u.z,pad))return
+     const nextX=u.x
+     u.x=x
+     if(!air.clear(x,u.z)||structures.blocked(x,u.z,pad)){
+       u.z=z
+       if(air.clear(nextX,z)&&!structures.blocked(nextX,z,pad))u.x=nextX
+     }
+   }
+ }
  const kills=[0,0]
  const fleet=cars.map(({x,z,angle},i)=>({x,z,angle,driver:-1,damage:0,dents:null,i}))
  let now=0,winner=null,reason='',left=long?1800:900,seq=0
@@ -41,9 +61,10 @@ export function createMatch({long,players,air,cars,fill=true}){
    const home=base(u.team)
    const z=home.owner===u.team?home:zones.find(z=>z.owner===u.team)||home
    const a=u.id*2.4+u.team*3,r=4+u.id%3*2
-   air.place(u,z.x+sin(a)*r,z.z+cos(a)*r)
-   Object.assign(u,{hp:100,shield:40,car:-1,life:u.life+1,yaw:a,y:1.55,immune:now+3,
-     last:now,respawn:0,next:now,charge:12,ready:0,travel:3,impact:0,switchAt:0})
+   fieldAir.place(u,z.x+sin(a)*r,z.z+cos(a)*r)
+   Object.assign(u,{hp:100,shield:u.bot?12:40,car:-1,life:u.life+1,yaw:a,y:1.55,immune:now+3,
+     last:now,respawn:0,next:now,charge:12,ready:0,travel:3,impact:0,switchAt:0,
+     hold:null,pulses:0,hit:now,botGuard:0})
  }
  function addPlayer(id,team,bot=false){
    const u={id,team,bot,life:0,kit:0,points:0,tags:0,active:true,flash:0,kills:0,deaths:0}
@@ -54,29 +75,35 @@ export function createMatch({long,players,air,cars,fill=true}){
  if(fill)for(let team=0;team<2;team++){
    for(let i=players.filter(u=>u.team===team).length;i<15;i++)addPlayer(botID++,team,true)
  }
- const bots=fill?botController({people,air,zones,drones,fleet,open,input}):null
+ const bots=fill?botController({people,air:fieldAir,zones,drones,fleet,open,input,structures}):null
  function resetDrone(d){
    const territory=zones.filter(z=>z.owner===d.team)
    const z=territory[d.i%max(1,territory.length)]||base(d.team)
    const a=d.i*2.4
-   air.place(d,z.x+sin(a)*9,z.z+cos(a)*9)
+   fieldAir.place(d,z.x+sin(a)*9,z.z+cos(a)*9,.86)
    Object.assign(d,{hp:65,home:z,cycle:d.cycle+1,next:now+2,respawn:0})
  }
  for(let i=0;i<20;i++){
    const d={i,team:i%2,cycle:0,y:4.7}
    resetDrone(d);drones.push(d)
  }
- const beam=(a,b)=>{if(effects.length<48)effects.push([a.team,q(a.x),q(a.y),q(a.z),q(b.x),q(b.y??1.2),q(b.z)])}
+ const beam=(a,b,kind=-1)=>{if(effects.length<48)effects.push([a.team,q(a.x),q(a.y),q(a.z),q(b.x),q(b.y??1.2),q(b.z),a.kit??-1,kind,a.id??-1])}
  function dismount(u){
    if(u.car>=0)fleet[u.car].driver=-1
    u.car=-1
  }
  function hurt(u,loss,source){
    if(!u.hp||now<u.immune)return
+   // Several bots often round a corner together. A short grace interval
+   // against their overlapping pulses gives a human a chance to respond.
+   if(!u.bot&&source?.bot&&loss<140){
+     if(u.botGuard>now)return
+     u.botGuard=now+.24
+   }
    const absorbed=min(loss,u.shield)
    u.shield-=absorbed;u.hp=max(0,u.hp-loss+absorbed);u.hit=now
    if(!u.hp){
-     u.respawn=now+20;u.deaths++;dismount(u)
+     u.respawn=now+20;u.deaths++;u.hold=null;dismount(u)
      if(source&&source.team!==u.team){
        kills[source.team]++
        if(source.kills!==undefined)source.kills++
@@ -93,46 +120,70 @@ export function createMatch({long,players,air,cars,fill=true}){
  }
  // The host tests the path against the whole map, even outside its own
  // active physics window. Length and event rate are independent of clients.
+ const clear=air.clearPulse??air.clear
  function open(a,b){
-   const steps=Math.ceil(dist(a,b))
-   for(let i=1;i<steps;i++)if(!air.clear(a.x+(b.x-a.x)*i/steps,a.z+(b.z-a.z)*i/steps))return false
-   return true
+   const steps=Math.ceil(dist(a,b)/.3)
+   for(let i=1;i<steps;i++)if(!clear(a.x+(b.x-a.x)*i/steps,a.z+(b.z-a.z)*i/steps))return false
+   const x=b.x-a.x,y=(b.y??1.2)-(a.y??1.2),z=b.z-a.z,len=hypot(x,y,z)
+   return len<.05||!structures.trace(a,{x:x/len,y:y/len,z:z/len},len)
  }
- function pulse(u,dir){
-   if(u.next>now||u.ready>now||!Array.isArray(dir)||dir.length!==3||!dir.every(Number.isFinite))return
-   const [dx,dy,dz]=dir
-   if(abs(hypot(dx,dy,dz)-1)>.02)return
+ const validDir=d=>Array.isArray(d)&&d.length===3&&d.every(Number.isFinite)&&abs(hypot(...d)-1)<=.02
+ function pulse(u,dir,continuous=false){
+   if(u.next>now+1e-6||u.ready>now||!validDir(dir))return
+   const length=hypot(...dir),dx=dir[0]/length,dy=dir[1]/length,dz=dir[2]/length
    const [,delay,power,electric,hull]=kits[u.kit]
-   u.next=now+delay;u.flash=now+.14;u.immune=0
-   if(!--u.charge){u.ready=now+1.25;u.charge=12}
-   let target,kind,len=85
+   const cost=cellCost(u.kit)
+   if(u.charge<cost){u.ready=now+1.25;return}
+   // Preserve the fractional remainder of a room tick only for a continuous
+   // hold. Never bank an idle interval, replay missed time, or stack bursts.
+   u.next=(continuous&&now-u.next<=.055?u.next:now)+delay*(u.bot?1.45:1)
+   u.flash=now+.14;u.immune=0;u.pulses++
+   u.charge-=cost
+   if(u.charge<cost)u.ready=now+1.25
+   let target,kind=-1,len=span(u.kit)
+   if(dy<0)len=min(len,-u.y/dy)
+   for(let t=.15;t<len;t+=.3)if(!clear(u.x+dx*t,u.z+dz*t)){len=t;break}
+   const structure=structures.trace(u,{x:dx,y:dy,z:dz},len)
+   if(structure)len=structure.distance
    function check(v,k,r,y){
      const x=v.x-u.x,z=v.z-u.z,h=y-u.y
      const t=dx*x+dy*h+dz*z
      if(t<.05||t>len)return
-     if(hypot(x-dx*t,z-dz*t,max(0,abs(h-dy*t)-(k===0?.65:.3)))>r+min(.46,t*.012))return
+     const extra=u.kit===4?.42:min(.57,t*.018)
+     if(hypot(x-dx*t,z-dz*t,max(0,abs(h-dy*t)-(k===0?.65:.3)))>r+extra)return
      if(!open(u,v))return
      target=v;kind=k;len=t
    }
-   for(const v of people.values())if(u.team!==v.team&&v.hp&&v.car<0&&v.immune<=now)check(v,0,.6,v.y-.35)
-   for(const v of drones)if(u.team!==v.team&&v.hp)check(v,1,.95,v.y)
-   for(const v of zones)if(u.team!==v.owner&&v.hp)check(v,2,.74,1.2)
-   for(const v of fleet)if(v.damage<1&&people.get(v.driver)?.team!==u.team)check(v,3,1.55,1)
-   const end={x:u.x+dx*len,y:u.y+dy*len,z:u.z+dz*len}
-   beam(u,end)
-   if(!target)return
-   u.tags++;u.points+=5
-   const k=1-.3*len/85
-   if(kind===0)hurt(target,round(power*k),u)
-   else if(kind===3)dent(target,power*k*hull/275,u.x,u.z,u)
-   else{
-     target.hp=max(0,target.hp-round(power*k*electric))
-     if(!target.hp){
-       if(kind===1)target.respawn=now+20
-       else target.repair=now+18
-     }
+   function candidates(visit){
+     for(const v of people.values())if(u.team!==v.team&&v.hp&&v.car<0&&v.immune<=now)visit(v,0,.69,v.y-.35)
+     for(const v of drones)if(u.team!==v.team&&v.hp)visit(v,1,1.04,v.y)
+     for(const v of zones)if(u.team!==v.owner&&v.hp)visit(v,2,.74,1.2)
+     for(const v of fleet)if(v.damage<1&&people.get(v.driver)?.team!==u.team)visit(v,3,1.55,1)
    }
-   if(target.hp===0||target.damage>=1)u.points+=35
+   candidates(check)
+   const end={x:u.x+dx*len,y:u.y+dy*len,z:u.z+dz*len}
+   if(!target&&structure)structures.damage(structure,u.kit)
+   beam(u,end,kind)
+   const base=power*(1-.15*len/85)*(u.bot?.61:1)
+   function affect(v,k,amount){
+     u.tags++;u.points+=5
+     if(k===0)hurt(v,round(amount),u)
+     else if(k===3)dent(v,amount*hull/220,u.x,u.z,u)
+     else{
+       v.hp=max(0,v.hp-round(amount*electric))
+       if(!v.hp){
+         if(k===1)v.respawn=now+20
+         else v.repair=now+18
+       }
+     }
+     if(v.hp===0||v.damage>=1)u.points+=35
+   }
+   if(target)affect(target,kind,base)
+   if(u.kit===5)candidates((v,k,r,y)=>{
+     if(v===target)return
+     const distance=hypot(v.x-end.x,v.z-end.z,y-end.y)
+     if(distance<splash&&open(end,v)&&open(u,v))affect(v,k,base*(.88-.5*distance/splash))
+   })
  }
  function input(id,m){
    const u=people.get(id)
@@ -145,6 +196,10 @@ export function createMatch({long,players,air,cars,fill=true}){
    const limit=enter?5:u.travel
    const travel=dist(u,m)
    if(travel>limit||abs(m.x)>4000||abs(m.z)>4000)return
+   if(!u.bot&&!c){
+     if(structures.blocked(m.x,m.z,0))return
+     if(!enter&&travel>.6&&structures.trace(u,{x:(m.x-u.x)/travel,y:0,z:(m.z-u.z)/travel},travel-.055))return
+   }
    u.travel=enter?1:max(0,limit-travel)
    if(enter){dismount(u);u.car=m.c;if(c)c.driver=id;u.switchAt=now+.3}
    u.x=m.x;u.z=m.z;u.yaw=m.a;u.y=min(3,max(1,m.y));u.last=now
@@ -156,9 +211,12 @@ export function createMatch({long,players,air,cars,fill=true}){
        dent(c,min(.72,m.impact),c.x-sin(c.angle),c.z-cos(c.angle))
      }
    }
-   if(!u.active||!u.hp)return
+   if(!u.active||!u.hp){u.hold=null;return}
    if(Number.isInteger(m.k)&&kits[m.k]&&u.kit!==m.k&&canEquip(u,zones))u.kit=m.k
-   if(m.fire)pulse(u,m.fire)
+   if(m.reload===true&&u.ready<=now&&u.charge<12)u.ready=now+1.25
+   const held=!!u.hold
+   u.hold=!u.bot&&m.hold===true&&validDir(m.fire)?m.fire:null
+   if(m.fire&&!(held&&u.hold))pulse(u,m.fire)
  }
  function updateDrone(d,dt){
    if(!d.hp){if(d.respawn<=now)resetDrone(d);return}
@@ -171,7 +229,7 @@ export function createMatch({long,players,air,cars,fill=true}){
    }
    const dx=d.home.x+sin(a)*11-d.x,dz=d.home.z+cos(a)*11-d.z
    const step=min(1,dt*7/max(.1,hypot(dx,dz)))
-   air.move(d,dx*step,dz*step)
+   fieldAir.move(d,dx*step,dz*step,.86)
    if(now<d.next)return
    d.next=now+.3
    let best
@@ -189,7 +247,12 @@ export function createMatch({long,players,air,cars,fill=true}){
    dt=min(.25,dt)
    for(const u of people.values()){
      if(!u.hp&&now>=u.respawn)spawn(u)
-     if(u.hp&&u.hit+8<now)u.shield=min(40,u.shield+6*dt)
+     if(u.hp&&u.hit+8<now)u.shield=min(u.bot?12:40,u.shield+6*dt)
+     if(u.ready&&u.ready<=now){u.charge=12;u.ready=0}
+     if(u.hold){
+       if(!u.hp||!u.active||now-u.last>.22)u.hold=null
+       else pulse(u,u.hold,true)
+     }
      u.travel=min(u.car<0?6:24,u.travel+dt*(u.car<0?12:65))
    }
    bots?.(now,dt)
@@ -230,11 +293,12 @@ export function createMatch({long,players,air,cars,fill=true}){
  function snapshot(){
    return {t:winner===null?'snap':'over',seq:++seq,left:Math.ceil(left),winner,reason,kills:[...kills],
      p:Array.from(people.values(),u=>[u.id,q(u.x),q(u.z),q(u.yaw),Math.ceil(u.hp),round(u.shield),u.car,u.life,
-       max(0,Math.ceil(u.respawn-now)),u.kit,u.points,u.tags,+(u.flash>now),+(u.immune>now),u.team,u.kills,u.deaths]),
+       max(0,Math.ceil(u.respawn-now)),u.kit,u.points,u.tags,+(u.flash>now),+(u.immune>now),u.team,u.kills,u.deaths,
+       u.charge,max(0,round((u.ready-now)*1000)),u.pulses]),
      d:drones.map(d=>[q(d.x),q(d.z),q(d.y),d.hp,d.cycle]),
      z:zones.map(z=>[z.owner,round(z.progress*100),+z.contested,z.hp]),
      c:fleet.map(c=>[q(c.x),q(c.z),q(c.angle),c.driver,q(c.damage),...(c.dents||[]).map(q)]),
-     fx:effects.splice(0)}
+     props:structures.snapshot(),fx:effects.splice(0)}
  }
- return {step,input,leave,snapshot,people,zones,drones,fleet}
+ return {step,input,leave,snapshot,people,zones,drones,fleet,structures}
 }

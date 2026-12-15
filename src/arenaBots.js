@@ -104,8 +104,9 @@ function navigation(zones,air){
   return {expand,waypoint}
 }
 
-export function botController({people,air,zones,drones,fleet,open,input}){
-  const nav=navigation(zones,air),states=new Map()
+export function botController({people,air,zones,drones,fleet,open,input,structures}){
+  const states=new Map()
+  let nav=navigation(zones,air),layout=structures?.layoutRevision
   const used=[new Uint8Array(zones.length),new Uint8Array(zones.length)]
   let seed=31337
   function random(){
@@ -127,7 +128,7 @@ export function botController({people,air,zones,drones,fleet,open,input}){
     s.goal=goal;s.nextPlan=now+4+random()*3;s.path=0;s.owner=goal.owner
   }
   function notice(u,s,now){
-    let best=51,focus
+    let best=42,focus
     function consider(v,extra){
       const d=dist(u,v)+extra
       if(d<best&&open(u,v)){best=d;focus=v}
@@ -139,7 +140,7 @@ export function botController({people,air,zones,drones,fleet,open,input}){
     if(s.goal.owner!==u.team&&s.goal.hp)consider(s.goal,28)
     if(s.focus!==focus){
       s.focus=focus
-      s.react=now+.28+random()*.41
+      s.react=now+.54+random()*.54
     }
     s.scan=now+.24+random()*.17
   }
@@ -195,7 +196,7 @@ export function botController({people,air,zones,drones,fleet,open,input}){
     const turn=atan2(sin(delta),cos(delta))
     m.a=u.yaw+clamp(turn,dt*5.4);m.life=u.life;m.fire=undefined
     if(focus&&abs(turn)<.28&&now>=s.react&&now>=u.next&&now>=u.ready&&open(m,focus)){
-      const miss=.56+.05*hypot(tx,tz)
+      const miss=.74+.061*hypot(tx,tz)
       const x=tx+(2*random()-1)*miss,z=tz+(2*random()-1)*miss
       const y=(focus.y??1.2)-m.y+(random()-.5)*miss
       const length=hypot(x,y,z)
@@ -204,11 +205,15 @@ export function botController({people,air,zones,drones,fleet,open,input}){
     input(u.id,m)
   }
   return (now,dt)=>{
+    if(layout!==structures?.layoutRevision){
+      nav=navigation(zones,air)
+      layout=structures.layoutRevision
+    }
     nav.expand()
     for(const u of people.values())if(u.bot&&u.hp){
       let s=states.get(u.id)
       if(!s){
-        s={pace:.87+random()*.17,message:{y:1.55,c:-1,active:true,k:u.id%6}}
+        s={pace:.87+random()*.17,message:{y:1.55,c:-1,active:true,k:u.id%4}}
         states.set(u.id,s)
       }
       play(u,s,now,dt)

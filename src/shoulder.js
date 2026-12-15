@@ -57,7 +57,8 @@ export function shoulder(scene,shadow){
      const target=g.zoom?44:58+speed*1.3
      cam.fov=last&&dt?follow(cam.fov,target,10,dt):target
    }
-   body(time,{x:p.x,y:level+.067+g.lift,z:p.z,speed,angle:turn,alpha,lift:g.lift,look:wrap(p.angle-turn),pitch:p.pitch})
+   const outfit=g.story?.active&&g.story.profile.outfit?g.story.outfits[g.story.profile.outfit]:null
+   body(time,{x:p.x,y:level+.067+g.lift,z:p.z,speed,angle:turn,alpha,lift:g.lift,look:wrap(p.angle-turn),pitch:p.pitch,outfit,swing:g.t-g.swing26})
    shade.position.set(p.x,level+.107,p.z)
    shade.visible=alpha>.64&&g.lift<.52
    last=!air

@@ -1,5 +1,7 @@
 import {size21} from './display21.js'
 import {disasterFX} from './disasterFx12.js'
+import {campaignPatrol} from './campaignPatrol.js'
+import {impactDisplay} from './impact26.js'
 import {updateCrops12} from './crop12.js'
 import {syncDamage12} from './damageView12.js'
 import {createSwifts} from './skyBirds8.js'
@@ -42,6 +44,8 @@ export class View{
    this.arrows.frustumCulled=false;this.arrows.count=0;this.scene.add(this.arrows);this.arrow=new T.Object3D()
    const shadow=this.shadow=makeShadow()
    this.shoulder=shoulder(scene,shadow)
+   this.marks=impactDisplay(scene)
+   this.patrol26=campaignPatrol(scene)
    this.hands=new T.Scene();this.hcam=new T.PerspectiveCamera(68,1,.035,6)
    const sun=new T.DirectionalLight(0xffe2b5,2.42);sun.position.set(-2,5,2.1)
    this.pulse=createPulse();this.hands.add(sun,new T.HemisphereLight(0xf6fbff,0xf3e4dc,1.9),this.pulse)
@@ -282,7 +286,7 @@ export class View{
      const m=this.pulse,reload=sin(PI*g.reload/1.25)
      m.position.set(0.036+.013*g.sway*cos(g.foot)-(g.zoom?.07:0),-.045+.01*g.sway*sin(g.foot*2)-.195*reload-.053*+g.sprint,.06*g.kick)
      m.rotation.set(.047*g.kick+.21*reload,-.15*reload,.38*reload);m.scale.x=clamp(cam.aspect/1.32,.54,1)
-     m.userData.update(time,g.charge/12,g.disaster?.online?g.disaster.kit:-1)
+     m.userData.update(time,g.charge/12,g.disaster?.kit??-1,g.kick)
    }
    if(!menu&&!car&&g.mode==='free'&&g.viewMode!==0)this.shoulder.step(cam,g,dt,time)
    else if(menu&&cam.aspect>1.12&&p.z===99)this.shoulder.title(time)
@@ -299,6 +303,8 @@ export class View{
    if(g.disaster&&!this.battle)this.battle=disasterFX(scene,this.shadow)
    this.battle?.(g,cam,time,dt,this.level,menu)
    this.life(time,dt,observer,this.level,this.externalCamera?null:cam)
+   this.patrol26(g,time)
+   this.marks.update(g,dt,menu,cam)
    if(scene.userData.filmChanged){this.renderer.shadowMap.needsUpdate=true;scene.userData.filmChanged=false}
    this.atmo.update(cam,rebuilt||this.prevMenu!==menu||this.prevPhase!==g.phase,time,car?.speed);this.prevPhase=g.phase
    this.prevMenu=menu

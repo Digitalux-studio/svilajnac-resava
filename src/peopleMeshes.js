@@ -14,6 +14,7 @@ import {fabric,surfaceCommon,surfaceColor,surfaceNormal} from './peopleSurface.j
 
 import {shared} from './graphics.js'
 import {softShadows,shadowColumns} from './peopleShadow.js'
+import {reactionPose} from './reaction26.js'
 const columns=jointCount*4+6+shadowColumns,close=[3.8,6,8],medium=[11,17,23]
 // One entry per outfit. These are linear dye multipliers, not sRGB.
 const colors=[
@@ -472,6 +473,7 @@ export function peopleBatches(scene,hero=false){
       transform.updateMatrix()
       mesh.setMatrixAt(index,transform.matrix)
       bound.center.set(slot.x,y+.87,slot.z)
+      bound.radius=slot.down26>=0?2.05:1.22
       if(index===0)mesh.boundingSphere.copy(bound)
       else mesh.boundingSphere.union(bound)
       mesh.geometry.attributes.presence.setXY(index,row,slot.alpha)
@@ -479,6 +481,7 @@ export function peopleBatches(scene,hero=false){
         .204*(slot.board||0)+.064*Math.sin(time*1.91+slot.id))
       const act=performancePose(slot,time,scale,grip)
       const pose=animateRig(model.rig,slot,time,scale,pixels,offset,act,groundTilt(slot))
+      if(slot.down26>=0||slot.hit26>=0&&slot.hit26<.51)reactionPose(slot,model.rig,pose,pixels,offset)
       if(slot.action)handSockets(slot,model.rig,pose,transform.matrix)
       if(slot.pose12)slot.pose12(model.rig,pose,transform.matrix)
       shadows.emit(model.rig,pose,transform.matrix,slot,row,q)

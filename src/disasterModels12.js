@@ -4,6 +4,7 @@ import * as T from 'three'
 import {peopleBatches} from './peopleMeshes.js'
 import {ground} from './layout.js'
 import {rise} from './promenade.js'
+import {trackReaction,hitWeight} from './reaction26.js'
 
 const black=0x151a24, glass=0x243d51, silver=0x8393a1, ivory=0xeef5ed
 const palette=[
@@ -179,13 +180,35 @@ function helmet(p){
    box(0,.031,-.157,.155,.024,.015,p.line)
  })
 }
-function pulse(p){
- return sculpt(({add,box})=>{
-   add(new T.IcosahedronGeometry(.119,0),p.trim)
-   add(new T.TorusGeometry(.115,.023,5,12),black,0,.017,.026)
-   add(new T.TorusGeometry(.102,.016,5,12),p.glow,0,.019,.085)
-   add(new T.IcosahedronGeometry(.073,1),p.glow,0,.017,.101)
-   for(const s of [-1,1])box(.101*s,0,.005,.042,.085,.096,p.line,.29)
+// Compact silhouettes for the crowd. Only occupied team / kit batches draw.
+function pulse(p,k){
+ return sculpt(({add,box,hull})=>{
+   if(k===5){
+     add(new T.IcosahedronGeometry(.119,1),p.trim)
+     add(new T.TorusGeometry(.127,.019,4,12),p.glow,0,0,0,.37)
+     add(new T.TorusGeometry(.125,.014,4,12),silver,0,0,0,-.93)
+     add(new T.IcosahedronGeometry(.063,0),p.glow,0,0,.085)
+   }else if(k===4){
+     box(0,0,0,.042,.21,.045,black)
+     box(0,.088,0,.05,.056,.14,p.trim)
+     hull([[.113,-.04,.018],[.126,.046,.017],[.432,.191,.002],[.348,.078,.013]],silver)
+     hull([[.125,.014,.022],[.122,.051,.018],[.432,.191,.003]],p.glow)
+   }else if(k===1){
+     add(new T.CylinderGeometry(.107,.107,.144,10),p.body,0,.056,.038,0,0,PI*.5)
+     for(const s of [-1,1])add(new T.TorusGeometry(.075,.013,4,10),p.glow,s*.075,.056,.038,0,PI*.5)
+     box(0,-.041,.024,.084,.154,.067,black)
+   }else{
+     const length=[.26,0,.54,.72][k]
+     box(0,0,length*.24,.142,.114,length,p.trim)
+     box(0,.046,length*.24,.149,.018,length*.84,p.glow)
+     box(0,-.05,-.016,.077,.146,.09,black)
+     if(k===2){
+       for(let j=0;j<4;j++)add(new T.TorusGeometry(.092,.014,4,10),j%2?black:p.glow,0,0,.23+.06*j)
+     }else if(k===3){
+       for(const s of [-1,1])box(.079*s,.052,.448,.028,.118,.348,silver)
+       box(0,.085,.42,.033,.059,.37,p.glow)
+     }else box(0,.04,.14,.156,.082,.088,ivory)
+   }
  })
 }
 function uniform(team,i){
@@ -213,7 +236,10 @@ function setup(root){
  const crowd=peopleBatches(root),pool=[],slots=[],vehicles=[]
  const shell=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,metalness:.16,roughness:.49})
  shell.onBeforeCompile=shader=>{
-   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+   shader.vertexShader='attribute float fxOpacity; varying float propFade;\n'+
+     shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\npropFade=fxOpacity;')
+   shader.fragmentShader='varying float propFade;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+     if(propFade<.999&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>propFade)discard;
      if(max(vColor.x,max(vColor.y,vColor.z))>1.1) outgoingLight=vColor.rgb;
      #include <opaque_fragment>
    `)
@@ -223,8 +249,14 @@ function setup(root){
    const mesh=new T.InstancedMesh(geom,mat,capacity)
    mesh.count=0;mesh.name=name;mesh.frustumCulled=false;mesh.receiveShadow=mat===shell
    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+   const fade=mat===shell&&new T.InstancedBufferAttribute(new Float32Array(capacity).fill(1),1).setUsage(T.DynamicDrawUsage)
+   if(fade)geom.setAttribute('fxOpacity',fade)
    root.add(mesh);pool.push(mesh)
-   return (matrix,wear)=>{
+   return (matrix,wear,alpha=1)=>{
+     if(mesh.count>=capacity)return
+     if(fade&&fade.getX(mesh.count)!==alpha){
+       fade.setX(mesh.count,alpha);fade.needsUpdate=true
+     }
      if(wear!==undefined){
        const fade=1-.82*wear
        mesh.setColorAt(mesh.count,tint.setRGB(fade,fade,fade))
@@ -236,7 +268,7 @@ function setup(root){
    car:batch('Patrola '+p.team,rover(p),8),
    armor:batch('Prsluk '+p.team,vest(p),16),
    cap:batch('Vizir '+p.team,helmet(p),16),
-   ball:batch('Impuls '+p.team,pulse(p),16),
+   gear:[],
    burst:batch('Signal '+p.team,new T.IcosahedronGeometry(1),24,new T.MeshBasicMaterial({color:new T.Color().fromArray(p.glow),toneMapped:false}))
  }))
  const wheel=batch('Točkovi',hub(),48)
@@ -247,31 +279,37 @@ function setup(root){
    const t=teams[this.team]
    at.copy(rig.p[2]);at.y+=.122
    local.makeTranslation(at.x,at.y,at.z)
-   t.armor(temp.multiplyMatrices(body,pose[2]).multiply(local))
+   t.armor(temp.multiplyMatrices(body,pose[2]).multiply(local),undefined,this.alpha)
    at.copy(rig.p[4])
    local.makeTranslation(at.x,at.y+.016,at.z)
-   t.cap(temp.multiplyMatrices(body,pose[4]).multiply(local))
+   t.cap(temp.multiplyMatrices(body,pose[4]).multiply(local),undefined,this.alpha)
  }
- function actor(u,i,time,dt,q,d){
+ function actor(u,a,time,dt,q,d){
    const team=u.team?1:0,kit=teams[team],speed=abs(u.speed||0)
-   const a=slots[i]??={action:'pulse12',pose12:equip,alpha:1,phase:0}
-   const id=Number.isFinite(u.id)?u.id:i
-   if(a.id!==id){a.id=id;a.phase=(id*.294)%1}
-   const style=abs(id|0)%3
+   const style=abs(a.id|0)%3
    a.team=team;a.uniform12=suits[team*3+style]
    a.look=style===1?1:style===2?4:0
-   a.x=u.x;a.z=u.z;a.yaw=u.yaw+PI;a.d=d
-   a.flash=max(0,min(1,u.flash||0))
-   a.motion=T.MathUtils.smoothstep(speed,.03,1.26)
-   a.run=T.MathUtils.smoothstep(speed,1.48,4.29)
-   a.phase=(a.phase+dt*speed/(1.424+1.74*a.run))%1
-   const y=ground(u.x,u.z)+rise(u.x,u.z)+.09
-   crowd.emit(a,y,time,q)
+   a.x=a.alive?u.x:a.restX;a.z=a.alive?u.z:a.restZ
+   a.yaw=(a.alive?u.yaw:a.restYaw)+PI;a.d=d
+   if(a.alive){
+     a.flash=max(0,min(1,u.flash||0))
+     const blend=1-Math.exp(-dt*17)
+     a.motion=T.MathUtils.lerp(a.motion??0,T.MathUtils.smoothstep(speed,.03,1.26),blend)
+     a.run=T.MathUtils.lerp(a.run??0,T.MathUtils.smoothstep(speed,1.48,4.29),blend)
+     a.phase=(a.phase+dt*speed/(1.424+1.74*a.run))%1
+   }else a.flash=0
+   const y=ground(a.x,a.z)+rise(a.x,a.z)+.09
+   crowd.emit(a,y,a.alive?time:a.fellAt,q)
+   if(!a.alive)return
    const h=a.handCenter
-   base.makeRotationY(a.yaw).setPosition(h.x,h.y+.021,h.z)
-   kit.ball(base)
+   const k=u.kit>=0&&u.kit<6?u.kit:2
+   const use=kit.gear[k]??=batch('Polje '+team+' · '+k,pulse(palette[team],k),16)
+   const stagger=hitWeight(a.hit26)
+   base.makeRotationFromEuler(euler.set(.192*stagger+(k===4?.84:-.14)*a.flash,a.yaw,.19*stagger,'YXZ'))
+     .setPosition(h.x,h.y+.021,h.z)
+   use(base)
    if(a.flash>.01){
-     local.makeTranslation(0,.019,.22)
+     local.makeTranslation(0,k===4?.34:.019,k===3?.625:k===2?.445:.22)
      local.scale(at.setScalar(.176*a.flash))
      kit.burst(temp.multiplyMatrices(base,local))
    }
@@ -325,17 +363,17 @@ function setup(root){
    for(const m of pool)m.count=0
    for(let i=0;i<state.units.length;i++){
      const u=state.units[i]
-     if(u.hp<=0||count>=(state.online?30:16))continue
-     if(state.online&&(u.disabled||u.driving))continue
+     const a=slots[u.id]??={action:'pulse12',pose12:equip}
+     if(!trackReaction(a,u,time)||u.disabled||count>=(state.online?30:16))continue
      const d=Math.hypot(u.x-x,u.z-z)
      if(d>=range)continue
      if(frustum){
        bounds.center.set(u.x,ground(u.x,u.z)+1.1,u.z)
-       bounds.radius=1.6
+       bounds.radius=a.alive?1.6:2.12
        if(!frustum.intersectsSphere(bounds))continue
      }
      // A player's stride must not jump when an earlier slot leaves the view.
-     actor(u,i,time,dt,q,d)
+     actor(u,a,time,dt,q,d)
      count++
    }
    crowd.finish()
