@@ -1,0 +1,61 @@
+import * as T from 'three'
+import {createDisasterModels} from './disasterModels12.js'
+import {ground} from './layout.js'
+const V=T.Vector3,mat=new T.Matrix4(),q=new T.Quaternion(),a=new V(),b=new V(),y=new V(0,1,0),scale=new V()
+const colors=[new T.Color(0x61f8ff).multiplyScalar(2),new T.Color(0xff4a13).multiplyScalar(2.4)]
+// A shield and an inverted open triangle are legible with or without colour.
+// They use the scene depth buffer, so the buildings still occlude them.
+function icon(team){
+ const shape=new T.Shape(),path=team?[-1,.7,1,.7,0,-1]:[-.9,1,.9,1,.8,-.35,0,-1,-.8,-.35]
+ shape.moveTo(path[0],path[1]);for(let i=2;i<path.length;i+=2)shape.lineTo(path[i],path[i+1])
+ shape.closePath()
+ const hole=new T.Path()
+ for(let i=path.length-2;i>=0;i-=2)hole[i===path.length-2?'moveTo':'lineTo'](path[i]*.47,path[i+1]*.47)
+ shape.holes.push(hole)
+ return new T.ShapeGeometry(shape)
+}
+export function disasterFX(scene){
+ const models=createDisasterModels(scene),root=new T.Group()
+ scene.add(root)
+ function batch(geo,color,count){
+   const m=new T.InstancedMesh(geo,new T.MeshBasicMaterial({color,side:T.DoubleSide,toneMapped:false}),count)
+   m.frustumCulled=false;m.count=0;root.add(m);return m
+ }
+ const line=batch(new T.CylinderGeometry(.72,1,1,5),0xffffff,56)
+ const markers=[0,1].map(t=>batch(icon(t),colors[t],20))
+ const aim={o:new V(),d:new V(),car:null}
+ function place(m,pos,rotation,size){m.setMatrixAt(m.count++,mat.compose(pos,rotation,size))}
+ return function(g,cam,t,dt,quality){
+   const s=g.disaster
+   models.update(s,t,dt,quality)
+   root.visible=!!s
+   if(!s)return
+   aim.o.copy(cam.position);aim.o.y-=ground(cam.position.x,cam.position.z)
+   cam.getWorldDirection(aim.d);aim.car=g.driving;s.aim=aim
+   line.count=markers[0].count=markers[1].count=0
+   for(const u of s.targets||s.actors){
+     if((u.drone?u.life:u.hp)<=0||u.disabled)continue
+     const d=Math.hypot(g.p.x-u.x,g.p.z-u.z)
+     if(d>65)continue
+     a.set(u.x,ground(u.x,u.z)+(u.drone?u.y+.8:u.vehicle?2.92:2.22),u.z)
+     place(markers[u.team],a,cam.quaternion,scale.setScalar(Math.min(.39,.102+d*.0059)))
+   }
+   for(const l of s.bolts){
+     a.set(l.a.x,l.a.y+ground(l.a.x,l.a.z),l.a.z)
+     b.set(l.b.x,l.b.y+ground(l.b.x,l.b.z),l.b.z)
+     // Stop a pulse before the lens and keep near misses from crossing
+     // the near plane. The on-screen hit flash is independent of the beam.
+     const span=a.distanceTo(b)
+     if(span<.5)continue
+     if(b.distanceToSquared(cam.position)<.8)b.lerp(a,Math.min(.7,1.5/span))
+     if(a.distanceToSquared(cam.position)<.12)a.lerp(b,Math.min(.45,.4/span))
+     const len=a.distanceTo(b),w=(.011+.024*l.t/.133)*Math.min(1.8,.91+len*.013)
+     if(!len)continue
+     a.lerp(b,.5);q.setFromUnitVectors(y,b.sub(a).normalize())
+     line.setColorAt(line.count,colors[l.team])
+     place(line,a,q,scale.set(w,len,w))
+   }
+   if(line.instanceColor)line.instanceColor.needsUpdate=true
+   root.children.forEach(m=>{if(m.count)m.instanceMatrix.needsUpdate=true})
+ }
+}
