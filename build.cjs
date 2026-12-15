@@ -17,7 +17,12 @@ if(test)throw Error('Only release builds are supported here')
 if(process.argv.includes('--verify')){
  const assert=require('node:assert/strict'),crypto=require('node:crypto')
  const js=html.slice(html.lastIndexOf('<script>')+8,html.lastIndexOf('</script>'))
- assert.equal(crypto.createHash('sha256').update(js).digest('hex'),'27b00793110808b3ee031ac65483d475549f6b3fac493fb5f84f550f4a321a4c','Expected V21 game code')
+ // Compare the embedded game to this checkout's build, even after a source change.
+ const sha256=value=>crypto.createHash('sha256').update(value).digest('hex')
+ assert.equal(sha256(js),sha256(bundle.replace(/<\/script/gi,'<\\/script')),'Incomplete game script')
+ new (require('node:vm').Script)(js,{filename:'game.js'})
+ assert(js.includes('touchDrive21')&&js.includes('walk21'),'Analog touch controls')
+ assert(html.includes('#hud #touch [data-key=KeyS]')&&!html.includes('#hud #touch [data-key=KeyW]'),'Brake-only pedal layout')
  for(const s of ['id="stick"','id="pads"','id="home"','OpenStreetMap','WorldCover','Mapzen','data:font/woff2'])assert(html.includes(s),s)
  for(const s of ['window.qa=','__LOGO12__','/*GAME*/','/*CSS*/','/*FONTS*/','<!--ATLAS-->'])assert(!html.includes(s),s)
  console.log('Verified V21 release')

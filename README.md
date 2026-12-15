@@ -6,7 +6,11 @@ V21 je 3D igra za pregledač. Kreni u slobodnu vožnju kod Mare Resavkinje ili i
 
 ## Kako se igra
 
-Na telefonu okreni ekran vodoravno. Desna palica služi za hodanje i skretanje. Gas, kočnica i ostale radnje su levo. Za pogled prevuci prstom preko slobodnog dela slike.
+Na telefonu okreni ekran vodoravno.
+
+- **Peške** pomeraj desnu palicu u smeru kretanja. Kamera prati tvoj smer. Za slobodan pogled prevuci prstom preko praznog dela ekrana.
+- **U kolima** pomeri desnu palicu nagore za gas, levo ili desno za skretanje. Ukoso istovremeno ubrzavaš i skrećeš. Jačina gasa zavisi od otklona palice.
+- **Koči** je levo i ima prednost nad gasom. Za rikverc pusti kočnicu i povuci palicu nadole. Auto prvo stane, pa krene unazad.
 
 Na računaru koristi WASD, miš za pogled, F za auto, B za kameru, razmak za ručnu kočnicu ili skok i M za mapu. Esc otvara pauzu.
 
@@ -27,7 +31,11 @@ npm ci
 npm run build
 ```
 
-Otvori `public/index.html`. To je samostalna igra od oko 38 MB. Za Vercel izaberi komandu `npm run build` i izlazni folder `public`. Komanda `npm test` proverava kontrolni zbir JavaScript koda objavljenog izdanja V21, grafičke komande i oznake izvora.
+Otvori `public/index.html`. To je samostalna igra od oko 38 MB. Komanda `npm test` proverava da li je ceo JavaScript paket ispravno ugrađen, sintaksu, komande i oznake izvora.
+
+## Automatska objava
+
+Svaka izmena poslata na granu `main` pokreće Vercel. Kada se `npm run build` i objava foldera `public` uspešno završe, osveži [isti link za igru](https://svilajnac-resava.vercel.app/) na telefonu ili računaru.
 
 ## Sadržaj
 
