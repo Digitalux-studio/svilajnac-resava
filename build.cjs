@@ -55,7 +55,7 @@ async function build(){
    plugins:standalone?[]:[webAssets],entryPoints:['src/main.js'],...bundle,define
  })
  const game=result.outputFiles[0].text
- let script=game,css=fonts()+['game','atlas','polish','patrol10','touch21','profili21'].map(n=>read('src/'+n+'.css')).join('\n')
+ let script=game,css=fonts()+['game','atlas','polish','patrol10','touch21','profili21','resava26'].map(n=>read('src/'+n+'.css')).join('\n')
  let html=read('game.html')
  if(standalone)html=html.replace(/<!--WEB-->[\s\S]*?<!--\/WEB-->/g,'')
  else{

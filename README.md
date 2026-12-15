@@ -2,7 +2,13 @@
 
 **[Pokreni igru u pregledaču](https://svilajnac-resava.vercel.app/)**  ·  [Odmah za volan](https://svilajnac-resava.vercel.app/#voznja)
 
-V21 je 3D igra za pregledač. Kreni u slobodnu vožnju kod Mare Resavkinje ili izaberi šetnju kroz Krivu čaršiju. Grad je u razmeri 1 prema 1. Deo fasada i dvorišta je procenjen.
+V26 je 3D igra za pregledač. Instaliraj je sa sajta ili igraj iz pregledača. Grad je u razmeri 1 prema 1. Deo fasada i dvorišta je procenjen.
+
+### Tuđi dug
+
+Otvaraš poruku brata koji je nestao. Deset etapa vodi do izbora između dva završetka. Pritisni **Y** za radnju ili otvori **Telefon** tasterom **C**. Na telefonu biraš zadatak, kuću ili prodavnicu odeće. Peške priđi odredištu i upotrebi **Y**. U kući ostavljaš novac u šteku i oblačiš kupljenu garderobu. Ulični sukobi sa odraslim prolaznicima privlače policiju.
+
+Napredak se čuva lokalno na uređaju po završetku etape i pri izlasku. Ručno čuvanje je u telefonu. Ako promeniš uređaj ili obrišeš podatke sajta, ta pozicija ti neće biti dostupna. Nastavljaš peške blizu poslednje sačuvane pozicije.
 
 ## Kako se igra
 
@@ -24,7 +30,8 @@ U virtuelnom gradu svi satovi stali su na 23.59. Policija vraća zajednički gra
 
 - **Prvi prenos** traje do 15 minuta. Na početku timovi imaju po tri zone. **Cela frekvencija** traje do 30 minuta, sa po šest zona.
 - Stani u krug da ga povežeš. Protivnik u krugu zaustavlja preuzimanje. Isključen relej ubrzava preuzimanje do popravke. Prvi tim koji kontroliše sve zone pobeđuje. Na isteku odlučuju zone, zatim timska isključenja. Ako su oba rezultata jednaka, meč je nerešen.
-- **M** ili dodir male mape bira sledeću zonu. U svojoj slobodnoj zoni sa aktivnim relejem peške biraj opremu brojevima **1–6** ili dugmetom **V**. Na raspolaganju su dva kratka i četiri duga izmišljena impulsna uređaja. **Klik**, **Q** ili **◉** pokreće impuls. Štit se obnavlja posle osam sekundi bez štete. Oštećenja auta ostaju do kraja meča.
+- **M** ili dodir male mape bira sledeću zonu. U svojoj slobodnoj zoni sa aktivnim relejem peške biraj jednu od šest vrsta opreme brojevima **1–6** ili dugmetom **V**. Dodir na mobilnom koristi pomoć pri ciljanju.
+- Paviljon, spomenik i automobil kod svake od 12 zona su privremeni objekti u režimu Disaster. Igrači dele njihovo stanje oštećenja. Kad se objekat sruši, prolaz se otvara. Nova partija obnavlja sve objekte. Originalni objekti grada ostaju sačuvani.
 
 **Javni server** je početni izbor na [glavnoj adresi igre](https://svilajnac-resava.vercel.app/#soba=). Svaki uređaj ostvaruje sopstvenu šifrovanu WebSocket vezu sa serverom u Frankfurtu. Igrači mogu biti na različitim mrežama. Kod počinje brojem **1**. Otvaranje linka ili unos koda bira vrstu veze. QR kod nastaje u samoj igri.
 
