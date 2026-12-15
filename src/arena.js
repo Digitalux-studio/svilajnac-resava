@@ -39,12 +39,12 @@ export function arena({g,start,solo,notice,paused}){
    clearInterval(timer);s.result='Veza je prekinuta';s.summary=reason
    g.finish(false)
  }
- function begin({id,players,long}){
+ function begin({id,players,long,dedicated=false}){
    start()
    const air=droneSpace(g),zones=field(long,air)
    const team=players.find(v=>v.id===id).team
    const units=[]
-   s=g.disaster={online:true,id,team,long,p:g.p,zones,air,seq:0,life:0,kit:0,shield:40,dead:0,kills:[0,0],
+   s=g.disaster={online:true,dedicated,id,team,long,p:g.p,zones,air,seq:0,life:0,kit:0,shield:40,dead:0,kills:[0,0],
      left:long?1800:900,goal:null,focus:-1,vehicles:[],units,actors:units,targets:[],bolts:[],
      fleet:g.cars.map(c=>({driver:-1,x:c.x,z:c.z})),clear:stop,tick,select,cycle,
      available:i=>s.fleet[i].driver<0&&s.fleet[i].damage<1,waiting:true}
@@ -57,7 +57,7 @@ export function arena({g,start,solo,notice,paused}){
      return marker
    }))
    ribbon.hidden=false
-   if(!id)match=createMatch({long,players,air,cars:g.cars})
+   if(!id&&!dedicated)match=createMatch({long,players,air,cars:g.cars})
    previous=heard=performance.now();lastShot=chosen=null;requestUntil=0
    if(match)publish()
    if(!s)return
@@ -79,7 +79,11 @@ export function arena({g,start,solo,notice,paused}){
  function network(){
    if(!s||g.finished)return
    const now=performance.now()
-   if(!match&&now-heard>18000){fail('Domaćin ne odgovara. Vrati se u lobi.');return}
+   if(!match&&now-heard>38000){
+     lobby.leave()
+     fail((s.dedicated?'Mini-server':'Domaćin')+' ne odgovara. Vrati se u lobi.')
+     return
+   }
    send()
    if(match){
      match.step((now-previous)/1000);previous=now

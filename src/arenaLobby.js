@@ -1,20 +1,23 @@
 import {arenaNet} from './arenaNet.js'
+import {arenaSocket} from './arenaSocket.js'
 import {inviteCode,inviteURL} from './arenaInvite.js'
+import qrcode from 'qrcode-generator'
 
 const validName=name=>typeof name==='string'&&name.length<=18&&/^[\p{L}\p{N}][\p{L}\p{M}\p{N} ._-]*$/u.test(name)
 const validTeam=team=>team===0||team===1
-const validRoster=(roster,id)=>{
- if(!Array.isArray(roster)||!roster.length||roster.length>30||id===0)return false
+const validRoster=(roster,id,dedicated)=>{
+ if(!Array.isArray(roster)||!roster.length||roster.length>30||!dedicated&&id===0)return false
  const ids=new Set(),counts=[0,0]
  for(const p of roster){
    if(!p||!Number.isInteger(p.id)||p.id<0||p.id>29||ids.has(p.id)||
      !validName(p.name)||!validTeam(p.team)||++counts[p.team]>15)return false
    ids.add(p.id)
  }
- return ids.has(0)&&ids.has(id)
+ return (dedicated||ids.has(0))&&ids.has(id)
 }
 
 export function arenaLobby({solo,begin,receive,leavePlayer,fail,notice}){
+ const dedicated=document.body.dataset.mini==='1'
  const dialog=document.createElement('dialog')
  dialog.id='arenaLobby'
  dialog.setAttribute('aria-labelledby','arenaTitle')
@@ -56,6 +59,14 @@ export function arenaLobby({solo,begin,receive,leavePlayer,fail,notice}){
  #arenaLobby .arList{max-height:clamp(88px,29dvh,360px);overflow:auto;touch-action:pan-y;font-size:15px}
  #arenaLobby .arList div{padding:4px;overflow-wrap:anywhere;border-bottom:1px solid #fff1}
  #arenaLobby .arMe{color:#ffcf77}
+ #arenaLobby .arServerLink{display:block;color:#97e6ff;text-decoration:underline;text-underline-offset:3px;padding:4px 0;touch-action:manipulation}
+ #arenaLobby #arenaQR{align-self:center;max-width:min(208px,59vw,52dvh);height:auto;background:white;border-radius:6px;image-rendering:pixelated}
+ #arenaLobby .arShare{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) minmax(0,.72fr);gap:6px}
+ #arenaLobby .arShare button{padding-inline:3px}
+ @media(max-width:415px){
+   #arenaLobby .arShare{grid-template-columns:1fr 1fr}
+   #arenaLobby #arenaRoomCode{grid-column:1/-1}
+ }
  @media(max-width:570px){
    #arenaLobby .arGrid{grid-template-columns:1fr;gap:13px}
    #arenaLobby .arIntro{order:2;font-size:14px}
@@ -75,7 +86,7 @@ export function arenaLobby({solo,begin,receive,leavePlayer,fail,notice}){
  }
  </style>
  <div class="arTop">
-  <div><div class="arTag">Timski deathmatch · 15 na 15 + 10 dronova po timu</div><div id="arenaTitle">Minut do ponoći</div></div>
+  <div><div class="arTag">${dedicated?'Mini-server':'Direktna veza · P2P'} · 15 na 15</div><div id="arenaTitle">Minut do ponoći</div></div>
   <button id="arenaClose" aria-label="Izađi iz sobe i zatvori" autofocus>×</button>
  </div>
  <div id="arenaStatus" role="status" aria-live="polite"></div>
@@ -83,7 +94,8 @@ export function arenaLobby({solo,begin,receive,leavePlayer,fail,notice}){
   <div class="arStack arIntro">
    <div>U virtuelnom Svilajncu svi satovi stali su na 23.59. Policija vraća gradski signal, a Gerila želi sopstveni radio.</div>
    <div class="arFine">Osvojite sve zone ili vodite na isteku. Kod izjednačenja odlučuju isključenja. Povratak u igru za 20 s. Botovi popunjavaju timove. M ili dodir radara menja cilj.</div>
-   <div class="arFine">P2P za prijatelje. Domaćin ostaje u igri. Neke mreže blokiraju vezu. IP adrese mogu biti vidljive drugim igračima.</div>
+   <div class="arFine" id="arenaRoute"></div>
+   <a class="arServerLink" id="arenaDownload" href="/mini-server.zip" download hidden>Preuzmi mini-server za računar</a>
    <button id="arenaSolo">Igraj sam</button>
   </div>
   <div class="arStack" id="arenaEntry">
@@ -101,9 +113,10 @@ export function arenaLobby({solo,begin,receive,leavePlayer,fail,notice}){
   </div>
  </div>
  <div id="arenaRoom" class="arStack" hidden>
-  <div class="arRow"><div id="arenaRoomCode"></div><button id="arenaCopy">Kopiraj link</button></div>
+  <div class="arRow arShare"><div id="arenaRoomCode"></div><button id="arenaCopy">Kopiraj link</button><button id="arenaScan" aria-controls="arenaQR" aria-expanded="false">QR kod</button></div>
+  <img id="arenaQR" hidden alt="Skeniraj za ulazak u ovu sobu">
   <input id="arenaLink" aria-label="Link sobe" readonly hidden>
-  <div class="arFine">Posle slanja poziva vrati se u igru. Na oba telefona igra treba da ostane u prvom planu.</div>
+  <div class="arFine" id="arenaTips"></div>
   <div id="arenaMode" class="arFine"></div>
   <div class="arGrid arTeams">
    <div class="arStack"><button id="arenaPolice"></button><div class="arList" id="arenaBlue"></div></div>
@@ -113,6 +126,11 @@ export function arenaLobby({solo,begin,receive,leavePlayer,fail,notice}){
  </div>`
  document.body.append(dialog)
  const $=suffix=>dialog.querySelector('#arena'+suffix)
+ $('Route').textContent=dedicated?'Server na adresi '+location.host+' vodi partiju. Svi igrači otvaraju istu adresu.':
+   'Domaćin ostaje u igri. Igrači mogu videti IP adrese. Ako P2P ne prolazi na istom Wi-Fi-ju, pokreni mini-server na računaru.'
+ $('Tips').textContent=dedicated?'Skenirajte QR kod ili otvorite '+location.host+' i unesite kod. Ostavite računar sa serverom uključen.':
+   'Posle slanja poziva vrati se u igru. Na oba telefona igra treba da ostane u prvom planu.'
+ $('Download').hidden=dedicated||location.protocol==='file:'
  function status(text,error=false){
    $('Status').textContent=text
    $('Status').classList.toggle('arError',error)
@@ -123,7 +141,8 @@ export function arenaLobby({solo,begin,receive,leavePlayer,fail,notice}){
    $('Host').classList.toggle('arGold',!value)
    $('Join').classList.toggle('arGold',value)
  }
- const net=arenaNet({event}),pending=new Map()
+ const net=dedicated?arenaSocket({event}):arenaNet({event}),pending=new Map()
+ let finalState=null
  let phase='idle',host=false,code='',id=null,players=[],long=false,name=''
  const count=team=>players.filter(p=>p.team===team).length
  function selectMode(value){
@@ -140,6 +159,7 @@ export function arenaLobby({solo,begin,receive,leavePlayer,fail,notice}){
  }
  function reset(){
    phase='idle'
+   finalState=null
    net.close()
    for(const key of pending.keys())clearPending(key)
    players=[];id=null;code='';host=false
@@ -148,6 +168,7 @@ export function arenaLobby({solo,begin,receive,leavePlayer,fail,notice}){
    $('Setup').hidden=false
    $('Link').hidden=true
    $('Link').value=''
+   setQR(false)
    selectMode(long)
    status('')
  }
@@ -190,8 +211,9 @@ export function arenaLobby({solo,begin,receive,leavePlayer,fail,notice}){
    }
    phase='connecting';host=asHost
    busy(true)
-   status(host?'Otvaram sobu…':'Povezujem se sa domaćinom… Neka igra ostane otvorena na oba telefona.')
+   status(host?'Otvaram sobu…':dedicated?'Povezujem se sa mini-serverom…':'Povezujem se sa domaćinom… Neka igra ostane otvorena na oba telefona.')
    dialog.scrollTop=0
+   if(dedicated)return net.begin(asHost?{t:'host',name,long}:{t:'join',name,code})
    if(host)net.host()
    else net.join(code)
  }
@@ -234,7 +256,7 @@ export function arenaLobby({solo,begin,receive,leavePlayer,fail,notice}){
  function changeTeam(who,team){
    const player=players.find(p=>p.id===who)
    if(phase!=='room'||!player||!validTeam(team)||player.team===team||count(team)>=15)return
-   if(!host)return net.send(0,{t:'team',team})
+   if(dedicated||!host)return net.send(0,{t:'team',team})
    player.team=team
    sync()
  }
@@ -242,8 +264,8 @@ export function arenaLobby({solo,begin,receive,leavePlayer,fail,notice}){
    if(phase!=='room')return
    phase='game'
    dialog.close()
-   if(host)for(const p of players)if(p.id)net.send(p.id,packet('start',p.id))
-   begin({id,players:players.map(p=>({...p})),long,code})
+   if(!dedicated&&host)for(const p of players)if(p.id)net.send(p.id,packet('start',p.id))
+   begin({id,players:players.map(p=>({...p})),long,code,dedicated})
  }
  function onGuest(from,msg){
    if(phase==='game'){
@@ -265,7 +287,9 @@ export function arenaLobby({solo,begin,receive,leavePlayer,fail,notice}){
    }
    if(msg.t==='closed')return problem('Partija je već počela. Sačekaj sledeću sobu.')
    if(msg.t!=='room'&&!(msg.t==='start'&&phase==='room'))return
-   if(msg.code!==code||typeof msg.long!=='boolean'||(id!==null&&msg.id!==id)||!validRoster(msg.players,msg.id)){
+   if(dedicated&&host&&id===null&&msg.id===0)code=inviteCode(msg.code)
+   if(!code||msg.code!==code||typeof msg.long!=='boolean'||(id!==null&&msg.id!==id)||
+     (msg.id===0)!==host||!validRoster(msg.players,msg.id,dedicated)){
      return problem('Podaci sobe nisu ispravni. Proveri verziju igre.')
    }
    clearPending(0)
@@ -278,6 +302,18 @@ export function arenaLobby({solo,begin,receive,leavePlayer,fail,notice}){
    if(phase==='idle')return
    if(type==='error')return problem(msg)
    if(type==='warn')return phase==='game'?notice(msg):status(msg)
+   if(type==='resumed'){
+     if(host){
+       if(players.some(p=>p.id===from)){
+         net.send(from,packet('room',from))
+         if(phase==='game')net.send(from,packet('start',from))
+         if(finalState)net.send(from,finalState)
+       }
+       return
+     }
+     if(phase==='connecting')net.send(0,{t:'hello',name})
+     return phase==='game'?notice('Ponovo si povezan sa domaćinom.'):roomStatus()
+   }
    if(type==='restored'){
      if(phase==='room')return roomStatus()
      return phase==='game'?notice(msg):status(msg)
@@ -302,10 +338,21 @@ export function arenaLobby({solo,begin,receive,leavePlayer,fail,notice}){
      if(phase==='game')leavePlayer(from)
      else sync()
    }else if(type==='data'){
-     if(host)onGuest(from,msg)
+     if(host&&!dedicated)onGuest(from,msg)
      else if(from===0)onHost(msg)
    }
  }
+ function setQR(show){
+   if(show){
+     const qr=qrcode(0,'M')
+     qr.addData(inviteURL(code));qr.make()
+     $('QR').src=qr.createDataURL(5)
+   }else $('QR').removeAttribute('src')
+   $('QR').hidden=!show
+   $('Scan').setAttribute('aria-expanded',String(show))
+   $('Scan').textContent=show?'Sakrij QR':'QR kod'
+ }
+ $('Scan').onclick=()=>setQR($('QR').hidden)
  $('Copy').onclick=async()=>{
    const original=code
    const link=inviteURL(code)
@@ -328,9 +375,16 @@ export function arenaLobby({solo,begin,receive,leavePlayer,fail,notice}){
  }
  $('Link').onclick=selectLink
  $('Code').onpaste=e=>{
-   const pasted=inviteCode(e.clipboardData?.getData('text/plain'))
+   const raw=e.clipboardData?.getData('text/plain')||''
+   const pasted=inviteCode(raw)
    if(!pasted)return
    e.preventDefault()
+   const target=raw.match(/https?:\/\/[^\s/?#]+/i)
+   if(target&&target[0].toLowerCase()!==location.origin.toLowerCase()){
+     $('Code').value=''
+     invited(false)
+     return status('Poziv je sa drugog servera. Otvori originalni link iz poruke.',true)
+   }
    $('Code').value=pasted
    invited(true)
    status('Kod je unet. Izaberi „Uđi u sobu“.')
@@ -346,7 +400,11 @@ export function arenaLobby({solo,begin,receive,leavePlayer,fail,notice}){
  $('Join').onclick=()=>connect(false)
  $('Police').onclick=()=>changeTeam(id,0)
  $('Guerrilla').onclick=()=>changeTeam(id,1)
- $('Start').onclick=()=>{if(host)launch()}
+ $('Start').onclick=()=>{
+   if(!host||phase!=='room')return
+   if(dedicated)net.send(0,{t:'start'})
+   else launch()
+ }
  $('Close').onclick=leave
  $('Solo').onclick=()=>{leave();solo()}
  dialog.oncancel=e=>{e.preventDefault();leave()}
@@ -359,9 +417,10 @@ export function arenaLobby({solo,begin,receive,leavePlayer,fail,notice}){
    }
  },true)
  return {open,leave,get active(){return dialog.open},
-   send:(to,msg)=>phase==='game'&&players.some(p=>p.id===to)&&net.send(to,msg),
+   send:(to,msg)=>phase==='game'&&(dedicated||players.some(p=>p.id===to))&&net.send(to,msg),
    broadcast(msg){
      if(!host||phase!=='game')return
+     if(msg.t==='over')finalState=msg
      if(!pending.size)return net.broadcast(msg)
      for(const p of players)if(p.id)net.send(p.id,msg)
    }

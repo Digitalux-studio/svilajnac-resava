@@ -165,7 +165,7 @@ function setMenu(name){
    show('patrolPause',g.mode==='free'&&!room&&!view.door&&!story.live);word('heading','Pauza');show('resume',true)
    if(g.disaster?.online){
      word('heading','Meč je u toku')
-     word('detail','Zone '+(g.disaster.count||'')+'  ·  Isključenja '+g.disaster.kills.join(' – ')+(g.disaster.id?'  ·  Pauza ne zaustavlja meč':'  ·  Tvoj izlazak zatvara sobu'))
+     word('detail','Zone '+(g.disaster.count||'')+'  ·  Isključenja '+g.disaster.kills.join(' – ')+(g.disaster.dedicated||g.disaster.id?'  ·  Pauza ne zaustavlja meč':'  ·  Tvoj izlazak zatvara sobu'))
      return
    }
    word('detail',g.disaster?'Disaster   ·   Talas '+g.disaster.wave+' / 3   ·   '+g.score+' P':g.mode==='free'?where(g.p.x,g.p.z):g.mode==='mission'?g.target.title+'  •  '+g.score+' poena':'Kapije  '+g.phase+' / '+race.length+'  •  '+clock(g.t))
