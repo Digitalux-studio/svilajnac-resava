@@ -47,10 +47,12 @@ const webAssets={name:'web-assets',setup(build){
 }}
 async function build(){
  fs.mkdirSync(out+'/static',{recursive:true})
+ const bundle={write:false,bundle:true,minify:true,format:'iife',target:'es2022',legalComments:'inline'}
+ const socket=(await esbuild.build({...bundle,entryPoints:['src/arenaSocketWorker.js']})).outputFiles[0].text
+ const define={__TEST__:'false',__ARENA_WORKER__:JSON.stringify(socket)}
  const result=await esbuild.build({
    loader:{'.jpg':'dataurl','.png':'dataurl','.webp':'dataurl','.bin':'binary'},
-   plugins:standalone?[]:[webAssets],entryPoints:['src/main.js'],write:false,bundle:true,
-   minify:true,format:'iife',target:'es2022',legalComments:'inline',define:{__TEST__:'false'}
+   plugins:standalone?[]:[webAssets],entryPoints:['src/main.js'],...bundle,define
  })
  const game=result.outputFiles[0].text
  let script=game,css=fonts()+['game','atlas','polish','patrol10','touch21','profili21'].map(n=>read('src/'+n+'.css')).join('\n')
@@ -61,7 +63,10 @@ async function build(){
    css+='\n'+read('app.css')
    const entry=asset('game.js','window.resavaBytes.then(binary22=>{delete window.resavaBytes;\n'+game+'\n}).catch(window.resavaError);\n')
    const ordered=Object.fromEntries(Object.entries(binary).sort(([a],[b])=>a.localeCompare(b,'en')))
-   const config={entry,binary:ordered,images:images.sort(),skies:skies.map(s=>s.sort())}
+   const lobby=await esbuild.build({...bundle,define,entryPoints:['src/early.js']})
+   const launcher=asset('lobby.js',lobby.outputFiles[0].contents)
+   const poster=asset('resava-menu.jpg',fs.readFileSync('src/resava-menu.jpg'))
+   const config={entry,launcher,poster,binary:ordered,images:images.sort(),skies:skies.map(s=>s.sort())}
    script=read('app.js').replace('/*FILES*/',()=>JSON.stringify(config))
    require('./icons.cjs')(out)
    for(const icon of ['icon-192','icon-512','icon-maskable','apple-touch-icon'])files.add('/'+icon+'.png')

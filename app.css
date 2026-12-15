@@ -1,6 +1,7 @@
-#installGame {
+#toolbar #installGame {
   grid-auto-flow: column;
-  width: auto;
+  width: max-content;
+  flex: none;
   gap: 7px;
   padding: 0 13px;
   background: #101e2aee;
@@ -9,7 +10,7 @@
   font: 700 15px/1 Barlow,sans-serif;
 }
 #installGame svg {width:19px;height:19px}
-#installGame:hover,#installGame:active,#installGame.available {background:var(--gold);color:var(--ink)}
+#toolbar #installGame:hover,#toolbar #installGame:active,#toolbar #installGame.available {background:var(--gold);color:var(--ink)}
 #installHelp {
   color:#fffaf1;background:#102333;border:none;border-top:4px solid var(--gold);
   padding:0;max-width:min(392px,90vw);max-height:88dvh;overflow:auto;
@@ -33,14 +34,15 @@
  #bottom{bottom:max(3.2vh,env(safe-area-inset-bottom))}
 }
 @media(max-width:630px){
- #toolbar #installGame{padding:0;width:40px}
- #installGame span,#stamp em,#stamp i{display:none}
- #stamp{max-width:calc(90vw - 181px);font-size:10px;gap:5px}
+ #toolbar #installGame{padding:0 8px;font-size:14px;gap:4px}
+ #stamp em,#stamp i{display:none}
+ #stamp{max-width:calc(90vw - 246px);font-size:10px;gap:5px}
 }
 @media(max-width:420px){
  #stamp{font-size:0;gap:0;white-space:nowrap}
  #stamp strong{font-size:14px}
 }
+@media(max-width:350px){#stamp{display:none}}
 @media(display-mode:standalone),(display-mode:fullscreen){
  #toolbar #installGame{display:none}
 }

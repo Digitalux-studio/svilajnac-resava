@@ -32,7 +32,11 @@ async function navigate(request){
  const abort=new AbortController()
  const id=setTimeout(()=>abort.abort(),3500)
  try{
-   const online=await fetch(request,{cache:'no-cache',signal:abort.signal})
+   const url=new URL(request.url)
+   const shared=url.searchParams.has('shareUrl')||url.searchParams.has('shareText')
+   url.searchParams.delete('shareUrl')
+   url.searchParams.delete('shareText')
+   const online=await fetch(shared?url.href:request,{cache:'no-cache',signal:abort.signal})
    if(online.ok)return online
  }catch{}finally{clearTimeout(id)}
  return (await caches.open(cacheName)).match('/')

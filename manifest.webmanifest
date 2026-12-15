@@ -2,10 +2,24 @@
   "id": "/",
   "name": "Svilajnac · Operacija Resava",
   "short_name": "Svilajnac",
-  "description": "Istraži Svilajnac u 3D, provozaj se kroz grad ili prošetaj čaršijom.",
+  "description": "Istraži Svilajnac u 3D ili pozovi prijatelje u partiju 15 na 15. Skeniraj QR kod ili podeli link sobe.",
   "lang": "sr-Latn",
   "start_url": "/",
   "scope": "/",
+  "launch_handler": {"client_mode": ["focus-existing", "auto"]},
+  "shortcuts": [
+    {
+      "name": "Multiplayer",
+      "description": "Napravi sobu ili uđi preko pozivnice.",
+      "url": "/?soba=",
+      "icons": [{"src": "/icon-192.png", "sizes": "192x192", "type": "image/png"}]
+    }
+  ],
+  "share_target": {
+    "action": "/",
+    "method": "GET",
+    "params": {"url": "shareUrl", "text": "shareText"}
+  },
   "display": "fullscreen",
   "orientation": "landscape",
   "theme_color": "#13202b",
