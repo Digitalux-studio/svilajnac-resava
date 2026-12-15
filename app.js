@@ -1,0 +1,82 @@
+// Runs in the small HTML shell, before Three.js or the map have loaded.
+(function start({binary,images,skies,entry}){
+ const $=id=>document.getElementById(id)
+ const button=$('installGame'),dialog=$('installHelp'),status=$('cacheStatus')
+ const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
+ const installed=()=>navigator.standalone||matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches
+ let install=null
+ function draw(){
+   button.hidden=installed()||(!install&&!matchMedia('(pointer:coarse)').matches)
+   button.classList.toggle('available',!!install)
+   $('installText').textContent=ios?
+     'U Safariju izaberi Podeli, zatim Dodaj na početni ekran. Uključi Otvori kao veb-aplikaciju ako je ponuđeno i potvrdi Dodaj.':
+     'Otvori igru u Chrome-u. U meniju ⋮ izaberi Dodaj na početni ekran, pa Instaliraj. Ako opcije još nema, sačekaj da se igra sačuva na uređaju.'
+   $('installNative').hidden=!install
+ }
+ window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();install=event;draw()})
+ window.addEventListener('appinstalled',()=>{install=null;button.hidden=true;dialog.close()})
+ async function ask(){
+   if(!install){if(!dialog.open)dialog.showModal();return}
+   const prompt=install;install=null
+   try{
+     if(dialog.open)dialog.close()
+     await prompt.prompt()
+     const result=await prompt.userChoice
+     if(result.outcome==='accepted'){button.hidden=true;return}
+   }catch{if(!dialog.open)dialog.showModal()}
+   draw()
+ }
+ button.onclick=$('installNative').onclick=ask
+ $('closeInstall').onclick=()=>dialog.close()
+ dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close()})
+ draw()
+ function failed(){
+   document.querySelector('#loading span').textContent='Preuzimanje nije završeno. Proveri vezu i pokušaj ponovo.'
+   $('retryGame').hidden=false
+ }
+ $('retryGame').onclick=()=>location.reload()
+ window.resavaError=failed
+ // Start the independent binary reads before parsing the engine. Keep
+ // image URLs intact so the browser can reuse the decoded textures.
+ let done=0
+ const total=Object.keys(binary).length
+ window.resavaBytes=Promise.all(Object.entries(binary).map(async ([key,url])=>{
+   const response=await fetch(url)
+   if(!response.ok)throw Error('Missing map resource '+key)
+   const bytes=new Uint8Array(await response.arrayBuffer())
+   if($('retryGame').hidden)document.querySelector('#loading span').textContent='Učitavam podatke grada · '+(++done)+' / '+total
+   return [key,bytes]
+ })).then(entries=>Object.fromEntries(entries))
+ window.resavaBytes.catch(failed)
+ const script=document.createElement('script')
+ script.src=entry;script.fetchPriority='high';script.onerror=failed
+ document.head.append(script)
+ let sky=1
+ try{sky=Number(localStorage.getItem('resava.sun')??1)}catch{}
+ const chosen=skies[sky]||skies[1]
+ for(const url of [...images,...chosen]){
+   const link=document.createElement('link')
+   link.rel='preload';link.as=url.endsWith('.bin')?'fetch':'image'
+   link.crossOrigin='anonymous';link.href=url;document.head.append(link)
+ }
+ // Wait until the first game frame. Priming the offline cache earlier
+ // competes with the user's first download on a slow mobile connection.
+ window.addEventListener('resava-ready',async()=>{
+   if(!('serviceWorker' in navigator)){status.textContent='Za igranje je potrebna internet veza.';return}
+   try{
+     const reg=await navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'})
+     const offline=()=>{status.textContent='Igra je spremna i bez interneta.'}
+     const watch=worker=>{
+       if(!worker)return
+       const update=()=>{
+         if(worker.state==='activated')offline()
+         if(worker.state==='redundant')status.textContent='Čuvanje nije uspelo. Proveri vezu i slobodan prostor.'
+       }
+       worker.addEventListener('statechange',update);update()
+     }
+     reg.addEventListener('updatefound',()=>watch(reg.installing))
+     if(reg.installing||reg.waiting)watch(reg.installing||reg.waiting)
+     else if(reg.active)offline()
+   }catch{status.textContent='Čuvanje nije dostupno. Za sada igraj uz internet vezu.'}
+ },{once:true})
+})(/*FILES*/)

@@ -1,0 +1,19 @@
+{
+  "id": "/",
+  "name": "Svilajnac · Operacija Resava",
+  "short_name": "Svilajnac",
+  "description": "Istraži Svilajnac u 3D, provozaj se kroz grad ili prošetaj čaršijom.",
+  "lang": "sr-Latn",
+  "start_url": "/",
+  "scope": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "theme_color": "#13202b",
+  "background_color": "#0b141d",
+  "categories": ["games"],
+  "icons": [
+    {"src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

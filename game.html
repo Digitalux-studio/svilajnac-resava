@@ -1,7 +1,15 @@
 <!doctype html>
 <html lang="sr-Latn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#13202b"><meta name="description" content="Istraži Svilajnac u 3D. Vozi pored Mare Resavkinje ili prošetaj kroz Krivu čaršiju na telefonu i računaru.">
-<link rel="icon" href="data:,">
+<!--WEB-->
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Svilajnac">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<!--/WEB-->
 <title>Svilajnac V21 · Full HD  •  Operacija Resava</title>
 <style>/*FONTS*/
 /*CSS*/</style></head>
@@ -51,7 +59,22 @@
  <div id="storyLine" hidden></div><div id="storyKeys" hidden><button id="next8" data-key="KeyN">N</button><button id="ride8" data-key="KeyL">L</button><button id="quit8" data-key="KeyU">U</button><button data-key="KeyY">Y</button></div><div id="notice"></div><div id="prompt"></div><div id="hold"><div></div></div>
  <div id="touch"><div id="stick"><i></i></div><div id="pads"><button data-key="KeyB">B</button><button data-key="KeyV">V</button><button data-key="KeyJ">J</button><button data-key="KeyF">F</button><button data-key="KeyE">E</button><button data-key="fire">◉</button><button data-key="Space">↑</button></div></div>
 </div>
-<div id="toolbar" hidden><button id="options" class="icon" aria-label="Podešavanja" title="Podešavanja"><svg><use href="#tuning"/></svg></button><button id="volumeB" class="icon" aria-label="Zvuk" title="Zvuk"><svg><use href="#volume"/></svg></button><button id="full" aria-label="Ceo ekran" title="Ceo ekran" class="icon"><svg><use href="#expand"/></svg></button></div>
+<div id="toolbar" hidden>
+ <!--WEB-->
+ <button id="installGame" class="icon" aria-label="Instaliraj igru" title="Instaliraj igru" hidden><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg><span>Instaliraj</span></button>
+ <!--/WEB-->
+ <button id="options" class="icon" aria-label="Podešavanja" title="Podešavanja"><svg><use href="#tuning"/></svg></button><button id="volumeB" class="icon" aria-label="Zvuk" title="Zvuk"><svg><use href="#volume"/></svg></button><button id="full" aria-label="Ceo ekran" title="Ceo ekran" class="icon"><svg><use href="#expand"/></svg></button>
+</div>
+<!--WEB-->
+<dialog id="installHelp" aria-labelledby="installTitle">
+ <section>
+  <header><img src="/icon-192.png" width="54" height="54" alt=""><h2 id="installTitle">Instaliraj Svilajnac</h2></header>
+  <p id="installText"></p>
+  <p id="cacheStatus" role="status">Čuvam igru za igranje bez interneta…</p>
+  <footer><button id="installNative" hidden>Instaliraj</button><button id="closeInstall">Zatvori</button></footer>
+ </section>
+</dialog>
+<!--/WEB-->
 <div id="overlay" hidden>
  <section hidden id="tourPanel" aria-labelledby="tourTitle">
    <header><div><div class="kicker">Svilajnac &nbsp; / &nbsp; Slobodna šetnja</div><h2 id="tourTitle">Deset lokacija</h2></div><button class="back" aria-label="Nazad">×</button></header>
@@ -157,6 +180,6 @@
   <!--ATLAS-->
 </div>
 <div id="perf" hidden></div>
-<div id="loading"><div><strong>SVILAJNAC</strong><span>Učitavam igru i mapu grada…</span></div></div>
+<div id="loading"><div><strong>SVILAJNAC</strong><span>Učitavam igru i mapu grada…</span><button id="retryGame" hidden>Pokušaj ponovo</button></div></div>
 <script>/*GAME*/</script>
 </body></html>

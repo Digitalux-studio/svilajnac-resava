@@ -16,9 +16,16 @@ Na računaru koristi WASD, miš za pogled, F za auto, B za kameru, razmak za ru�
 
 U podešavanjima uključi brojač FPS-a. Za poređenje računara izaberi **Full HD** i **Maksimum**, pa ponovi istu vožnju po suvom i nakon kiše. **Filmski** uključuje dodatne efekte. **Mirni FHD** zadržava rezoluciju i postavlja početnu granicu od 30 FPS.
 
-### Otvori na telefonu
+### Instalacija na telefonu
 
-Skeniraj QR kod kamerom telefona. Prvo otvaranje preuzima oko 38 MB.
+Skeniraj QR kod ili otvori [igru](https://svilajnac-resava.vercel.app/) u pregledaču. Sačekaj da se prvi put učita preko interneta.
+
+- **Android** — Dodirni žuto dugme za instalaciju u vrhu menija. Ako ga pregledač ne ponudi, u Chrome meniju izaberi *Dodaj na početni ekran* pa *Instaliraj*.
+- **iPhone** — U Safariju izaberi *Podeli* → *Dodaj na početni ekran*. Uključi *Otvori kao veb-aplikaciju* ako se pojavi.
+
+Pokreni igru sa ikone. Igra traži vodoravni prikaz preko celog ekrana. Prikaz sistemskih traka zavisi od uređaja. Za veći FPS izaberi **Telefon** i **Maksimum**. Sačuvani izbor 30 ili 60 FPS ostaje na snazi dok ga ne promeniš.
+
+Prvo otvaranje čuva grad, sve teksture i osvetljenja u pozadini. Posle uspešnog čuvanja možeš igrati i bez mreže. Ako telefon obriše podatke sajta, ponovi prvo otvaranje uz internet vezu. Za nove verzije otvori igru ponovo dok imaš internet.
 
 <img src="Svilajnac-QR.png" alt="QR kod za otvaranje igre Svilajnac u pregledaču" width="184">
 
@@ -31,7 +38,9 @@ npm ci
 npm run build
 ```
 
-Otvori `public/index.html`. To je samostalna igra od oko 38 MB. Komanda `npm test` proverava da li je ceo JavaScript paket ispravno ugrađen, sintaksu, komande i oznake izvora.
+Pokreni lokalni HTTP server iz foldera `public`, na primer pomoću `python -m http.server 8080 --bind 127.0.0.1 --directory public` iz korena projekta. Otvori [lokalnu igru](http://127.0.0.1:8080/). Za instalaciju na telefonu koristi javni HTTPS link iznad.
+
+Za samostalni HTML koji se pokreće dvoklikom koristi `node build.cjs --standalone` i otvori `public/standalone.html`. To izdanje radi bez servera. Komanda `npm test` proverava veb izdanje, manifest, spisak fajlova za čuvanje, komande i oznake izvora.
 
 ## Automatska objava
 

@@ -1,0 +1,46 @@
+#installGame {
+  grid-auto-flow: column;
+  width: auto;
+  gap: 7px;
+  padding: 0 13px;
+  background: #101e2aee;
+  border-color: #ffce75b8;
+  color: var(--gold);
+  font: 700 15px/1 Barlow,sans-serif;
+}
+#installGame svg {width:19px;height:19px}
+#installGame:hover,#installGame:active,#installGame.available {background:var(--gold);color:var(--ink)}
+#installHelp {
+  color:#fffaf1;background:#102333;border:none;border-top:4px solid var(--gold);
+  padding:0;max-width:min(392px,90vw);max-height:88dvh;overflow:auto;
+  font:600 17px/1.4 Barlow,sans-serif;box-shadow:0 18px 66px #0009;
+}
+#installHelp::backdrop{background:#071423bb}
+#installHelp section{padding:clamp(16px,5vmin,30px)}
+#installHelp h2{font:900 30px/1 var(--cond);margin:0}
+#installHelp header{display:flex;gap:14px;align-items:center}
+#installHelp img{border-radius:10px}
+#installHelp p{margin:16px 0}
+#installHelp #cacheStatus{font-size:14px;color:#ffdc98}
+#installHelp footer{display:flex;gap:10px}
+#installHelp button,#retryGame{padding:11px 16px;background:#263c4e;border-radius:5px}
+#installHelp #installNative,#retryGame{color:#122230;background:var(--gold)}
+#retryGame{margin:0 auto 20px}
+@media(pointer:coarse){
+ #toolbar{right:max(3vw,env(safe-area-inset-right));top:max(3.6vh,env(safe-area-inset-top));gap:7px}
+ #toolbar .icon{min-height:40px;min-width:40px}
+ #stamp,#choices{left:max(var(--edge),env(safe-area-inset-left))}
+ #bottom{bottom:max(3.2vh,env(safe-area-inset-bottom))}
+}
+@media(max-width:630px){
+ #toolbar #installGame{padding:0;width:40px}
+ #installGame span,#stamp em,#stamp i{display:none}
+ #stamp{max-width:calc(90vw - 181px);font-size:10px;gap:5px}
+}
+@media(max-width:420px){
+ #stamp{font-size:0;gap:0;white-space:nowrap}
+ #stamp strong{font-size:14px}
+}
+@media(display-mode:standalone),(display-mode:fullscreen){
+ #toolbar #installGame{display:none}
+}
