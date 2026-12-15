@@ -1023,7 +1023,7 @@ async function boot(){
  view.grade.primeMara(view.scene,view.camera)
  g.reset('home');view.clear();view.update(0,0,true);await next();setMenu('home');show('loading',false)
  window.dispatchEvent(new Event('resava-ready'))
- bindInvites(lobby,()=>menu==='home')
+ if(!window.resavaParty)bindInvites(lobby,()=>menu==='home')
  const params=new URLSearchParams(location.hash.slice(1)),listing=params.get('lokal')
  const place=listing&&directory.find(v=>v.id===listing)
  if(params.has('deonica')&&patrol.browse(Number(params.get('deonica')),Number(params.get('tacka')),params.has('patrola'))){}
@@ -1038,9 +1038,11 @@ async function boot(){
  else if(params.has('kadar')&&tour[+params.get('kadar')]){g.reset('walk');const i=+params.get('kadar');if(!profileStop(i,params.get('metar')))streetAt(i)}
  else if(params.has('ulica')){open('atlas');map.search.value=params.get('ulica');map.renderResults();if(map.filtered.length)map.select(map.filtered[0],true)}
  if(__TEST__)window.qa={get profile(){return profile},get cap(){return rate},walkHouse20,get houseID(){return lastHouse20<0?null:homes20()[lastHouse20][0]},patrol,story,visits,get room(){return room},enterShop,leaveShop,localPath,dist,angleTo,view,g,open,start,trail,seals,frontAt,setMenu,goHome,audio,map,setLevel(n){q=n;profile=n===2?'cinema':'balanced';view.setLevel(n,profile);lastInput=performance.now()+7000;frames=0;avg=1/45},get menu(){return menu}}
+ window.resavaParty?.ready(()=>menu==='home')
  requestAnimationFrame(frame)
 }
 boot().catch(err=>{
+ window.resavaParty?.failed()
  console.error(err)
  $('retryGame').hidden=false
  $('retryGame').onclick=()=>location.reload()

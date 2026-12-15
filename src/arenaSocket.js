@@ -1,7 +1,81 @@
 // Invitations select a room, never a server URL. Keep resume keys in memory.
 export function arenaSocket({event,online=false}){
- const version=online?'resava-online-1':document.body.dataset.release
- const url=new URL('/match',online?'https://svilajnac-resava-online.onrender.com':location.href)
+ const options={online,event,release:document.body.dataset.release,origin:location.origin}
+ if(typeof __ARENA_WORKER__!=='string'||typeof Worker!=='function')return socketSession(options)
+ let worker,direct,timeout,listeners,started=false,ready=false
+ function close(){
+   clearTimeout(timeout)
+   listeners?.abort()
+   direct?.close()
+   direct=null
+   const old=worker
+   worker=null
+   ready=false
+   if(!old)return
+   old.onmessage=old.onerror=old.onmessageerror=null
+   if(!started)return old.terminate()
+   // Give the socket a chance to deliver the explicit leave before teardown.
+   old.postMessage({type:'close'})
+   setTimeout(()=>old.terminate(),600)
+ }
+ function begin(request){
+   close()
+   started=false
+   let url,thread
+   function failed(e){
+     e?.preventDefault?.()
+     if(thread!==worker)return
+     close()
+     // An unavailable Blob worker (e.g. CSP) can safely fall back before
+     // sending the hello. Never silently re-host after opening a socket.
+     if(started)return event('error',0,'Mrežna veza je prekinuta. Vrati se u lobi.')
+     direct=socketSession(options)
+     direct.begin(request)
+   }
+   try{
+     url=URL.createObjectURL(new Blob([__ARENA_WORKER__],{type:'text/javascript'}))
+     worker=thread=new Worker(url,{name:'resava-socket'})
+   }catch{
+     direct=socketSession(options)
+     return direct.begin(request)
+   }finally{if(url)URL.revokeObjectURL(url)}
+   timeout=setTimeout(failed,4000)
+   thread.onerror=thread.onmessageerror=failed
+   thread.onmessage=({data:{type,id,data}})=>{
+     if(thread!==worker)return
+     if(type==='ready'&&!started){
+       clearTimeout(timeout)
+       started=true
+       thread.postMessage({type:'open',online,release:options.release,origin:options.origin,request})
+       return
+     }
+     if(type==='data'&&(data.t==='room'||data.t==='start')||type==='restored')ready=true
+     if(type==='error'||type==='warn'||type==='data'&&data.t==='over')ready=false
+     event(type,id,data)
+     if(thread===worker&&type==='data'&&data.t==='snap')thread.postMessage({type:'ack'})
+   }
+   const {signal}=listeners=new AbortController()
+   function wake(){
+     if(!document.hidden&&thread===worker&&started)thread.postMessage({type:'wake'})
+   }
+   document.addEventListener('visibilitychange',wake,{signal})
+   window.addEventListener('pageshow',wake,{signal})
+   window.addEventListener('online',wake,{signal})
+ }
+ function send(id,data){
+   if(direct)return direct.send(id,data)
+   if(!ready||id!==0)return false
+   worker.postMessage({type:'send',data})
+   return true
+ }
+ return {begin,send,close}
+}
+
+// Both paths share the same protocol. The page supplies its own origin
+// because a worker on a Blob URL cannot resolve a relative /match URL.
+export function socketSession({event,online,release,origin}){
+ const version=online?'resava-online-1':release
+ const url=new URL('/match',online?'https://svilajnac-resava-online.onrender.com':origin)
  url.protocol=url.protocol==='https:'?'wss:':'ws:'
  const label=online?'serverom':'mini-serverom'
  const offline=online?'Javni server ne odgovara. Pokušaj ponovo ili napravi P2P sobu.':'Mini-server ne odgovara. Proveri adresu i da li je server pokrenut.'
@@ -95,13 +169,16 @@ export function arenaSocket({event,online=false}){
      if(ticket&&!attempts&&performance.now()-last>3000)write({t:'ping'})
    }
    function resume(){
-     if(document.hidden)return
+     if(globalThis.document?.hidden)return
      if(!ws)dial()
      else check()
    }
-   document.addEventListener('visibilitychange',resume,{signal})
-   window.addEventListener('online',resume,{signal})
-   window.addEventListener('pageshow',resume,{signal})
+   if(typeof document==='undefined')self.addEventListener('wake',resume,{signal})
+   else{
+     document.addEventListener('visibilitychange',resume,{signal})
+     window.addEventListener('online',resume,{signal})
+     window.addEventListener('pageshow',resume,{signal})
+   }
    pulse=setInterval(check,1500)
    dial()
  }

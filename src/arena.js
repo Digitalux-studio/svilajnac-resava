@@ -24,7 +24,7 @@ function relocate(g,x,z,yaw){
 }
 export function arena({g,start,solo,notice,paused}){
  let s,match,timer,previous,heard,lastShot,chosen,requestUntil
- const lobby=arenaLobby({solo,begin,receive,leavePlayer:id=>match?.leave(id),fail,notice})
+ const lobby=(window.resavaParty?.attach||arenaLobby)({solo,begin,receive,leavePlayer:id=>match?.leave(id),fail,notice})
  const hud=document.getElementById('hud'),radar=hud.querySelector('#radar button')
  const ribbon=document.createElement('div')
  ribbon.id='channels23';ribbon.hidden=true;hud.append(ribbon)
