@@ -309,23 +309,46 @@ function setup(root){
      teams[t].burst(temp.multiplyMatrices(base,local))
    }
  }
- return (state,time,dt,q)=>{
-   const eye=state.p||state.player||state
+ const bounds=new T.Sphere()
+ let previous
+ return (state,time,dt,q,frustum,observer)=>{
+   if(previous!==state){
+     slots.length=vehicles.length=0
+     previous=state
+   }
+   if(!state)return
+   const eye=observer||state.p||state.player||state
    const x=eye.x||0,z=eye.z||0
    const range=q===2?265:q===1?205:150
    let count=0
    crowd.start()
    for(const m of pool)m.count=0
-   for(const u of state.units){
-     if(u.hp<=0||count>=16)continue
+   for(let i=0;i<state.units.length;i++){
+     const u=state.units[i]
+     if(u.hp<=0||count>=(state.online?30:16))continue
+     if(state.online&&(u.disabled||u.driving))continue
      const d=Math.hypot(u.x-x,u.z-z)
-     if(d<range)actor(u,count++,time,dt,q,d)
+     if(d>=range)continue
+     if(frustum){
+       bounds.center.set(u.x,ground(u.x,u.z)+1.1,u.z)
+       bounds.radius=1.6
+       if(!frustum.intersectsSphere(bounds))continue
+     }
+     // A player's stride must not jump when an earlier slot leaves the view.
+     actor(u,i,time,dt,q,d)
+     count++
    }
    crowd.finish()
    count=0
    for(const v of state.vehicles){
      if(v.hp<=0||count>=8)continue
-     if(Math.hypot(v.x-x,v.z-z)<range)vehicle(v,count++,dt)
+     if(Math.hypot(v.x-x,v.z-z)>=range)continue
+     if(frustum){
+       bounds.center.set(v.x,ground(v.x,v.z)+1,v.z)
+       bounds.radius=3.6
+       if(!frustum.intersectsSphere(bounds))continue
+     }
+     vehicle(v,count++,dt)
    }
    for(const m of pool){
      m.visible=m.count>0
@@ -340,9 +363,9 @@ function setup(root){
 export function createDisasterModels(scene){
  let update,root
  return {
-   update(state,time,dt,quality=1){
+   update(state,time,dt,quality=1,frustum,observer){
      if(!state){
-       if(root)root.visible=false
+       if(root?.visible){root.visible=false;update(null)}
        return
      }
      if(!root){
@@ -350,7 +373,7 @@ export function createDisasterModels(scene){
        scene.add(root);update=setup(root)
      }
      root.visible=true
-     update(state,time,min(.11,max(0,dt||0)),quality)
+     update(state,time,min(.11,max(0,dt||0)),quality,frustum,observer)
    }
  }
 }

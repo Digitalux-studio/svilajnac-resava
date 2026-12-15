@@ -221,7 +221,8 @@ export class View{
    syncDamage12(this,g)
    for(let i=0;i<5;i++){
      const {body,shade,glow}=this.bots[i],d=g.foes[i]
-     const show=!menu&&d?.life>0
+     // The online fleet has its own shared, team-coloured instance buffers.
+     const show=!menu&&!g.disaster?.online&&d?.life>0
      body.visible=shade.visible=!!show;glow.visible=false
      if(!show)continue
      if(menu){
@@ -281,7 +282,7 @@ export class View{
      const m=this.pulse,reload=sin(PI*g.reload/1.25)
      m.position.set(0.036+.013*g.sway*cos(g.foot)-(g.zoom?.07:0),-.045+.01*g.sway*sin(g.foot*2)-.195*reload-.053*+g.sprint,.06*g.kick)
      m.rotation.set(.047*g.kick+.21*reload,-.15*reload,.38*reload);m.scale.x=clamp(cam.aspect/1.32,.54,1)
-     m.userData.update(time,g.charge/12)
+     m.userData.update(time,g.charge/12,g.disaster?.online?g.disaster.kit:-1)
    }
    if(!menu&&!car&&g.mode==='free'&&g.viewMode!==0)this.shoulder.step(cam,g,dt,time)
    else if(menu&&cam.aspect>1.12&&p.z===99)this.shoulder.title(time)
@@ -295,8 +296,8 @@ export class View{
    this.prevDrive=car
    if(this.shake>0){cam.position.y+=this.shake*.28*sin(time*67);cam.rotateZ(this.shake*.053*cos(time*48))}
    cam.updateProjectionMatrix();cam.updateMatrixWorld()
-   if(g.disaster&&!this.battle)this.battle=disasterFX(scene)
-   this.battle?.(g,cam,time,dt,this.level)
+   if(g.disaster&&!this.battle)this.battle=disasterFX(scene,this.shadow)
+   this.battle?.(g,cam,time,dt,this.level,menu)
    this.life(time,dt,observer,this.level,this.externalCamera?null:cam)
    if(scene.userData.filmChanged){this.renderer.shadowMap.needsUpdate=true;scene.userData.filmChanged=false}
    this.atmo.update(cam,rebuilt||this.prevMenu!==menu||this.prevPhase!==g.phase,time,car?.speed);this.prevPhase=g.phase
@@ -314,7 +315,7 @@ export class View{
    }
    if(prepareOnly)return this.grade.warm(scene,cam,this.level)
    r.info.reset();this.grade.render(scene,cam,this.level,this.atmo,car,dt,g.viewMode)
-   if(!menu&&!car&&(g.mode==='mission'||g.disaster)){r.clearDepth();r.render(this.hands,this.hcam)}
+   if(!menu&&!car&&(g.mode==='mission'||g.disaster)&&(!g.disaster?.online||g.hp)){r.clearDepth();r.render(this.hands,this.hcam)}
  }
 }
 

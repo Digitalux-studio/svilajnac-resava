@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {createDisasterModels} from './disasterModels12.js'
+import {createArenaView} from './arenaView.js'
 import {ground} from './layout.js'
 const V=T.Vector3,mat=new T.Matrix4(),q=new T.Quaternion(),a=new V(),b=new V(),y=new V(0,1,0),scale=new V()
 const colors=[new T.Color(0x61f8ff).multiplyScalar(2),new T.Color(0xff4a13).multiplyScalar(2.4)]
@@ -14,7 +15,7 @@ function icon(team){
  shape.holes.push(hole)
  return new T.ShapeGeometry(shape)
 }
-export function disasterFX(scene){
+export function disasterFX(scene,shadow){
  const models=createDisasterModels(scene),root=new T.Group()
  scene.add(root)
  function batch(geo,color,count){
@@ -22,25 +23,36 @@ export function disasterFX(scene){
    m.frustumCulled=false;m.count=0;root.add(m);return m
  }
  const line=batch(new T.CylinderGeometry(.72,1,1,5),0xffffff,56)
- const markers=[0,1].map(t=>batch(icon(t),colors[t],20))
+ const markers=[0,1].map(t=>batch(icon(t),colors[t],48))
+ const frustum=new T.Frustum(),bounds=new T.Sphere(new V(),.6)
+ let arena
  const aim={o:new V(),d:new V(),car:null}
  function place(m,pos,rotation,size){m.setMatrixAt(m.count++,mat.compose(pos,rotation,size))}
- return function(g,cam,t,dt,quality){
-   const s=g.disaster
-   models.update(s,t,dt,quality)
+ return function(g,cam,t,dt,quality,menu=false){
+   const s=menu?null:g.disaster
+   if(s?.online){
+     arena??=createArenaView(scene,colors,shadow)
+     frustum.setFromProjectionMatrix(mat.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
+     arena.update(s,g.foes,cam,t,frustum,quality)
+   }else arena?.hide()
+   models.update(s,t,dt,quality,s?.online?frustum:null,g.p)
    root.visible=!!s
    if(!s)return
    aim.o.copy(cam.position);aim.o.y-=ground(cam.position.x,cam.position.z)
    cam.getWorldDirection(aim.d);aim.car=g.driving;s.aim=aim
    line.count=markers[0].count=markers[1].count=0
-   for(const u of s.targets||s.actors){
-     if((u.drone?u.life:u.hp)<=0||u.disabled)continue
+   for(const u of s.targets||s.actors||s.units){
+     const drone=u.drone||(u.hp===undefined&&u.life!==undefined)
+     if((drone?u.life:u.hp)<=0||u.disabled||u.driving)continue
      const d=Math.hypot(g.p.x-u.x,g.p.z-u.z)
      if(d>65)continue
-     a.set(u.x,ground(u.x,u.z)+(u.drone?u.y+.8:u.vehicle?2.92:2.22),u.z)
+     a.set(u.x,ground(u.x,u.z)+(drone?u.y+.8:u.vehicle?2.92:2.22),u.z)
+     bounds.center.copy(a)
+     if(s.online&&!frustum.intersectsSphere(bounds))continue
      place(markers[u.team],a,cam.quaternion,scale.setScalar(Math.min(.39,.102+d*.0059)))
    }
-   for(const l of s.bolts){
+   for(const l of s.bolts||[]){
+     if(line.count>=line.instanceMatrix.count)break
      a.set(l.a.x,l.a.y+ground(l.a.x,l.a.z),l.a.z)
      b.set(l.b.x,l.b.y+ground(l.b.x,l.b.z),l.b.z)
      // Stop a pulse before the lens and keep near misses from crossing

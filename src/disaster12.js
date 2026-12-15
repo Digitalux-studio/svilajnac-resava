@@ -1,6 +1,7 @@
 // Separate arcade rules. The ordinary town keeps its own traffic, cast and story.
 import R from '@dimforge/rapier3d-compat'
 import {nearby} from './layout.js'
+import {droneSpace} from './droneSpace.js'
 import {obstacles,rand} from './traffic12.js'
 import {applyDamage12} from './damage12.js'
 const {cos,sin,hypot,atan2,abs,min,max}=Math
@@ -14,7 +15,7 @@ export function startDisaster(g){
  const vehicles=Array.from({length:8},(_,i)=>member(i+14,true))
  const actors=[...vehicles,...units],space=obstacles()
  space.init(g.solids.grid)
- const s=g.disaster={p:g.p,seed:15,units,vehicles,actors,space,bolts:[],wave:1,limit:120,drops:0,
+ const s=g.disaster={p:g.p,seed:15,units,vehicles,actors,space,air:droneSpace(g),bolts:[],wave:1,limit:120,drops:0,
    clear(){for(const v of vehicles)if(v.body)g.world.removeCollider(v.body,false)}}
  replenish(g,true)
  deploy(g)
@@ -68,7 +69,9 @@ function deploy(g){
  const s=g.disaster,p=g.p
  for(let i=g.foes.length;i<s.wave+1;i++){
    const a=p.angle+(.32+i*.12)*(i%2?1:-1)
-   g.foes.push({x:p.x-24*sin(a),z:p.z-24*cos(a),y:6+i,i,id:i+25,life:4,burn:0,wait:2.55+i,team:1,drone:true})
+   const u={y:6+i,i,id:i+25,life:4,burn:0,wait:2.55+i,team:1,drone:true}
+   if(!s.air.place(u,p.x-24*sin(a),p.z-24*cos(a)))break
+   g.foes.push(u)
  }
 }
 function beam(s,a,b,team){
@@ -203,15 +206,15 @@ function stepDrone(g,u,dt){
  if(u.life<=0){
    if(g.t<u.respawn)return
    const a=p.angle+.72*sin(g.t+u.i)
-   Object.assign(u,{x:p.x-39*sin(a),z:p.z-39*cos(a),y:12,life:4,wait:2.1})
+   if(!s.air.place(u,p.x-39*sin(a),p.z-39*cos(a))){u.respawn=g.t+.5;return}
+   Object.assign(u,{y:12,life:4,wait:2.1})
  }
  const a=p.angle+.95*sin(g.t*.49+u.i*2.1)+u.i*.46-.55
  const r=9+u.i*2.2,dx=p.x-sin(a)*r-u.x,dz=p.z-cos(a)*r-u.z
  const d=hypot(dx,dz),speed=min(d*1.9,9+min(32,d*.66)),k=dt*speed/(d||1)
- const move=g.ray(eye(u),xyz(dx/(d||1),0,dz/(d||1)),1.32)
- const h=move<1.32?18:3.85+u.i*.77+.49*sin(g.t*1.9+u.i)
+ const h=3.85+u.i*.77+.49*sin(g.t*1.9+u.i)
  u.y+=(h-u.y)*dt*2
- if(move>1||u.y>16){u.x+=dx*k;u.z+=dz*k}
+ s.air.move(u,dx*k,dz*k)
  u.wait-=dt;u.burn=max(0,u.burn-dt)
  if(u.wait<0){
    u.wait=.46

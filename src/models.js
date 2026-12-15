@@ -1508,8 +1508,24 @@ export function createPulse(){
   const panel=pulseDisplay()
   const materials=[trimMaterial,alloy,soot,polymer,bright.clone(),bright,panel.material]
   for(let i=0;i<emitter.length;i++)add(handheld,emitter[i],materials[i],false,false)
-  root.userData.update=(t=0,charge=1)=>{
-    materials[4].color.setScalar(.089+clamp(charge,0,1)*(.882+.092*sin(t*6)))
+  const colors=[0x71edff,0xf7a7ff,0x68ffc2,0xffda56,0x92a7ff,0xff704c]
+  const lengths=[.64,.75,.94,1.03,1.1,1.17]
+  const accent=bright.clone(),shell=trimMaterial.clone()
+  let variant=-1
+  root.userData.update=(t=0,charge=1,kit=-1)=>{
+    if(variant!==kit){
+      variant=kit
+      handheld.scale.set(.849,.849,.849*(lengths[kit]||1))
+      handheld.children[5].material=kit<0?bright:accent
+      handheld.children[0].material=kit<0?trimMaterial:shell
+      if(kit>=0){
+        accent.color.setHex(colors[kit])
+        shell.color.setHex(colors[kit]).lerp(trimMaterial.color,.64)
+      }
+      handheld.updateMatrix()
+      root.userData.tip.set(0,.013,-.486).applyMatrix4(handheld.matrix)
+    }
+    materials[4].color.setHex(colors[kit]??0xffffff).multiplyScalar(.089+clamp(charge,0,1)*(.882+.092*sin(t*6)))
     panel.update(charge)
   }
   return root

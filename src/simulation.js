@@ -66,12 +66,13 @@ export class Game {
    if(mode==='disaster')startDisaster(this)
  }
  get target(){
+   if(this.disaster?.online)return this.disaster.goal
    if(this.mode==='free')return this.destination
    if(this.mode==='race'){const p=race[Math.min(this.phase,race.length-1)];return {x:p[0],z:p[1]}}
    if(this.mode==='mission')return tasks[Math.min(this.phase,tasks.length-1)]
    return null
  }
- get nearCar(){return this.cars.find(c=>dist(c,this.p)<3.9)}
+ get nearCar(){return this.cars.find((c,i)=>dist(c,this.p)<3.9&&(!this.disaster?.online||this.disaster.available(i)))}
  get living(){return this.foes.filter(d=>d.life>0)}
  syncPlayer(){
    this.human.setTranslation(xyz(this.p.x,.86+this.lift,this.p.z))
@@ -272,6 +273,7 @@ export class Game {
  drive(dt,k){
    const c=this.driving,p=this.p
    const before=c.speed,grip=powertrain(c,k,dt,this.wet,surface(c),grade(c),this.touchDrive21)
+   if(this.disaster?.online&&c.damage>.35)c.speed*=Math.exp(-dt*(c.damage-.35)*.9)
    let delta=c.yawRate*dt
    const a=c.angle-delta
    if(delta&&!carOnFootway17(c.x,c.z,a)&&!this.world.intersectionWithShape(xyz(c.x,.715,c.z),rot(a),c.body.shape,undefined,undefined,c.body)){
@@ -391,11 +393,16 @@ export class Game {
    this.t+=dt;this.cool-=dt;this.kick=Math.max(0,this.kick-dt*8.2)
    if(this.reload>0){this.reload=Math.max(0,this.reload-dt);if(!this.reload){this.charge=12;this.play('ready')}}
    const pulse=this.disaster&&(this.tap||this.held.fire||this.held.KeyQ)
+   if(this.disaster?.online&&(!this.hp||this.disaster.waiting)){this.disaster.tick(dt,false);this.tap=false;return}
    if(this.driving)this.drive(dt,this.held);else this.walk(dt,this.held)
    this.solids.sync(this.p.x,this.p.z)
    if(this.mode==='free')this.traffic=this.trafficModel.update(this.t,dt,this,this.trafficQuality)
    this.world.step()
-   if(this.disaster){stepDisaster(this,dt,pulse);this.tap=false}
+   if(this.disaster){
+     if(this.disaster.online)this.disaster.tick(dt,pulse)
+     else stepDisaster(this,dt,pulse)
+     this.tap=false
+   }
    else if(this.mode==='mission')this.combat(dt)
    if(this.mode==='free'&&this.destination&&!this.destination.story&&!this.destination.photo&&dist(this.p,this.destination)<(this.destination.unit?3.6:7)){this.info('Na odredištu  ·  '+this.destination.title);this.destination=null;this.play('checkpoint')}
    if(this.mode==='race'&&dist(this.p,this.target)<9.25){

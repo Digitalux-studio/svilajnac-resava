@@ -1,0 +1,244 @@
+import {arenaLobby} from './arenaLobby.js'
+import {createMatch,field,kits,sides,canEquip,letter} from './arenaRules.js'
+import {droneSpace} from './droneSpace.js'
+import {park} from './drive5.js'
+
+const {hypot,max,min,sin,cos,round}=Math
+const distance=(a,b)=>hypot(a.x-b.x,a.z-b.z)
+const fixed=x=>round(x*1000)/1000
+const stamp=t=>Math.floor(t/60)+':'+String(t%60).padStart(2,'0')
+const title=z=>letter(z.id)+' · '+z.name
+const shape=(a,n,k)=>Array.isArray(a)&&a.length===n&&a.every(v=>Array.isArray(v)&&v.length>=k&&v.length<=k+4&&v.every(x=>Number.isFinite(x)&&Math.abs(x)<1e6))
+function valid(m,s){
+ return Number.isInteger(m.seq)&&m.seq>s.seq&&Number.isInteger(m.left)&&m.left>=0&&m.left<=1800&&
+   [null,-1,0,1].includes(m.winner)&&Array.isArray(m.kills)&&m.kills.length===2&&m.kills.every(Number.isInteger)&&
+   shape(m.p,30,17)&&m.p.every(v=>Number.isInteger(v[0])&&v[0]>=0&&v[0]<60&&kits[v[9]]&&[0,1].includes(v[14])&&Math.abs(v[1])+Math.abs(v[2])<10000)&&
+   shape(m.d,20,5)&&shape(m.z,s.zones.length,4)&&m.z.every(z=>[0,1].includes(z[0]))&&
+   shape(m.c,s.fleet.length,5)&&Array.isArray(m.fx)&&m.fx.length<=48&&shape(m.fx,m.fx.length,7)&&m.fx.every(v=>[0,1].includes(v[0]))
+}
+function relocate(g,x,z,yaw){
+ if(g.driving)park(g.driving)
+ g.driving=null;g.touchDrive21=null;g.onFootSpeed=g.lift=g.jump=g.roll=g.orbit=g.orbitY=0
+ Object.assign(g.p,{x,z,angle:yaw,y:1.68,pitch:0})
+ g.human.setEnabled(true);g.solids.sync(x,z);g.syncPlayer();g.world.step();g.emit('travel',g.p)
+}
+export function arena({g,start,solo,notice,paused}){
+ let s,match,timer,previous,heard,lastShot,chosen,requestUntil
+ const lobby=arenaLobby({solo,begin,receive,leavePlayer:id=>match?.leave(id),fail,notice})
+ const hud=document.getElementById('hud'),radar=hud.querySelector('#radar button')
+ const ribbon=document.createElement('div')
+ ribbon.id='channels23';ribbon.hidden=true;hud.append(ribbon)
+ const radarLabel=radar.getAttribute('aria-label')
+ function stop(){
+   clearInterval(timer);match=null;s=null;lobby.leave()
+   ribbon.hidden=true;hud.classList.remove('fallen23')
+   radar.setAttribute('aria-label',radarLabel)
+ }
+ function fail(reason){
+   if(!s||g.finished)return
+   clearInterval(timer);s.result='Veza je prekinuta';s.summary=reason
+   g.finish(false)
+ }
+ function begin({id,players,long}){
+   start()
+   const air=droneSpace(g),zones=field(long,air)
+   const team=players.find(v=>v.id===id).team
+   const units=[]
+   s=g.disaster={online:true,id,team,long,p:g.p,zones,air,seq:0,life:0,kit:0,shield:40,dead:0,kills:[0,0],
+     left:long?1800:900,goal:null,focus:-1,vehicles:[],units,actors:units,targets:[],bolts:[],
+     fleet:g.cars.map(c=>({driver:-1,x:c.x,z:c.z})),clear:stop,tick,select,cycle,
+     available:i=>s.fleet[i].driver<0&&s.fleet[i].damage<1,waiting:true}
+   s.remote=new Map()
+   g.foes=Array.from({length:20},(_,i)=>({i,team:i%2,drone:true,life:0,burn:0,y:5,x:0,z:0}))
+   radar.setAttribute('aria-label','Sledeća zona')
+   ribbon.replaceChildren(...zones.map(z=>{
+     const marker=document.createElement('span')
+     marker.textContent=letter(z.id);marker.title=z.name
+     return marker
+   }))
+   ribbon.hidden=false
+   if(!id)match=createMatch({long,players,air,cars:g.cars})
+   previous=heard=performance.now();lastShot=chosen=null;requestUntil=0
+   if(match)publish()
+   if(!s)return
+   timer=setInterval(network,50)
+   notice(sides[team]+'  ·  '+(long?'Cela frekvencija':'Prvi prenos')+'  ·  Zauzmi sve zone',4)
+ }
+ function send(){
+   if(!s.life||g.finished||!g.hp)return
+   const p=g.p,c=g.driving,i=g.cars.indexOf(c)
+   const m={t:'move',life:s.life,x:fixed(p.x),z:fixed(p.z),y:fixed(p.y),a:fixed(p.angle),
+     c:i,k:chosen??s.kit,active:!paused()&&!document.hidden,fire:lastShot}
+   if(c&&c.damageAt>=0&&s.impactAt!==c.damageAt){
+     s.impactAt=c.damageAt;m.impact=max(0,c.damage-(s.fleet[i].damage||0))
+   }
+   lastShot=null
+   if(match)match.input(0,m)
+   else lobby.send(0,m)
+ }
+ function network(){
+   if(!s||g.finished)return
+   const now=performance.now()
+   if(!match&&now-heard>18000){fail('Domaćin ne odgovara. Vrati se u lobi.');return}
+   send()
+   if(match){
+     match.step((now-previous)/1000);previous=now
+     s.half=!s.half
+     if(!s.half)publish()
+   }
+ }
+ function publish(){
+   const m=match.snapshot()
+   lobby.broadcast(m)
+   consume(m)
+ }
+ function receive(id,m){
+   if(!s||g.finished)return
+   if(match){if(id>0&&id<30&&m.t==='move')match.input(id,m)}
+   else if(id===0&&valid(m,s))consume(m)
+ }
+ function consume(m){
+   const me=m.p.find(v=>v[0]===s.id)
+   if(!me)return
+   heard=performance.now();s.seq=m.seq;s.left=m.left;s.kills=m.kills;s.waiting=false
+   const first=!s.life
+   for(const z of s.zones){
+     const [owner,progress,both,hp]=m.z[z.id]
+     if(owner!==z.owner){
+       notice((owner===s.team?'Preuzeto  ·  ':'Izgubljeno  ·  ')+title(z))
+       if(owner===s.team){g.play('checkpoint');if(s.focus===z.id)s.focus=-1}
+     }
+     Object.assign(z,{owner,progress:progress/100,attacker:progress?1-owner:-1,contested:!!both,hp})
+   }
+   for(const [i,d] of g.foes.entries()){
+     const [x,z,y,life,cycle]=m.d[i]
+     if(!life&&d.life)g.emit('burst',d)
+     if(life<d.life)d.burn=.15
+     if(d.cycle!==cycle)s.air.place(d,x,z)
+     Object.assign(d,{tx:x,tz:z,y,life,cycle})
+   }
+   s.units.length=0
+   for(const [id,x,z,yaw,hp,,car,life,,,,,flash,,team] of m.p){
+     if(id===s.id)continue
+     let u=s.remote.get(id)
+     if(!u){u={id,team,x,z};s.remote.set(id,u)}
+     const speed=min(9,hypot(x-u.x,z-u.z)*8)
+     if(u.life!==life||distance(u,{x,z})>9){u.x=x;u.z=z}
+     Object.assign(u,{tx:x,tz:z,yaw,hp,speed,life,flash,driving:car>=0})
+     s.units.push(u)
+   }
+   s.targets=s.units.concat(g.foes)
+   const [,x,z,yaw,hp,shield,car,life,dead,kit,points,tags]=me
+   const kills=me[15],deaths=me[16]
+   hud.classList.toggle('fallen23',!hp)
+   if(s.life!==life){
+     relocate(g,x,z,yaw);g.charge=12;g.cool=g.reload=0;g.tap=false
+     s.life=life;chosen=null;lastShot=null
+     if(!first)notice('Ponovo u igri  ·  Štit je obnovljen')
+   }else if(!hp&&g.hp){
+     relocate(g,x,z,yaw);g.emit('burst',g.p)
+   }else if(hp){
+     // Short grace period for a seat request in flight. Repair a denied claim
+     // or a stale movement estimate without rewinding every normal network step.
+     const local=g.cars.indexOf(g.driving)
+     if(local!==car||distance(g.p,{x,z})>(car<0?6:25)){
+       s.mismatch??=heard
+       if(heard-s.mismatch>470){
+         relocate(g,x,z,yaw)
+         if(car>=0&&g.cars[car])g.enter(g.cars[car])
+         s.mismatch=null
+       }
+     }else s.mismatch=null
+   }
+   if(hp+shield<g.hp+s.shield){g.emit('hurt');g.play('hurt')}
+   if(tags>g.hits)g.emit('tag')
+   g.hits=tags;g.score=points;g.hp=hp
+   Object.assign(s,{dead,shield,kit,killsMe:kills,deaths})
+   if(chosen===kit||heard>requestUntil)chosen=null
+   for(const [i,c] of g.cars.entries()){
+     const [x,z,a,driver,damage,...dents]=m.c[i],f=s.fleet[i]
+     if(c!==g.driving&&driver!==s.id&&(driver<0||distance(c,{x,z})>10||driver!==f.driver)&&(c.x!==x||c.z!==z||c.angle!==a)){
+       if(f.driver!==driver)park(c)
+       c.angle=a;c.x=x;c.z=z;g.place(c)
+     }
+     if(damage!==f.damage||c!==g.driving&&c.damage!==damage){c.damage=damage;c.dents=dents.length?dents:null}
+     Object.assign(f,{driver,damage,x,z,a})
+   }
+   for(const [team,x0,y0,z0,x1,y1,z1] of m.fx)if(s.bolts.length<56)
+     s.bolts.push({team,a:{x:x0,y:y0,z:z0},b:{x:x1,y:y1,z:z1},t:.133})
+   const blue=s.zones.filter(z=>!z.owner).length
+   s.count=blue+' – '+(s.zones.length-blue)
+   objective()
+   for(const z of s.zones){
+     const marker=ribbon.children[z.id]
+     const style=(z.owner?'orange':'blue')+(z.contested||z.progress?' busy':'')+(s.goal===z?' tracked':'')
+     if(marker.className!==style)marker.className=style
+   }
+   if(m.t==='over'){
+     clearInterval(timer)
+     s.result=m.winner===-1?'Nerešeno':sides[m.winner]+' pobeđuje'
+     s.summary=(m.reason==='all'?'Sve zone povezane':'Vreme je isteklo')+'  ·  Zone '+s.count+'  ·  Isključenja '+m.kills.join(' – ')+'  ·  Tvoj učinak '+kills+' / '+deaths
+     g.finish(m.winner===s.team)
+   }
+ }
+ function objective(){
+   let goal=null,near=null,base=false
+   for(const z of s.zones){
+     const d=distance(z,g.p)
+     if(d<=z.radius){
+       near=z
+       if(z.owner===s.team&&!z.contested&&z.hp)base=true
+     }
+     if(z.owner!==s.team&&(!goal||d<distance(goal,g.p)))goal=z
+   }
+   s.goal=s.zones[s.focus]||goal;s.near=near;s.base=base&&!g.driving&&g.hp>0
+ }
+ function cycle(){
+   if(!s)return
+   s.focus=((s.goal?.id??-1)+1)%s.zones.length
+   objective();notice(title(s.goal)+'  ·  '+sides[s.goal.owner])
+ }
+ function select(i){
+   if(!s||!g.hp)return
+   if(!canEquip({...g.p,hp:g.hp,team:s.team,car:g.cars.indexOf(g.driving)},s.zones)){
+     notice('Oprema je dostupna peške u zoni tvog tima');return
+   }
+   chosen=i??((chosen??s.kit)+1)%kits.length;requestUntil=performance.now()+900
+   notice(kits[chosen][0]+'   ·   '+(chosen+1)+' / 6',1.3)
+ }
+ function tick(dt,pulse){
+   const f=1-Math.exp(-dt*19)
+   for(let i=0;i<s.fleet.length;i++){
+     const to=s.fleet[i],c=g.cars[i]
+     if(to.driver<0||to.driver===s.id||c===g.driving)continue
+     c.x+=(to.x-c.x)*f;c.z+=(to.z-c.z)*f
+     const a=to.a-c.angle
+     c.angle+=Math.atan2(sin(a),cos(a))*f
+     g.place(c)
+   }
+   for(const u of s.units){u.x+=(u.tx-u.x)*f;u.z+=(u.tz-u.z)*f}
+   for(const d of g.foes)if(d.life){
+     d.burn=max(0,d.burn-dt)
+     s.air.move(d,(d.tx-d.x)*f,(d.tz-d.z)*f)
+   }
+   for(let i=s.bolts.length-1;i>=0;i--)if((s.bolts[i].t-=dt)<=0)s.bolts.splice(i,1)
+   if(!pulse||!g.hp||s.waiting||g.cool>0||g.reload||lastShot)return
+   const p=g.p,v=s.aim?.d
+   lastShot=v?[v.x,v.y,v.z].map(fixed):[-sin(p.angle)*cos(p.pitch),sin(p.pitch),-cos(p.angle)*cos(p.pitch)]
+   g.kick=1;g.cool=kits[s.kit][1];g.fired++;g.play('pulse')
+   if(!--g.charge)g.load()
+   send()
+ }
+ return lobby
+}
+
+export function onlineHUD(s,word,touch){
+ const z=s.near,team=sides[s.team],goal=s.goal
+ word('stage',team+'  ·  '+stamp(s.left)+'  ·  Zone '+(s.count||''))
+ word('task',s.waiting?'Povezivanje…':s.dead?'Povratak za '+s.dead+' s':z?title(z):goal?title(goal):'Sve zone')
+ const action=z?.contested?'Sporna zona':z?.progress?(z.owner===s.team?'Odbrani ':'Preuzimanje ')+round(z.progress*100)+'%':
+    z&&!z.hp?'Relej van mreže':s.base?(touch?'V menja opremu':'1–6 oprema'):goal?sides[goal.owner]:''
+ word('sub',s.dead?'Isključenja  '+s.kills.join(' – '):kits[s.kit][0]+'  ·  '+action)
+ word('arenaReturn',s.dead?'Povratak za '+s.dead+' s':'')
+ word('score','◈ '+s.shield+'  ·  '+(s.killsMe||0)+' / '+(s.deaths||0))
+}

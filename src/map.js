@@ -957,7 +957,18 @@ export class MapUI {
       else c.rect(-r,-r,r*2,r*2)
       c.fill();c.stroke();c.restore()
     }
-    for(const d of g.living)mark(d,'foe',.89)
+    if(g.disaster?.online){
+      for(const u of [...g.disaster.zones,...g.living]){
+        const [x,y]=project(u),zone=u.radius!==undefined
+        if(hypot(x,y)>w*.465)continue
+        c.save();c.translate(x,y)
+        c.strokeStyle=(zone?u.owner:u.team)?'#ff863b':'#4cdcff'
+        c.lineWidth=zone?2*scale:1.4*scale
+        c.beginPath();c.arc(0,0,zone?u.radius*S:2.5*scale,0,Math.PI*2);c.stroke()
+        if(zone){c.rotate(-p.angle);c.fillStyle='#fff';c.textAlign='center';c.font='bold '+12*scale+'px sans-serif';c.fillText(String.fromCharCode(65+u.id),0,4*scale)}
+        c.restore()
+      }
+    }else for(const d of g.living)mark(d,'foe',.89)
     if(g.target)mark(g.target,'target',1.05,true)
     c.save()
     c.translate(0,-h*.427);c.rotate(-p.angle)
