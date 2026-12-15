@@ -12,26 +12,9 @@ const encoder=new TextEncoder()
 const valid=m=>m!==null&&typeof m==='object'&&!Array.isArray(m)&&typeof m.t==='string'&&m.t.length>0&&m.t.length<=32
 const fits=(s,n)=>typeof s==='string'&&s.length<=n&&(s.length<=n/3||encoder.encode(s).length<=n)
 
-// PeerJS Cloud still handles signaling, but its old TURN hosts were retired.
-// Keep direct connections working independently of the optional relay.
-const stun=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.relay.metered.ca:80'}]
-async function configuration(signal){
- if(location.protocol!=='https:')return stun
- const controller=new AbortController(),cancel=()=>controller.abort()
- const timer=setTimeout(cancel,5200)
- signal.addEventListener('abort',cancel,{once:true})
- try{
-   const res=await fetch('/api/ice',{method:'POST',credentials:'omit',cache:'no-store',redirect:'error',
-     referrerPolicy:'origin',signal:controller.signal,headers:{'X-Resava-Game':'disaster'}})
-   if(!res.ok)return stun
-   const {iceServers}=await res.json()
-   if(!Array.isArray(iceServers))return stun
-   const turn=iceServers.filter(s=>typeof s?.username==='string'&&typeof s.credential==='string'&&
-     typeof s.urls==='string'&&/^turns?:[\w.-]+:\d+(?:\?transport=(tcp|udp))?$/i.test(s.urls))
-   return [...stun,...turn.slice(0,6)]
- }catch{return stun}
- finally{clearTimeout(timer);signal.removeEventListener('abort',cancel)}
-}
+// PeerJS Cloud handles signaling. Use independent STUN hosts to discover
+// routes between phones, even when local candidates aren't advertised.
+const stun=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}]
 
 export function arenaNet({event}){
  let peer=null,hosting=false,opening,reconnect,redial,session,retry
@@ -108,15 +91,14 @@ export function arenaNet({event}){
    c.on('error',()=>c.close())
    c.on('open',()=>{c.send('!full');setTimeout(()=>c.close(),300)})
  }
- async function begin(host,code){
+ function begin(host,code){
    close()
    hosting=host
    if(!host&&!/^[A-HJ-NP-Z2-9]{8}$/.test(code))return fail('Unesi kod lobija od osam znakova.')
    if(typeof RTCPeerConnection!=='function')return fail('Ovaj pregledač ne podržava WebRTC. Probaj noviji pregledač.')
    session=new AbortController()
    const {signal}=session
-   const config={iceServers:await configuration(signal)}
-   if(signal.aborted)return
+   const config={iceServers:stun}
    let p
    try{
      if(host)code=random(8)
@@ -148,15 +130,10 @@ export function arenaNet({event}){
      clearTimeout(redial)
      if((attempts>=2&&!notFound)||attempts>=3){
        if(notFound)return fail(missing)
-       return fail(config.iceServers.length>stun.length?
-         'Telefoni se nisu povezali ni preko releja. Držite obe igre otvorene i pokušajte ponovo.':
-         'Direktna veza nije prošla, a relej nije dostupan. Držite obe igre otvorene i proverite da li Wi-Fi dozvoljava povezivanje uređaja.')
+       return fail('Direktna veza nije prošla. Otvorite igru u Chrome-u ili Safariju na oba telefona. Ako koristite Wi-Fi za goste, probajte glavnu mrežu.')
      }
      event('warn',0,notFound?'Čekam da se domaćin vrati u sobu…':'Ponavljam povezivanje. Ostavite igru otvorenu na oba telefona.')
-     redial=setTimeout(async()=>{
-       if(!notFound&&config.iceServers.length===stun.length)config.iceServers=await configuration(signal)
-       dial()
-     },notFound?attempts*2400:850)
+     redial=setTimeout(dial,notFound?attempts*2400:850)
    }
    p.on('open',()=>{
      if(!active())return
