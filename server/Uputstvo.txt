@@ -1,0 +1,28 @@
+SVILAJNAC  /  DISASTER  /  MINI-SERVER
+
+Raspakuj ceo ZIP na računaru i pokreni Pokreni-server.cmd.
+Potreban je Node.js 22 ili 24 sa https://nodejs.org/ i pouzdana kućna mreža.
+Sve datoteke igre su u paketu. Nije potreban npm install.
+
+1. Otvori adresu iz prozora servera u pregledaču na računaru ili telefonu.
+2. Izaberi nadimak, trajanje i „Napravi sobu“.
+3. Ostali na istom Wi-Fi-ju mogu da skeniraju QR sobe ili da otvore ISTU
+   adresu i unesu osam znakova. Izaberu „Uđi u sobu“.
+4. Sačekaj da se vide nadimci i izaberi „Pokreni partiju“.
+
+Jedan server vodi jednu sobu. Računar može da služi samo kao server.
+Ne moraš igrati na njemu. Ostavi ga budnim i prozor servera otvorenim.
+Ako domaćin izađe iz započete partije, ostali mogu nastaviti.
+Posle kratkog prekida vratite se u isti prozor igre u roku od 25 sekundi.
+Gašenje servera sa Ctrl+C završava meč. Nema čuvanja partija na disku.
+
+Lokalni kod važi samo na adresi tog servera. Na glavnom Vercel linku
+igrači koriste P2P. Ne mešaj kodove. Ako telefon ne vidi računar, proveri
+da li si na glavnom Wi-Fi-ju i da li mreža dopušta pristup računaru.
+Server ne menja zaštitni zid ni ruter. Ne izlaži lokalni HTTP internetu.
+Koristi nadimke i pokreći server samo na mreži kojoj veruješ.
+
+Na macOS-u i Linuxu pokreni u folderu paketa komandu
+node server.cjs 192.168.1.10
+Zameni primer privatnom IPv4 adresom računara. Podrazumevani port je 4173.
+Bez adrese komanda node server.cjs radi samo na istom računaru.
