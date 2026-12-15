@@ -1,5 +1,7 @@
 # Svilajnac · Operacija Resava
 
+**[Pokreni igru u pregledaču](https://svilajnac-resava.vercel.app/)**  ·  [Odmah za volan](https://svilajnac-resava.vercel.app/#voznja)
+
 V21 je 3D igra za pregledač. Kreni u slobodnu vožnju kod Mare Resavkinje ili izaberi šetnju kroz Krivu čaršiju. Grad je u razmeri 1 prema 1. Deo fasada i dvorišta je procenjen.
 
 ## Kako se igra
@@ -9,6 +11,12 @@ Na telefonu okreni ekran vodoravno. Desna palica služi za hodanje i skretanje. 
 Na računaru koristi WASD, miš za pogled, F za auto, B za kameru, razmak za ručnu kočnicu ili skok i M za mapu. Esc otvara pauzu.
 
 U podešavanjima uključi brojač FPS-a. Za poređenje računara izaberi **Full HD** i **Maksimum**, pa ponovi istu vožnju po suvom i nakon kiše. **Filmski** uključuje dodatne efekte. **Mirni FHD** zadržava rezoluciju i postavlja početnu granicu od 30 FPS.
+
+### Otvori na telefonu
+
+Skeniraj QR kod kamerom telefona. Prvo otvaranje preuzima oko 38 MB.
+
+<img src="Svilajnac-QR.png" alt="QR kod za otvaranje igre Svilajnac u pregledaču" width="184">
 
 ## Lokalno pokretanje
 
