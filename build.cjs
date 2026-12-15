@@ -101,6 +101,7 @@ async function build(){
  }
  const file=standalone?'standalone.html':'index.html'
  write(file,html)
+ if(!standalone)await require('./server/pack.cjs')(out,[...files].filter(f=>f!=='/index.html'&&f!=='/sw.js').sort(),html)
  console.log(file,Buffer.byteLength(html),'bytes')
 }
 build().catch(error=>{console.error(error);process.exitCode=1})

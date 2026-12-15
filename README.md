@@ -30,7 +30,21 @@ Online režim je za prijatelje. [PeerJS Cloud](https://peerjs.com/peerserver.htm
 
 Ako šalješ poziv sa telefona, vrati se u igru posle slanja i sačekaj da se u sobi pojavi nadimak gosta. Gost može i da nalepi celu pozivnicu u **Kod ili link**, pa izabere **Uđi u sobu**. Ako ostane u pregledaču aplikacije za poruke, probajte isti link u Chrome-u ili Safariju.
 
-Igra koristi samo direktnu vezu između igrača. Ako mreža sprečava komunikaciju uređaja, pokušajte preko glavne Wi-Fi mreže umesto mreže za goste.
+Pregledači na javnom linku se povezuju direktno. Ako mreža sprečava komunikaciju uređaja, probajte glavnu Wi-Fi mrežu umesto mreže za goste. U novijim pregledačima na HTTPS-u igra čuva mesto pri kratkom prekidu P2P veze do 24 sekunde. Vrati se u isti prozor. Zatvaranje ili osvežavanje stranice briše ključ za nastavak.
+
+### Mini-server na računaru
+
+Za telefone na istoj kućnoj mreži [preuzmi mini-server](https://svilajnac-resava.vercel.app/mini-server.zip) i raspakuj ceo ZIP. Na Windowsu uz Node.js 22 ili 24 pokreni **Pokreni-server.cmd**. Na drugim sistemima u folderu paketa pokreni `node server.cjs 192.168.1.10` uz privatnu IPv4 adresu svog računara umesto primera. Bez adrese se pokreće samo za probu na istom računaru.
+
+1. Otvori link iz prozora servera na računaru ili telefonu i izaberi **Napravi sobu**.
+2. Prijatelji skeniraju **QR kod** iz sobe ili na istoj adresi servera unose osam znakova. Taj kod važi samo na tom serveru.
+3. Sačekaj nadimke i izaberi **Pokreni partiju**. Ostavite računar uključen i prozor servera otvoren.
+
+Jedan proces vodi jednu sobu, računa igru 20 puta u sekundi i šalje stanje 10 puta u sekundi. Server vodi i botove i dronove bez pokretanja 3D prikaza. Svi pregledači, uključujući domaćina, su klijenti. Posle prekida mesto je sačuvano do 25 sekundi u istom prozoru. Izlazak domaćina pre početka zatvara sobu. Tokom partije ostali mogu igrati i nakon njegovog izlaska. Gašenjem servera sa Ctrl+C stanje se briše.
+
+Lokalni HTTP i WebSocket rade bez interneta i bez posrednika. Koristi ih samo na pouzdanoj mreži. Računar mora biti dostupan telefonima na odabranom portu (podrazumevano 4173). Program ne menja zaštitni zid niti postavke rutera. Za igru preko interneta dostupan je javni P2P lobi. Ako već imaš svoj javni HTTPS server, mini-server može raditi i iza obrnutog proksija sa podrškom za WSS. Prosledi isti Host, Origin i WebSocket nadogradnju na /match, postavi RESAVA_ORIGIN na svoj tačan HTTPS origin bez završne kose crte i pokreni `node server.cjs` samo na 127.0.0.1. Ne izlaži nešifrovani lokalni port internetu.
+
+Paket se gradi komandom `npm run build` u `public/mini-server.zip`. ZIP se preuzima samo na zahtev. Nije u PWA kešu. Uz igru i izvršni JS sadrži uputstvo i licence.
 
 ### Instalacija na telefonu
 

@@ -2,11 +2,12 @@
 (function start({binary,images,skies,entry}){
  const $=id=>document.getElementById(id)
  const button=$('installGame'),dialog=$('installHelp'),status=$('cacheStatus')
+ const mini=document.body.dataset.mini==='1'
  const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
  const installed=()=>navigator.standalone||matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches
  let install=null
  function draw(){
-   button.hidden=installed()||(!install&&!matchMedia('(pointer:coarse)').matches)
+   button.hidden=mini||installed()||(!install&&!matchMedia('(pointer:coarse)').matches)
    button.classList.toggle('available',!!install)
    $('installText').textContent=ios?
      'U Safariju izaberi Podeli, zatim Dodaj na početni ekran. Uključi Otvori kao veb-aplikaciju ako je ponuđeno i potvrdi Dodaj.':
@@ -62,6 +63,7 @@
  // Wait until the first game frame. Priming the offline cache earlier
  // competes with the user's first download on a slow mobile connection.
  window.addEventListener('resava-ready',async()=>{
+   if(mini){status.textContent='Mini-server · '+location.host;return}
    if(!('serviceWorker' in navigator)){status.textContent='Za igranje je potrebna internet veza.';return}
    try{
      const reg=await navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'})
