@@ -1,4 +1,5 @@
 import {arena,onlineHUD} from './arena.js'
+import {bindInvites} from './arenaInvite.js'
 import {Governor21,profiles21,valid21,level21} from './display21.js'
 import photoTop15 from '../assets/tour15-topPark.webp'
 import image14_0 from '../assets/tour17-most.webp'
@@ -559,7 +560,9 @@ function controls(){
    }
  })
  document.addEventListener('pointerlockerror',()=>{lockFailed=true})
- document.addEventListener('contextmenu',e=>e.preventDefault())
+ document.addEventListener('contextmenu',e=>{
+   if(!e.target.closest?.('#arenaLobby, input, textarea'))e.preventDefault()
+ })
  window.addEventListener('keydown',e=>{
    const code=e.code
    if(menu==='tour'){
@@ -1020,6 +1023,7 @@ async function boot(){
  view.grade.primeMara(view.scene,view.camera)
  g.reset('home');view.clear();view.update(0,0,true);await next();setMenu('home');show('loading',false)
  window.dispatchEvent(new Event('resava-ready'))
+ bindInvites(lobby,()=>menu==='home')
  const params=new URLSearchParams(location.hash.slice(1)),listing=params.get('lokal')
  const place=listing&&directory.find(v=>v.id===listing)
  if(params.has('deonica')&&patrol.browse(Number(params.get('deonica')),Number(params.get('tacka')),params.has('patrola'))){}
@@ -1027,7 +1031,6 @@ async function boot(){
  else if(tour15.some(s=>s.id===params.get('lokacija')))enterTour(tour15.findIndex(s=>s.id===params.get('lokacija')))
  else if(details19.some(d=>d[0]===params.get('detalj')))detailVisit(details19.findIndex(d=>d[0]===params.get('detalj')))
  else if(params.has('disaster'))start('disaster')
- else if(params.has('soba'))lobby.open(params.get('soba'))
  else if(params.has('voznja'))start('free')
  else if(Object.hasOwn(looks7,params.get('pogled')))lookAtStreet(params.get('pogled'))
  else if(place){open('atlas');map.select(place,true)}

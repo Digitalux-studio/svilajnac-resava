@@ -1,4 +1,5 @@
 import {arenaNet} from './arenaNet.js'
+import {inviteCode,inviteURL} from './arenaInvite.js'
 
 const validName=name=>typeof name==='string'&&name.length<=18&&/^[\p{L}\p{N}][\p{L}\p{M}\p{N} ._-]*$/u.test(name)
 const validTeam=team=>team===0||team===1
@@ -30,7 +31,7 @@ export function arenaLobby({solo,begin,receive,leavePlayer,fail,notice}){
  #arenaLobby .arTag{font:700 12px/1.25 var(--mono,monospace);color:var(--gold,#ffc04b);letter-spacing:.1em;text-transform:uppercase}
  #arenaLobby #arenaTitle{font:900 clamp(26px,5vw,38px)/1 var(--cond,Impact,sans-serif);margin:5px 0 0;text-transform:uppercase}
  #arenaLobby input,#arenaLobby button{width:100%;min-width:0;min-height:43px;touch-action:manipulation;font:700 16px/1.1 Barlow,Arial,sans-serif;letter-spacing:normal;text-transform:none;box-shadow:none;border:1px solid #526475;border-radius:5px;padding:8px;background:#223446;color:inherit}
- #arenaLobby input{background:#0a141e;user-select:text}
+ #arenaLobby input{background:#0a141e;user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}
  #arenaLobby button:enabled:hover{filter:brightness(1.18)}
  #arenaLobby :focus-visible{outline:2px solid #ffda8e;outline-offset:2px}
  #arenaLobby button:disabled{opacity:.52;cursor:default}
@@ -40,8 +41,13 @@ export function arenaLobby({solo,begin,receive,leavePlayer,fail,notice}){
  #arenaLobby .arMode small{display:block;font-size:13px;font-weight:500}
  #arenaLobby .arFine{font-size:14px;color:#bccbda}
  #arenaLobby #arenaCode,#arenaLobby #arenaRoomCode{font:700 18px/1 var(--mono,monospace);text-transform:uppercase;letter-spacing:.08em;text-align:center}
- #arenaLobby #arenaRoomCode{font-size:clamp(19px,4vw,26px);user-select:all;color:#ffcf77}
- #arenaLobby #arenaStatus{min-height:20px;margin-top:12px;font-size:14px;color:#ffda8e}
+ #arenaLobby #arenaRoomCode{font-size:clamp(19px,4vw,26px);user-select:all;-webkit-user-select:all;color:#ffcf77}
+ #arenaLobby #arenaStatus{position:sticky;top:0;z-index:1;margin-bottom:10px;padding:8px 10px;border-left:3px solid currentColor;background:#101e2b;font-size:14px;color:#ffda8e;overflow-wrap:anywhere}
+ #arenaLobby #arenaStatus:empty{display:none}
+ #arenaLobby #arenaStatus.arError{color:#ffbbaa;background:#381f25}
+ #arenaLobby .arJoin{order:2}
+ #arenaLobby .arInvited .arJoin{order:0}
+ #arenaLobby .arInvited .arMode{margin-top:6px}
  #arenaLobby #arenaSolo{margin-top:auto}
  #arenaLobby #arenaPolice{color:#87e3ff;background:#103149;border-color:#477e9d}
  #arenaLobby #arenaGuerrilla{color:#ffac74;background:#402c29;border-color:#b86a3e}
@@ -64,7 +70,7 @@ export function arenaLobby({solo,begin,receive,leavePlayer,fail,notice}){
    #arenaLobby #arenaTitle{font-size:25px;margin-top:2px}
    #arenaLobby input,#arenaLobby button{min-height:37px;padding:4px}
    #arenaLobby .arFine,#arenaLobby #arenaStatus{font-size:13px}
-   #arenaLobby #arenaStatus{margin-top:5px}
+   #arenaLobby #arenaStatus{padding:5px 8px;margin-bottom:6px;font-size:13px}
    #arenaLobby .arList{max-height:19dvh}
  }
  </style>
@@ -72,6 +78,7 @@ export function arenaLobby({solo,begin,receive,leavePlayer,fail,notice}){
   <div><div class="arTag">Timski deathmatch · 15 na 15 + 10 dronova po timu</div><div id="arenaTitle">Minut do ponoći</div></div>
   <button id="arenaClose" aria-label="Izađi iz sobe i zatvori" autofocus>×</button>
  </div>
+ <div id="arenaStatus" role="status" aria-live="polite"></div>
  <div id="arenaSetup" class="arGrid">
   <div class="arStack arIntro">
    <div>U virtuelnom Svilajncu svi satovi stali su na 23.59. Policija vraća gradski signal, a Gerila želi sopstveni radio.</div>
@@ -79,34 +86,43 @@ export function arenaLobby({solo,begin,receive,leavePlayer,fail,notice}){
    <div class="arFine">P2P za prijatelje. Domaćin ostaje u igri. Neke mreže blokiraju vezu. IP adrese mogu biti vidljive drugim igračima.</div>
    <button id="arenaSolo">Igraj sam</button>
   </div>
-  <div class="arStack">
+  <div class="arStack" id="arenaEntry">
    <label for="arenaName" class="arTag">Nadimak</label>
    <input id="arenaName" maxlength="18" autocomplete="off" spellcheck="false" placeholder="Tvoj nadimak">
+   <div class="arRow arJoin">
+    <input id="arenaCode" maxlength="2048" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" aria-label="Kod ili link sobe" placeholder="Kod ili link">
+    <button id="arenaJoin">Uđi u sobu</button>
+   </div>
    <div class="arRow arMode">
     <button id="arenaShort" aria-pressed="true">15 min<small>6 zona</small></button>
     <button id="arenaLong" aria-pressed="false">30 min<small>12 zona</small></button>
    </div>
    <button id="arenaHost" class="arGold">Napravi sobu</button>
-   <div class="arRow">
-    <input id="arenaCode" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Kod sobe" placeholder="Kod sobe">
-    <button id="arenaJoin">Uđi u sobu</button>
-   </div>
   </div>
  </div>
  <div id="arenaRoom" class="arStack" hidden>
   <div class="arRow"><div id="arenaRoomCode"></div><button id="arenaCopy">Kopiraj link</button></div>
   <input id="arenaLink" aria-label="Link sobe" readonly hidden>
+  <div class="arFine">Posle slanja poziva vrati se u igru. Na oba telefona igra treba da ostane u prvom planu.</div>
   <div id="arenaMode" class="arFine"></div>
   <div class="arGrid arTeams">
    <div class="arStack"><button id="arenaPolice"></button><div class="arList" id="arenaBlue"></div></div>
    <div class="arStack"><button id="arenaGuerrilla"></button><div class="arList" id="arenaOrange"></div></div>
   </div>
   <button class="arGold" id="arenaStart">Pokreni partiju</button>
- </div>
- <div id="arenaStatus" role="status" aria-live="polite"></div>`
+ </div>`
  document.body.append(dialog)
  const $=suffix=>dialog.querySelector('#arena'+suffix)
- const status=text=>{$('Status').textContent=text}
+ function status(text,error=false){
+   $('Status').textContent=text
+   $('Status').classList.toggle('arError',error)
+   if(error)dialog.scrollTop=0
+ }
+ function invited(value){
+   $('Entry').classList.toggle('arInvited',value)
+   $('Host').classList.toggle('arGold',!value)
+   $('Join').classList.toggle('arGold',value)
+ }
  const net=arenaNet({event}),pending=new Map()
  let phase='idle',host=false,code='',id=null,players=[],long=false,name=''
  const count=team=>players.filter(p=>p.team===team).length
@@ -142,35 +158,45 @@ export function arenaLobby({solo,begin,receive,leavePlayer,fail,notice}){
  function problem(text){
    if(phase==='game'){leave();fail(text);return}
    reset()
-   status(text)
+   status(text,true)
  }
  function open(prefill=''){
-   if(phase!=='idle'||dialog.open)return
-   reset()
-   $('Code').value=String(prefill).trim().toUpperCase().slice(0,8)
+   if(phase!=='idle')return
+   const next=inviteCode(prefill)
+   if(dialog.open&&(!next||next===inviteCode($('Code').value)))return
+   if(!dialog.open)reset()
+   $('Code').value=next
+   invited(!!next)
    if(!$('Name').value)$('Name').value='Igrač '+(100+Math.floor(Math.random()*900))
-   dialog.showModal()
+   if(!dialog.open)dialog.showModal()
+   if(next)status('Poziv za sobu '+next+'. Izaberi „Uđi u sobu“.')
    dialog.scrollTop=0
  }
  function connect(asHost){
    if(phase!=='idle')return
    name=$('Name').value.trim().normalize('NFC')
-   code=$('Code').value.trim().toUpperCase()
+   code=inviteCode($('Code').value)
    if(!validName(name)){
      $('Name').focus()
-     return status('Nadimak počinje slovom ili brojem. Do 18 znakova, uz razmak, tačku, _ ili -.')
+     return status('Nadimak počinje slovom ili brojem. Do 18 znakova, uz razmak, tačku, _ ili -.',true)
    }
-   if(!asHost&&!/^[A-HJ-NP-Z2-9]{8}$/.test(code)){
+   if(!asHost&&!code){
      $('Code').focus()
-     return status('Unesi osam znakova koda sobe.')
+     return status('Nalepi link ili unesi osam znakova koda sobe.',true)
+   }
+   if(!asHost){
+     $('Code').value=code
+     invited(true)
    }
    phase='connecting';host=asHost
    busy(true)
-   status(host?'Otvaram sobu…':'Povezujem se sa domaćinom…')
+   status(host?'Otvaram sobu…':'Povezujem se sa domaćinom… Neka igra ostane otvorena na oba telefona.')
+   dialog.scrollTop=0
    if(host)net.host()
    else net.join(code)
  }
  function render(){
+   if($('Room').hidden)dialog.scrollTop=0
    $('Setup').hidden=true
    $('Room').hidden=false
    $('RoomCode').textContent=code
@@ -195,7 +221,10 @@ export function arenaLobby({solo,begin,receive,leavePlayer,fail,notice}){
      }
    }
    $('Start').hidden=!host
-   status(host?(full?'Oba tima su puna. Pokreni partiju.':'Pozovi prijatelje ili kreni odmah sa botovima.'):'Čekamo domaćina da pokrene partiju.')
+   roomStatus()
+ }
+ function roomStatus(){
+   status(host?(players.length===30?'Oba tima su puna. Pokreni partiju.':'Pozovi prijatelje ili kreni odmah sa botovima.'):'Čekamo domaćina da pokrene partiju.')
  }
  function packet(t,to){return {t,id:to,players,long,code}}
  function sync(){
@@ -249,15 +278,20 @@ export function arenaLobby({solo,begin,receive,leavePlayer,fail,notice}){
    if(phase==='idle')return
    if(type==='error')return problem(msg)
    if(type==='warn')return phase==='game'?notice(msg):status(msg)
+   if(type==='restored'){
+     if(phase==='room')return roomStatus()
+     return phase==='game'?notice(msg):status(msg)
+   }
    if(type==='ready'&&host&&phase==='connecting'){
      code=msg;id=0;players=[{id,name,team:0}];phase='room'
      render()
    }else if(type==='connect'){
+     clearPending(from)
      if(host){
        if(phase==='game')net.send(from,{t:'closed'})
-       pending.set(from,setTimeout(()=>net.drop(from),phase==='game'?400:10000))
+       pending.set(from,setTimeout(()=>net.drop(from),phase==='game'?400:22000))
      }else{
-       pending.set(0,setTimeout(()=>problem('Domaćin ne odgovara. Pokušaj ponovo.'),10000))
+       pending.set(0,setTimeout(()=>problem('Domaćin ne odgovara. Otvorite igru na oba telefona pa ponovo izaberi „Uđi u sobu“.'),22000))
        net.send(0,{t:'hello',name})
      }
    }else if(type==='leave'){
@@ -274,17 +308,37 @@ export function arenaLobby({solo,begin,receive,leavePlayer,fail,notice}){
  }
  $('Copy').onclick=async()=>{
    const original=code
-   const link=location.origin+location.pathname+'#soba='+code
+   const link=inviteURL(code)
    try{
      await navigator.clipboard.writeText(link)
-     if(code===original)status('Link sobe je kopiran. Pošalji ga prijateljima.')
+     if(phase==='room'&&code===original)status('Link je kopiran. Pošalji ga i odmah se vrati u igru.')
    }catch{
-     if(code!==original)return
+     if(phase!=='room'||code!==original)return
      $('Link').hidden=false
      $('Link').value=link
-     $('Link').select()
-     status('Kopiraj označeni link i pošalji ga prijateljima.')
+     selectLink()
+     status('Kopiraj označeni link ili pošalji kod '+code+'.')
    }
+ }
+ function selectLink(){
+   const input=$('Link')
+   input.focus()
+   input.select()
+   input.setSelectionRange(0,input.value.length)
+ }
+ $('Link').onclick=selectLink
+ $('Code').onpaste=e=>{
+   const pasted=inviteCode(e.clipboardData?.getData('text/plain'))
+   if(!pasted)return
+   e.preventDefault()
+   $('Code').value=pasted
+   invited(true)
+   status('Kod je unet. Izaberi „Uđi u sobu“.')
+ }
+ $('Code').oninput=()=>{
+   const input=$('Code'),parsed=inviteCode(input.value)
+   if(parsed)input.value=parsed
+   status('')
  }
  $('Short').onclick=()=>selectMode(false)
  $('Long').onclick=()=>selectMode(true)
