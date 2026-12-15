@@ -148,9 +148,10 @@ export class Visit{
    this.t+=dt
    p.angle+=((k.ArrowLeft?1:0)-(k.ArrowRight?1:0))*dt*2.04
    p.pitch=clamp(p.pitch+((k.ArrowUp?1:0)-(k.ArrowDown?1:0))*dt*1.54,-1.24,1.26)
-   const f=+!!k.KeyW-+!!k.KeyS,r=+!!k.KeyD-+!!k.KeyA
-   const stride=(k.ShiftLeft?2.35:1.68)*dt/max(1,hypot(f,r))
-   const x=p.x+(r*cos(p.angle)-f*sin(p.angle))*stride,z=p.z-(r*sin(p.angle)+f*cos(p.angle))*stride
+   const stick=k.walk21,heading=stick?.heading??p.angle
+   const f=stick?1:+!!k.KeyW-+!!k.KeyS,r=stick?0:+!!k.KeyD-+!!k.KeyA
+   const stride=(stick?2.35*stick.strength:k.ShiftLeft?2.35:1.68)*dt/max(1,hypot(f,r))
+   const x=p.x+(r*cos(heading)-f*sin(heading))*stride,z=p.z-(r*sin(heading)+f*cos(heading))*stride
    const X=p.x,Z=p.z
    if(this.free(x,p.z))p.x=x
    if(this.free(p.x,z))p.z=z

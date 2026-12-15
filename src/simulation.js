@@ -34,6 +34,7 @@ export class Game {
    this.reset('home')
  }
  reset(mode){
+   this.touchDrive21=null
    this.disaster?.clear();this.disaster=null
    this.trafficModel.reset(this);this.traffic=null
    this.walkNoticeAt=-10
@@ -81,6 +82,7 @@ export class Game {
  play(name){this.emit('sound',name)}
  info(text){this.emit('notice',text)}
  enter(c){
+   this.touchDrive21=null
    this.roll=c.roll
    this.orbit=this.orbitY=0;this.driving=c;this.human.setEnabled(false)
    this.p.x=c.x;this.p.z=c.z;this.p.angle=c.angle;this.p.pitch=0
@@ -99,7 +101,7 @@ export class Game {
         for(let k of [1,-1]){
           let x=c.x+sign*1.72*cos(c.angle)+k*d*sin(c.angle),z=c.z-sign*1.72*sin(c.angle)+k*d*cos(c.angle)
           if(!outside(x,z)||this.world.intersectionWithShape(xyz(x,.86,z),rot(0),this.human.shape))continue
-          this.driving=null;park(c);this.roll=0
+          this.driving=null;this.touchDrive21=null;park(c);this.roll=0
           this.p.x=x;this.p.z=z;this.p.y=1.68;this.p.angle=this.target?angleTo(this.p,this.target):c.angle
           this.p.pitch=0;this.human.setEnabled(true);this.syncPlayer();this.world.step();this.play('exit');return
         }
@@ -162,7 +164,7 @@ export class Game {
        }
        if(!outside(x,z)||this.world.intersectionWithShape(xyz(x,.86,z),rot(0),this.human.shape,undefined,undefined,this.human))continue
        if(this.driving){park(this.driving);this.roll=0}
-       this.onFootSpeed=0;this.driving=null;this.human.setEnabled(true)
+       this.onFootSpeed=0;this.driving=null;this.touchDrive21=null;this.human.setEnabled(true)
        this.destination=null;this.viewMode=this.jump=this.lift=this.sway=this.orbit=this.orbitY=0
        const pitch=Math.atan2(h-1.68+ground(ax,az)-ground(x,z),Math.hypot(x-ax,z-az))
        Object.assign(this.p,{x,z,y:1.68,angle:Math.atan2(x-ax,z-az),pitch})
@@ -226,10 +228,11 @@ export class Game {
    const p=this.p
    p.angle+=((k.ArrowLeft?1:0)-(k.ArrowRight?1:0))*dt*2.26
    p.pitch=clamp(p.pitch+((k.ArrowUp?1:0)-(k.ArrowDown?1:0))*dt*1.7,-1.24,1.26)
-   const a=+!!k.KeyW-+!!k.KeyS,b=+!!k.KeyD-+!!k.KeyA
-   this.zoom=!!k.zoom;this.sprint=!!k.ShiftLeft&&!this.zoom&&!!a
+   const stick=k.walk21,heading=stick?.heading??p.angle
+   const a=stick?1:+!!k.KeyW-+!!k.KeyS,b=stick?0:+!!k.KeyD-+!!k.KeyA
+   this.zoom=!!k.zoom;this.sprint=(stick?stick.strength>.8:!!k.ShiftLeft)&&!this.zoom&&!!a
    const easy=this.slowWalk&&!this.sprint&&this.mode==='free'
-   const wanted=easy?1.48:this.zoom?2.4:this.sprint?7.1:3.85
+   const wanted=(easy?1.48:this.zoom?2.4:this.sprint?7.1:3.85)*(stick?.strength??1)
    // Build up stride from the previous resolved step. Keep an immediate
    // stop at a shop door, even while the pose blends to idle.
    const paced=this.mode==='free'&&this.viewMode===1
@@ -237,7 +240,7 @@ export class Game {
    if((k.Space||this.jumpBuffered)&&this.lift<.001&&this.jump<=0){this.jump=5.45;k.Space=false}
    this.jumpBuffered=false
    this.jump-=dt*14
-   let dx=(-sin(p.angle)*a+cos(p.angle)*b)*speed*dt,dz=(-cos(p.angle)*a-sin(p.angle)*b)*speed*dt
+   let dx=(-sin(heading)*a+cos(heading)*b)*speed*dt,dz=(-cos(heading)*a-sin(heading)*b)*speed*dt
    // Slide along a nearby person instead of passing through a torso.
    // Never force a stationary player through a wall or shift the camera on arrival.
    if(this.mode==='free'&&this.neighbors&&(dx||dz))for(const o of this.neighbors){
@@ -268,7 +271,7 @@ export class Game {
  }
  drive(dt,k){
    const c=this.driving,p=this.p
-   const before=c.speed,grip=powertrain(c,k,dt,this.wet,surface(c),grade(c))
+   const before=c.speed,grip=powertrain(c,k,dt,this.wet,surface(c),grade(c),this.touchDrive21)
    let delta=c.yawRate*dt
    const a=c.angle-delta
    if(delta&&!carOnFootway17(c.x,c.z,a)&&!this.world.intersectionWithShape(xyz(c.x,.715,c.z),rot(a),c.body.shape,undefined,undefined,c.body)){

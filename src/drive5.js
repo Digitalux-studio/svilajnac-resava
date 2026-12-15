@@ -73,22 +73,26 @@ export function grade(c){
 
 // Pedals rise progressively. Opposite input first stops the car, then
 // holds it briefly before engaging the opposite direction.
-export function powertrain(c,k,dt,wet,terrain,slope=0){
+export function powertrain(c,k,dt,wet,terrain,slope=0,touch=null){
   const [power,base,corner]=tunes[c.tune]
   const [mass,height,front,track]=loads[c.tune],race=c.raceTune
   const w=k.KeyW||k.ArrowUp,s=k.KeyS||k.ArrowDown
-  const request=+!!w-+!!s
+  // On touch the brake button only stops the car. A backward stick
+  // gesture requests reverse via the normal stop-then-shift sequence.
+  const brakeInput=touch?unit(touch.brake||0):+(!!w&&!!s)
+  const demand=touch?unit(touch.throttle||0)-unit(touch.reverse||0):+!!w-+!!s
+  const request=brakeInput?0:sign(demand)
   const v=abs(c.speed),rev=c.gear<0
   const change=request!==0&&rev!==(request<0)
-  const stopping=(w&&s)||request*c.speed<-.18||(change&&v>.18)
+  const stopping=brakeInput>0||request*c.speed<-.18||(change&&v>.18)
   if(stopping&&change)c.wait=.17
   else c.wait=max(0,c.wait-dt)
   const pedal=!!(stopping||change&&c.wait>0)
   const parking=!!k.Space
   const active=request&&!pedal&&(!parking||v>3)
   c.handbrake=approach(c.handbrake,+parking,dt*(parking?12:6.8))
-  c.brakePressure=approach(c.brakePressure,+pedal,dt*(pedal?6.9:10))
-  c.throttle=approach(c.throttle,+!!active,dt*(active?7.5:11))
+  c.brakePressure=approach(c.brakePressure,brakeInput||+pedal,dt*(pedal?6.9:10))
+  c.throttle=approach(c.throttle,active?abs(demand):0,dt*(active?7.5:11))
   c.brake=pedal||parking||max(c.brakePressure,c.handbrake)>.12
   c.loose=approach(c.loose,terrain,dt*5)
   c.impact=max(0,c.impact-3.7*dt)
@@ -132,7 +136,7 @@ export function powertrain(c,k,dt,wet,terrain,slope=0){
 
   // Shaft lag + a bicycle steering rack with speed-sensitive steering lock.
   // Keep small corrections easy at speed while preserving tight parking turns.
-  const key=+!!(k.KeyD||k.ArrowRight)-+!!(k.KeyA||k.ArrowLeft)
+  const key=touch?clamp(touch.steer||0,-1,1):+!!(k.KeyD||k.ArrowRight)-+!!(k.KeyA||k.ArrowLeft)
   const crossing=key*c.turn<0
   c.turn=approach(c.turn,key,dt*(crossing?9:key?5.05:7.8))
   const lateralMax=race?20.8:15.7*(1-.16*c.demand*c.demand)

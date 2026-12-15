@@ -109,6 +109,7 @@ function soundIcon(){audio.mute(muted);$('volumeB').querySelector('use').setAttr
 // An intentional unlock may finish after the player has already picked the next stop.
 let exitRequested=false
 function release(){
+  g.touchDrive21=null
   drag=false;g.tap=false;g.jumpBuffered=false;g.held={};$('stick').firstElementChild.style.transform=''
   if(document.pointerLockElement===screen&&!exitRequested){exitRequested=true;document.exitPointerLock()}
 }
@@ -203,7 +204,7 @@ function look(x,y){
  if(g.driving){
    g.orbit=clamp(g.orbit-clamp(x,-240,240)*.0043,-Math.PI,Math.PI)
    g.orbitY=clamp(g.orbitY+clamp(y,-100,100)*.004,g.disaster?-1.4:-.45,1)
-   g.lookTime=g.t+1.7;return
+   g.lookTime=g.t+(drag?.gain ? .52 : 1.7);return
  }
  const sensitivity=g.zoom?.00155:touch?.005:.00265
  g.p.angle-=clamp(x,-330,330)*sensitivity
@@ -613,35 +614,49 @@ function controls(){
  if(touch){
    const stick=$('stick'),pads=$('pads'),panel=$('hud'),status=$('status')
    $('pauseBtn').setAttribute('aria-label','Pauza')
-   stick.setAttribute('aria-label','Kretanje i upravljanje')
-   function pedal(code,text,description){
-     const b=document.createElement('button')
-     b.dataset.key=code;b.textContent=text;b.hidden=true
-     b.setAttribute('aria-label',description)
-     pads.append(b)
-     return b
-   }
-   const gas=pedal('KeyW','Gas','Gas'),brake=pedal('KeyS','Koči','Kočnica i hod unazad')
+   const brake=document.createElement('button')
+   brake.dataset.key='KeyS';brake.textContent='Koči';brake.hidden=true
+   brake.setAttribute('aria-label','Kočnica')
+   pads.append(brake)
    const buttons=[...panel.querySelectorAll('[data-key]')]
    const labels={KeyB:'Kamera',KeyV:'Pozovi',KeyJ:'Ulica',KeyF:'Auto',KeyE:'Radnja',Space:'Skok',
      KeyN:'Priča',KeyL:'Vožnja',KeyU:'Prekid',KeyY:'Radnja'}
    // Pointer IDs are independent. Lifting the steering thumb cannot
    // release a pedal, and a second contact cannot steal a held button.
    const owners=new Map()
-   let center=null,x=0,y=0,driving=false
+   let center=null,x=0,y=0,driving=false,inside=false
+   const drive={steer:0,throttle:0,reverse:0,brake:0},walk={heading:0,strength:0}
+   const axis=v=>Math.sign(v)*clamp((Math.abs(v)-.14)/.86,0,1)
    function motion(){
-     const gasDown=owners.has(gas),braking=owners.has(brake)
-     key('KeyW',!braking&&(gasDown||y<-.26))
-     key('KeyS',braking||(!gasDown&&y>.26))
-     key('KeyA',x<-.26);key('KeyD',x>.26)
-     key('ShiftLeft',!driving&&y<-.78)
+     lastInput=performance.now()
+     const braking=owners.has(brake)
+     if(driving){
+       // Clamp each axis independently so turning can't steal the throttle.
+       const power=axis(-y)
+       drive.steer=axis(x)
+       drive.throttle=Math.max(0,power);drive.reverse=Math.max(0,-power)
+       drive.brake=+braking
+       g.touchDrive21=!menu&&g.driving&&(center||braking)?drive:null
+       return
+     }
+     walk.strength=axis(Math.hypot(x,y))
+     if(menu||!center||!walk.strength){
+       g.held.walk21=null
+       if(center)center.base=null
+       return
+     }
+     // Anchor this gesture to its initial view. A held diagonal must not
+     // rotate the movement vector again as the camera catches up.
+     center.base??=(room?.pos||g.p).angle
+     walk.heading=center.base-Math.atan2(x,-y)
+     g.held.walk21=walk
    }
    function steer(e){
      if(!center||owners.get(stick)!==e.pointerId)return
      const dx=e.clientX-center.x,dy=e.clientY-center.y
      const r=Math.max(center.radius,Math.hypot(dx,dy))
-     x=dx/r;y=dy/r
-     stick.firstElementChild.style.transform='translate('+x*center.radius+'px,'+y*center.radius+'px)'
+     x=dx/center.radius;y=dy/center.radius
+     stick.firstElementChild.style.transform='translate('+dx/r*center.radius+'px,'+dy/r*center.radius+'px)'
      motion()
    }
    function lift(button,id){
@@ -651,12 +666,13 @@ function controls(){
      if(button===stick){
        center=null;x=y=0;stick.firstElementChild.style.transform=''
        motion()
-     }else if(button===gas||button===brake)motion()
+     }else if(button===brake)motion()
      else key(button.dataset.key,false)
      if(button.hasPointerCapture(id))button.releasePointerCapture(id)
    }
    function releaseFingers(){
      for(const [button,id] of owners)lift(button,id)
+     g.touchDrive21=g.held.walk21=null
      if(drag&&drag.gain){
        if(screen.hasPointerCapture(drag.id))screen.releasePointerCapture(drag.id)
        drag=false
@@ -664,9 +680,10 @@ function controls(){
    }
    function syncPads(){
      const car=!room&&status.classList.contains('driving')
-     if(panel.hidden||car!==driving)releaseFingers()
-     driving=car
-     gas.hidden=brake.hidden=!car
+     if(panel.hidden||car!==driving||inside!==!!room)releaseFingers()
+     driving=car;inside=!!room
+     brake.hidden=!car
+     stick.setAttribute('aria-label',car?'Gore gas, dole rikverc, levo i desno skretanje':'Kretanje i smer pogleda')
      labels.KeyF=room?'Izlaz':car?'Izađi':'Auto'
      labels.KeyV=car?'Vrati':'Pozovi'
      labels.Space=car?'Ručna':'Skok'
@@ -688,7 +705,7 @@ function controls(){
          const r=stick.getBoundingClientRect()
          center={x:r.left+r.width/2,y:r.top+r.height/2,radius:r.width*.29}
          steer(e)
-       }else if(b===gas||b===brake)motion()
+       }else if(b===brake)motion()
        else key(b.dataset.key,true)
      }
      b.onpointerup=b.onpointercancel=b.onlostpointercapture=e=>lift(b,e.pointerId)
@@ -740,7 +757,7 @@ function hud(){
  const task=mission?(g.phase===3?goal.label:n?goal.label:'Prekini signal u žutom krugu'):racing?'Kapija '+(g.phase+1)+' / '+race.length:goal?.title||streetName
  word('stage',mission?(g.phase===3?'Završnica':'Zona 0'+(g.phase+1)+' / 03')+'  •  '+goal.title:racing?'Trka na vreme':car?'Slobodna vožnja':g.strolling?'Šetnja  ·  '+seals.size+' / '+trail.length:'Slobodna šetnja')
  word('task',task)
- word('sub',mission?(g.phase===3?(n?'Potera  ·  ':''):n?'Dronovi  '+(goal.bots.length-n)+' / '+goal.bots.length+'    ·    ':'')+Math.round(d)+' m':racing?'Do kapije  '+Math.round(d)+' m':goal?'Do odredišta  '+Math.round(d)+' m':touch?(car?'Desno skrećeš · Levo gas i kočnica':'Desno hodaš · Prevuci za pogled'):car?'S kočnica  ·  Razmak ručna':'WASD  ·  Shift za trčanje')
+ word('sub',mission?(g.phase===3?(n?'Potera  ·  ':''):n?'Dronovi  '+(goal.bots.length-n)+' / '+goal.bots.length+'    ·    ':'')+Math.round(d)+' m':racing?'Do kapije  '+Math.round(d)+' m':goal?'Do odredišta  '+Math.round(d)+' m':touch?(car?'↑ Gas · ↓ Rikverc · ↔ Skretanje':'Kamera prati hod · Prevuci za pogled'):car?'S kočnica  ·  Razmak ručna':'WASD  ·  Shift za trčanje')
  }
  word('score',battle?g.score+' P':mission?g.score+' P':racing?clock(g.t):'')
  show('aim',!!battle||mission&&!car);show('status',!!battle||mission||!!car);show('health',!!battle||mission)
@@ -762,9 +779,9 @@ function hud(){
  }
  html('stat',car?Math.round(Math.hypot(car.speed,car.side)*3.6)+' <small>KM/H</small>':g.reload?'⚡ <small>PUNJENJE</small>':g.charge+' <small>/ 12</small>')
  let prompt=''
- if(battle)prompt=car&&Math.abs(car.speed)<1?'<kbd>F</kbd> Izađi iz auta':!car&&g.nearCar?'<kbd>F</kbd> Uđi u auto':''
+ if(battle)prompt=car&&!touch&&Math.abs(car.speed)<1?'<kbd>F</kbd> Izađi iz auta':!car&&g.nearCar?'<kbd>F</kbd> Uđi u auto':''
  else if(mission&&g.phase<3&&d<3.65&&!n&&!car)prompt='Drži <kbd>E</kbd> za prekid veze'
- else if(car&&!racing&&(d<31||Math.hypot(car.speed,car.side)<1))prompt=Math.abs(car.speed)>6&&d<31?'Uspori i izađi iz auta':'<kbd>F</kbd> Izađi iz auta'
+ else if(car&&!racing&&(d<31||!touch&&Math.hypot(car.speed,car.side)<1))prompt=Math.abs(car.speed)>6&&d<31?'Uspori i izađi iz auta':'<kbd>F</kbd> Izađi iz auta'
  else if(shop)prompt='<kbd>E</kbd> '+safe(shop.unit.name)+(interiors.has(shop.id)?'  ·  Ulaz':'')+(trail.includes(shop)&&!seals.has(shop.id)?'  ·  Pečat':'')
  else if(!car&&g.nearCar)prompt='<kbd>F</kbd> Uđi u auto'
  else if(!car&&mission&&n&&d<36&&g.fired<4)prompt=touch?'Drži ◉ za impuls':'Levi klik za impuls  ·  Desni za zum'
@@ -801,12 +818,26 @@ function hud(){
  }
  if(g.t<lastMap||g.t-lastMap>.078){map.draw(g);lastMap=g.t}
 }
+// Follow in simulation time so the same gesture feels alike at 30 and 60 FPS.
+function followTouch21(dt){
+ if(g.driving){
+   if(drag?.gain)g.lookTime=g.t+.52
+   return
+ }
+ const walk=g.held.walk21
+ if(!walk||drag||g.held.zoom||g.held.fire)return
+ const p=room?.pos||g.p
+ const delta=wrap(walk.heading-p.angle)
+ p.angle+=clamp(delta*(1-Math.exp(-7.5*dt)),-4.6*dt,4.6*dt)
+ p.pitch+=(-.04-p.pitch)*(1-Math.exp(-3*dt))
+}
 // Interpolate the last two fixed simulation poses for the renderer. Restore
 // the exact state before navigation, scoring, input or the next Rapier step.
 const pose={}
 function fixedStep(){
  const p=g.p
  pose.ref=p;pose.car=g.driving;pose.x=p.x;pose.z=p.z;pose.a=p.angle;pose.lift=g.lift
+ if(touch)followTouch21(1/60)
  g.tick(1/60)
  if(g.mode==='free'){if(patrol.active)patrol.tick(1/60);else story.tick(g,1/60)}
 }
@@ -818,7 +849,10 @@ function drawFrame(dt){
  const x=p.x,z=p.z,a=p.angle,h=g.lift,r=clamp(1-acc*60,0,1)
  p.x+=(pose.x-x)*r;p.z+=(pose.z-z)*r
  if(c){c.x=p.x;c.z=p.z;c.angle=p.angle=a+wrap(pose.a-a)*r}
- else g.lift+=(pose.lift-h)*r
+ else{
+   g.lift+=(pose.lift-h)*r
+   if(g.held.walk21&&!drag)p.angle+=wrap(pose.a-a)*r
+ }
  try{view.update(dt,fxTime,false)}
  finally{
    p.x=x;p.z=z;p.angle=a;g.lift=h
@@ -840,7 +874,7 @@ function frame(t){
  // after a long GPU flush or a busy compositor tick.
  const now=performance.now()
  if(document.hidden||t+1<deadline&&now+1<deadline){requestAnimationFrame(frame);return}
- const idle=!menu&&g.mode==='free'&&t-lastInput>8000&&!debug&&!Object.values(g.held).some(Boolean)&&Math.abs(g.driving?.speed||0)<.1
+ const idle=!menu&&g.mode==='free'&&t-lastInput>8000&&!debug&&!g.touchDrive21&&!Object.values(g.held).some(Boolean)&&Math.abs(g.driving?.speed||0)<.1
  // MAX takes every animation callback. Simulation and collision stay at 60 Hz.
  lastLook20=g.p.angle!==yaw20||g.p.pitch!==pitch20?now:lastLook20
  yaw20=g.p.angle;pitch20=g.p.pitch
@@ -850,7 +884,13 @@ function frame(t){
  const dt=last?Math.min(.12,(now-last)/1000):0;last=now
  if(!menu){
    acc+=dt
-   while(acc>=1/60&&!menu){if(room){room.tick(1/60,g.held);g.t+=1/60}else if(!view.door)fixedStep();acc-=1/60}
+   while(acc>=1/60&&!menu){
+     if(room){
+       if(touch)followTouch21(1/60)
+       room.tick(1/60,g.held);g.t+=1/60
+     }else if(!view.door)fixedStep()
+     acc-=1/60
+   }
    flash=Math.max(0,flash-dt*1.8);fxTime+=dt
    if(!menu){
      if(room){room.draw(view,fxTime,dt,g.held);if(!clean)roomHud()}
@@ -870,7 +910,7 @@ function frame(t){
  }else if(menu==='home'&&(menuClock===0||!reduce&&menuClock<7||view.city.pending>0)){
    menuClock+=dt||.001;view.update(dt,menuClock,true)
  }
- audio.tick(dt,{active:!menu,inside:!!room,car:g.driving,wet:rain,driving:!!g.driving,speed:g.driving?.speed||0,throttle:!!(g.held.KeyW||g.held.ArrowUp),danger:g.danger,p:g.p})
+ audio.tick(dt,{active:!menu,inside:!!room,car:g.driving,wet:rain,driving:!!g.driving,speed:g.driving?.speed||0,throttle:g.touchDrive21?g.driving?.throttle>.08:!!(g.held.KeyW||g.held.ArrowUp),danger:g.danger,p:g.p})
  requestAnimationFrame(frame)
 }
 async function boot(){
