@@ -7,6 +7,7 @@ const bundle=esbuild.buildSync({
     export {blocks} from './src/collision.js'
     export {droneSpace} from './src/droneSpace.js'
     export * from './src/arenaRules.js'
+    export {inviteCode} from './src/arenaInvite.js'
   `},
   loader:{'.bin':'binary'},bundle:true,write:false,platform:'node',target:'node20',format:'cjs'
 }).outputFiles[0]
@@ -18,6 +19,57 @@ const navClock={now:()=>++clockTicks/8}
 new Function('module','require','exports','performance',bundle.text)(mod,require,mod.exports,navClock)
 const {blocks,droneSpace,createMatch,canEquip,kits}=mod.exports
 const air=droneSpace({solids:{grid:blocks()}})
+
+test('invites support manual codes, chat messages, PWA launches and old URLs',()=>{
+  const {inviteCode}=mod.exports
+  for(const input of ['abcd2345','ABCD-2345','abcd 2345',' #soba=ABCD2345 ',
+    'https://svilajnac-resava.vercel.app/?soba=abcd2345',
+    'Igraj https://svilajnac-resava.vercel.app/?soba=JJJJ5555#soba=ABCD2345.']){
+    assert.equal(inviteCode(input),'ABCD2345')
+  }
+  for(const input of ['','ABCD1234','#soba=ABCD2345X','abc','?soba=%zz','https://']){
+    assert.equal(inviteCode(input),'')
+  }
+})
+
+test('ICE settings keep provider keys server-side and permit direct play on outage',async t=>{
+  const headers={origin:'https://svilajnac-resava.vercel.app','x-resava-game':'disaster','sec-fetch-site':'same-origin'}
+  const original={...process.env}
+  const originalFetch=global.fetch
+  t.after(()=>{global.fetch=originalFetch;for(const k of ['METERED_DOMAIN','METERED_TURN_API_KEY']){
+    if(k in original)process.env[k]=original[k]
+    else delete process.env[k]
+  }})
+  let calls=0,offline=false
+  global.fetch=async()=>{
+    calls++
+    if(offline)throw Error('test offline')
+    return {ok:true,json:async()=>[
+      {urls:['turns:standard.relay.metered.ca:443?transport=tcp','turn:bad.invalid:443'],username:'fixture',credential:'short',apiKey:'omit'}
+    ]}
+  }
+  async function invoke(h=headers){
+    const result={status:200}
+    const res={status(code){result.status=code;return res},end(){},setHeader(k,v){result[k]=v},json(v){result.body=v}}
+    await require('./api/ice.js')({method:'POST',headers:h},res)
+    return result
+  }
+  delete process.env.METERED_TURN_API_KEY
+  assert.deepEqual((await invoke()).body,{iceServers:[]})
+  process.env.METERED_DOMAIN='svilajnac.metered.live'
+  process.env.METERED_TURN_API_KEY='fixture-api'
+  assert.equal((await invoke({...headers,origin:'https://somewhere.invalid'})).status,403)
+  assert.equal(calls,0)
+  const [a,b]=await Promise.all([invoke(),invoke()])
+  assert.deepEqual(a,b)
+  assert.equal(calls,1)
+  assert.equal(a['Cache-Control'],'private, no-store')
+  assert.deepEqual(a.body.iceServers,[{urls:'turns:standard.relay.metered.ca:443?transport=tcp',username:'fixture',credential:'short'}])
+  offline=true
+  delete require.cache[require.resolve('./api/ice.js')]
+  delete require.cache[require.resolve('./relay.cjs')]
+  assert.deepEqual((await invoke()).body,{iceServers:[]})
+})
 const players=Array.from({length:30},(_,id)=>({id,team:id%2}))
 const match=(options={})=>createMatch({long:false,air,cars:[],players,fill:false,...options})
 const at=(u,p)=>Object.assign(u,{x:p.x,z:p.z})

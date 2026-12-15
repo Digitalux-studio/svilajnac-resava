@@ -26,7 +26,13 @@ U virtuelnom gradu svi satovi stali su na 23.59. Policija vraća zajednički gra
 - Stani u krug da ga povežeš. Protivnik u krugu zaustavlja preuzimanje. Isključen relej ubrzava preuzimanje do popravke. Prvi tim koji kontroliše sve zone pobeđuje. Na isteku odlučuju zone, zatim timska isključenja. Ako su oba rezultata jednaka, meč je nerešen.
 - **M** ili dodir male mape bira sledeću zonu. U svojoj slobodnoj zoni sa aktivnim relejem peške biraj opremu brojevima **1–6** ili dugmetom **V**. Na raspolaganju su dva kratka i četiri duga izmišljena impulsna uređaja. **Klik**, **Q** ili **◉** pokreće impuls. Štit se obnavlja posle osam sekundi bez štete. Oštećenja auta ostaju do kraja meča.
 
-Online režim je za prijatelje. [PeerJS Cloud](https://peerjs.com/peerserver.html) povezuje pregledače preko WebRTC-a. IP adresa može biti vidljiva drugom učesniku. Neke mreže sprečavaju povezivanje. Domaćin vodi meč u memoriji i treba da drži igru otvorenu, ekran uključen i vezu aktivnom. Pauza ne zaustavlja sat. Ako domaćin izađe, meč se završava. Rezultati se ne čuvaju na serveru. Za veću grupu biraj računar sa stabilnom odlaznom vezom kao domaćina.
+Online režim je za prijatelje. [PeerJS Cloud](https://peerjs.com/peerserver.html) povezuje pregledače preko WebRTC-a. Igra koristi Google i Metered STUN za pronalaženje direktne veze. IP adresa može biti vidljiva drugom učesniku. Neke mreže sprečavaju povezivanje. Domaćin vodi meč u memoriji i treba da drži igru otvorenu, ekran uključen i vezu aktivnom. Pauza ne zaustavlja sat. Ako domaćin izađe, meč se završava. Rezultati se ne čuvaju na serveru. Za veću grupu biraj računar sa stabilnom odlaznom vezom kao domaćina.
+
+Ako šalješ poziv sa telefona, vrati se u igru posle slanja i sačekaj da se u sobi pojavi nadimak gosta. Gost može i da nalepi celu pozivnicu u **Kod ili link**, pa izabere **Uđi u sobu**. Ako ostane u pregledaču aplikacije za poruke, probajte isti link u Chrome-u ili Safariju.
+
+#### Opcioni TURN relej
+
+Vercel funkcija `api/ice.js` preuzima podešavanja za [Metered Open Relay](https://www.metered.ca/tools/openrelay/). Za aktivaciju koristi produkcijske promenljive `METERED_DOMAIN` (samo ime domena sa završetkom `.metered.live`) i `METERED_TURN_API_KEY` (tajna vrednost za jednu TURN pristupnicu igre). Glavni ključ naloga nije potreban. Klijenti dobijaju samo WebRTC parametre za povezivanje. Relej može da troši mesečnu kvotu. Bez konfiguracije ili u slučaju prekida servisa igra pokušava direktno povezivanje.
 
 ### Instalacija na telefonu
 
