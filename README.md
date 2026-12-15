@@ -16,6 +16,18 @@ Na računaru koristi WASD, miš za pogled, F za auto, B za kameru, razmak za ru�
 
 U podešavanjima uključi brojač FPS-a. Za poređenje računara izaberi **Full HD** i **Maksimum**, pa ponovi istu vožnju po suvom i nakon kiše. **Filmski** uključuje dodatne efekte. **Mirni FHD** zadržava rezoluciju i postavlja početnu granicu od 30 FPS.
 
+### Disaster · Minut do ponoći
+
+[Otvori lobi](https://svilajnac-resava.vercel.app/#soba=), unesi nadimak, izaberi trajanje i klikni **Napravi sobu**. Kopiraj link prijateljima ili im pošalji osam znakova koda. Izaberite tim pre nego što domaćin pokrene partiju. Novi gosti mogu ući do početka meča. Za stara tri talasa izaberi **Igraj sam**.
+
+U virtuelnom gradu svi satovi stali su na 23.59. Policija vraća zajednički gradski signal, a Gerila želi svoj radio. Svaka strana ima 15 mesta i još 10 dronova. Botovi popunjavaju slobodna mesta i menjaju igrače koji odu. Posle isključenja povratak traje 20 sekundi.
+
+- **Prvi prenos** traje do 15 minuta. Na početku timovi imaju po tri zone. **Cela frekvencija** traje do 30 minuta, sa po šest zona.
+- Stani u krug da ga povežeš. Protivnik u krugu zaustavlja preuzimanje. Isključen relej ubrzava preuzimanje do popravke. Prvi tim koji kontroliše sve zone pobeđuje. Na isteku odlučuju zone, zatim timska isključenja. Ako su oba rezultata jednaka, meč je nerešen.
+- **M** ili dodir male mape bira sledeću zonu. U svojoj slobodnoj zoni sa aktivnim relejem peške biraj opremu brojevima **1–6** ili dugmetom **V**. Na raspolaganju su dva kratka i četiri duga izmišljena impulsna uređaja. **Klik**, **Q** ili **◉** pokreće impuls. Štit se obnavlja posle osam sekundi bez štete. Oštećenja auta ostaju do kraja meča.
+
+Online režim je za prijatelje. [PeerJS Cloud](https://peerjs.com/peerserver.html) povezuje pregledače preko WebRTC-a. IP adresa može biti vidljiva drugom učesniku. Neke mreže sprečavaju povezivanje. Domaćin vodi meč u memoriji i treba da drži igru otvorenu, ekran uključen i vezu aktivnom. Pauza ne zaustavlja sat. Ako domaćin izađe, meč se završava. Rezultati se ne čuvaju na serveru. Za veću grupu biraj računar sa stabilnom odlaznom vezom kao domaćina.
+
 ### Instalacija na telefonu
 
 Skeniraj QR kod ili otvori [igru](https://svilajnac-resava.vercel.app/) u pregledaču. Sačekaj da se prvi put učita preko interneta.
