@@ -1,7 +1,8 @@
 // Match the host's unambiguous alphabet. Never truncate a longer code to fit.
 function normalize(value){
  const raw=String(value??'').trim()
- return /^[A-HJ-NP-Z2-9]{4}[ -]?[A-HJ-NP-Z2-9]{4}$/i.test(raw)?raw.replace(/[ -]/,'').toUpperCase():''
+ // A leading 1 is reserved for a room on the shared internet server.
+ return /^[1A-HJ-NP-Z2-9][A-HJ-NP-Z2-9]{3}[ -]?[A-HJ-NP-Z2-9]{4}$/i.test(raw)?raw.replace(/[ -]/,'').toUpperCase():''
 }
 
 export function inviteCode(text){

@@ -81,7 +81,7 @@ export function arena({g,start,solo,notice,paused}){
    const now=performance.now()
    if(!match&&now-heard>38000){
      lobby.leave()
-     fail((s.dedicated?'Mini-server':'Domaćin')+' ne odgovara. Vrati se u lobi.')
+     fail((s.dedicated?'Server':'Domaćin')+' ne odgovara. Vrati se u lobi.')
      return
    }
    send()
