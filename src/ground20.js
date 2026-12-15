@@ -1,7 +1,7 @@
 // The terrain of a facade is sampled only after building the batch. An entire
 // inner-city quadrant can have >40k vertices. Slice it before it is made visible.
 // Maintain Three's original AABB midpoint and maximum distance for exact culling.
-import {Vector3,Sphere} from 'three'
+import {Vector3,Sphere,Box3} from 'three'
 import {elevation} from './elevation.js'
 export function* fitGround20(root,slice=3072){
  const queue=[]
@@ -32,6 +32,9 @@ export function* fitGround20(root,slice=3072){
      rr=Math.max(rr,x*x+y*y+z*z)
    }
    geo.boundingSphere=new Sphere(center,Math.sqrt(rr))
+   // Keep the exact extents already measured above. No second vertex scan.
+   geo.boundingBox=new Box3(new Vector3(x0,y0,z0),new Vector3(x1,y1,z1)).expandByScalar(.01)
+   geo.userData.worldBounds=true
  }
  return root
 }

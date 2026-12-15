@@ -3,7 +3,7 @@
 export const profiles21={
  full:{name:'Full HD',description:'Fiksna rezolucija do 1920 × 1080, bez automatskog smanjivanja.',limit:0},
  eco:{name:'Mirni FHD',description:'Ista Full HD slika. Početno ograničenje je 30 FPS.',limit:30},
- mobile:{name:'Telefon',description:'Poklapa se sa pikselima ekrana do Full HD. Zadržava senke i odraze.',limit:60},
+ mobile:{name:'Telefon',description:'Do Full HD, uz senke i odraze. Maksimum prati osvežavanje ekrana.',limit:0},
  auto:{name:'Dinamički',description:'U pokretu po potrebi menja rezoluciju između 720p i 1080p. Detalji ostaju isti.',limit:0},
  balanced:{name:'720p',description:'Fiksno do 1280 × 720 za veći FPS. Slika je mekša, svi objekti ostaju.',limit:0},
  cinema:{name:'Filmski',description:'Full HD sa dodatnim osvetljenjem i efektima u pokretu. Zahtevnije za grafiku.',limit:60}

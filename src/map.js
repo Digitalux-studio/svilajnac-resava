@@ -38,10 +38,12 @@ function streetIndex() {
     }
     if(best)entries.push({...best,title,site:false})
   }
+  const counts=new Map()
+  for(const e of entries)counts.set(e.title,(counts.get(e.title)||0)+1)
   for(const e of entries){
     e.normal=indexText(e.title)
     e.short=e.normal.replace(/dj/g,'d')
-    e.duplicate=entries.some(other=>other!==e&&other.title===e.title)
+    e.duplicate=counts.get(e.title)>1
   }
   return entries
 }
@@ -92,21 +94,40 @@ class StreetLayer {
       for(const [u,l] of [[-1,-1],[1,-1],[1,1],[-1,1]])shape.push(x+(u*w*cos(a)+l*d*sin(a))*.5,z+(-u*w*sin(a)+l*d*cos(a))*.5)
       segment(x,z).buildings.push(shape)
     }
-    this.roadPaths=Array.from({length:5},()=>new Path2D())
-    this.bridges=new Path2D()
+    this.roadBounds=[]
     for(const [,,k,f,bridge] of data.roads){
       if(k===4&&f[0]===-62.28&&f[1]===155.22||k===4&&f[0]===-93.03&&f[1]===220.48)continue
-      pathLine(this.roadPaths[k],f)
-      if(bridge&&k!==4)pathLine(this.bridges,f)
+      this.roadBounds.push({...bounds(f),k,f,bridge})
     }
-    this.names=[]
+  }
+  // Only the full atlas needs street labels and the elevation raster.
+  get names(){
+    if(this.labels)return this.labels
+    const labels=[]
     for(const [name,lines] of streetNames){
       const rank=max(...lines.map(l=>l[6]===4?1:l[6]))
       const length=lines.reduce((sum,r)=>sum+r[11],0)
-      this.names.push({name,lines,rank,length})
+      labels.push({name,lines,rank,length})
     }
-    this.names.sort((a,b)=>b.rank-a.rank||b.length-a.length)
-    this.relief=this.hillshade()
+    return this.labels=labels.sort((a,b)=>b.rank-a.rank||b.length-a.length)
+  }
+  // Retain whole polylines, in the original order, to preserve dashed paths,
+  // bridges and edge joins. Region padding covers subsequent radar redraws.
+  roads(mini,l,r,t,b){
+    const prev=mini?this.localRoads:this.allRoads
+    if(prev&&l>=prev.l&&r<=prev.r&&t>=prev.t&&b<=prev.b)return prev
+    const pad=mini?112:Infinity
+    const lines=Array.from({length:5},()=>new Path2D()),bridges=new Path2D()
+    const area={l:l-pad,r:r+pad,t:t-pad,b:b+pad,lines,bridges}
+    const margin=12 // beyond the widest stroke and its round cap
+    for(const road of this.roadBounds){
+      if(road.r<area.l-margin||road.l>area.r+margin||road.b<area.t-margin||road.t>area.b+margin)continue
+      pathLine(lines[road.k],road.f)
+      if(road.bridge&&road.k!==4)pathLine(bridges,road.f)
+    }
+    if(mini)this.localRoads=area
+    else this.allRoads=area
+    return area
   }
   hillshade(){
     const [,,w,h,,height]=data.dem
@@ -135,7 +156,7 @@ class StreetLayer {
     fill(this.woods,'#193b3e')
     if(!mini&&scale<.65){
       const [a,b,c,d,k]=data.dem
-      ctx.drawImage(this.relief,a-k*.5,b-k*.5,c*k,d*k)
+      ctx.drawImage(this.relief??=this.hillshade(),a-k*.5,b-k*.5,c*k,d*k)
     }
     fill(this.parks,'#214c48')
     stroke(this.parks,'#38655a',.8/scale)
@@ -192,21 +213,22 @@ class StreetLayer {
       ctx.setLineDash([2.5/scale,4/scale]);stroke(this.rails,'#718491',1.12/scale);ctx.setLineDash([])
     }
     fill(this.promenade,'#768987')
+    const {lines,bridges}=this.roads(mini,l,r,t,b)
     ctx.lineCap=ctx.lineJoin='round'
     const widths=[4.4,5.3,6.4,7.4,3.9].map((v,i)=>max(v,[.49,.82,1.55,2.12,.84][i]/scale))
     const colors=['#536a78','#92a2a7','#d1d1bd','#f2e5c9','#83949a']
     if(scale>.16){
-      for(let k=0;k<=3;k++)stroke(this.roadPaths[k],'#0b1e2b',widths[k]+1.87/scale)
+      for(let k=0;k<=3;k++)stroke(lines[k],'#0b1e2b',widths[k]+1.87/scale)
     }
     for(let k=0;k<=3;k++) {
       if(k===0&&scale<.108)continue
-      stroke(this.roadPaths[k],colors[k],widths[k])
+      stroke(lines[k],colors[k],widths[k])
     }
-    stroke(this.bridges,'#102535',widths[3]+2.4/scale);stroke(this.bridges,'#eae3ca',widths[3])
+    stroke(bridges,'#102535',widths[3]+2.4/scale);stroke(bridges,'#eae3ca',widths[3])
     if(scale>.12) {
-      stroke(this.roadPaths[4],colors[4],widths[4])
+      stroke(lines[4],colors[4],widths[4])
       if(scale>.48){
-        ctx.setLineDash([1.45,2.4]);stroke(this.roadPaths[4],'#d7ded9',.88/scale)
+        ctx.setLineDash([1.45,2.4]);stroke(lines[4],'#d7ded9',.88/scale)
         ctx.setLineDash([])
       }
     }
@@ -360,22 +382,28 @@ export class MapUI {
     this.nav=new Navigation()
     this.routeLine=[];this.preview=divide([]);this.markers=[]
     this.pointers=new Map()
-    this.streets=streetIndex()
-    this.extras=[...directory,...addresses]
-    for(const e of this.extras){
-      e.normal=indexText(e.title)
-      e.short=e.normal.replace(/dj/g,'d')
-      if(e.business){
-        e.detail=indexText(e.address+' '+e.category+' '+(e.promenade?'Kriva čaršija':''))
-        e.synonyms=e.normal.replaceAll(' ','')
-      }
-    }
     this.layer=new StreetLayer()
     this.area=bounds(data.outline[0][0])
     this.zoom=1;this.center=point(0,0)
     this.action=null
     this.onRoute=null;this.onTravel=null;this.onVisit=null
     this.wire()
+  }
+  get streets(){return this.streetEntries??=streetIndex()}
+  // Avoid normalizing every town address before the first frame of the game.
+  get searchEntries(){
+    if(this.index)return this.index
+    const entries=this.streets.slice()
+    for(const list of [directory,addresses])for(const e of list){
+      e.normal=indexText(e.title)
+      e.short=e.normal.replace(/dj/g,'d')
+      if(e.business){
+        e.detail=indexText(e.address+' '+e.category+' '+(e.promenade?'Kriva čaršija':''))
+        e.synonyms=e.normal.replaceAll(' ','')
+      }
+      entries.push(e)
+    }
+    return this.index=entries
   }
   wire(){
     byId('onlyRooms').onclick=()=>{this.onlyRooms=!this.onlyRooms;this.renderResults()}
@@ -545,17 +573,18 @@ export class MapUI {
     byId('atlasClear').hidden=!this.search.value
     let list
     if(text){
+      const hasNumber=/\d/.test(text),compact=text.replaceAll(' ','')
       const score=e=>{
         if(e.normal===text||e.short===short)return 0
-        if(e.number&&!/\d/.test(text))return 4
-        if(e.synonyms===text.replaceAll(' ',''))return 0
+        if(e.number&&!hasNumber)return 4
+        if(e.synonyms===compact)return 0
         if(e.normal.startsWith(text)||e.short.startsWith(short))return 1
         if(e.normal.includes(' '+text)||e.short.includes(' '+short))return 2
         if(e.normal.includes(text)||e.short.includes(short))return 3
         if(e.detail?.includes(text))return 3
         return 4
       }
-      list=[...this.streets,...this.extras].filter(e=>score(e)!==4).sort((a,b)=>score(a)-score(b)||
+      list=this.searchEntries.filter(e=>score(e)!==4).sort((a,b)=>score(a)-score(b)||
         (Number(!!b.site)-Number(!!a.site))||dist(this.g.p,a)-dist(this.g.p,b)).slice(0,120)
     }else list=[...this.streets.filter(e=>e.site),...highlights.filter(e=>e.kind!=='bookmaker')].sort((a,b)=>dist(this.g.p,a)-dist(this.g.p,b)).slice(0,9)
     const gps=readPosition(this.search.value)
@@ -946,16 +975,16 @@ export class MapUI {
       if(!this.width)this.resize()
       this.paintAtlas(g)
     }else{
-      // A stationary walk has a static radar. Store scalar positions,
-      // not references to the moving player or the active story marker.
+      // A stopped player or car has a static radar. Keep copies of positions
+      // and refresh on route, vehicle or marker changes even at a standstill.
       const p=g.p,t=g.target,r=this.radarState
-      if(!g.driving&&g.mode==='free'&&r&&p.x===r.x&&p.z===r.z&&p.angle===r.a&&
+      if(g.mode==='free'&&r&&r.car===g.driving&&r.line===this.nav.line&&p.x===r.x&&p.z===r.z&&p.angle===r.a&&
         t===r.t&&t?.x===r.u&&t?.z===r.v&&g.cars.length===r.cars.length&&
         g.cars.every((c,i)=>c.x===r.cars[i].x&&c.z===r.cars[i].z))return
       this.radar(g)
       this.radarState=null
-      if(!g.driving&&g.mode==='free'&&g.onFootSpeed<.01)
-        this.radarState={x:p.x,z:p.z,a:p.angle,t,u:t?.x,v:t?.z,cars:g.cars.map(xy)}
+      if(g.mode==='free'&&(g.driving?hypot(g.driving.speed,g.driving.side):g.onFootSpeed)<.01)
+        this.radarState={x:p.x,z:p.z,a:p.angle,t,u:t?.x,v:t?.z,car:g.driving,line:this.nav.line,cars:g.cars.map(xy)}
     }
   }
 }

@@ -120,7 +120,8 @@ export function makeGrade(renderer){
     }
   }
   vec2 df=(st-sun.xy)*vec2(inv.y/inv.x,1.);
-  float glare=exp(-4.48*length(df))*sun.z;
+  float glare=0.;
+  if(sun.z>0.)glare=exp(-4.48*length(df))*sun.z;
   if(sun.z>.01){
     vec2 uv=clamp(sun.xy,.001,.999);
     float visibility=smoothstep(.9998,.99997,texture2D(zbuf,uv).r);
@@ -174,6 +175,18 @@ export function makeGrade(renderer){
    rt.dispose();rt=null;soft?.dispose();soft=null;u.softLight.value=null
    u.src.value=u.zbuf.value=null
  }
+ function target(level){
+   if(!level||!hdr){release();return null}
+   renderer.getDrawingBufferSize(size)
+   const w=size.x,h=size.y,samples=level===2?msaa:0
+   if(rt&&rt.samples!==samples)release()
+   if(!rt){
+      rt=new T.WebGLRenderTarget(w,h,{samples,type:T.HalfFloatType,depthTexture:new T.DepthTexture(w,h,T.UnsignedIntType)})
+      u.src.value=rt.texture;u.zbuf.value=rt.depthTexture
+   }
+   if(rt.width!==w||rt.height!==h)rt.setSize(w,h)
+   return rt
+ }
  function render(scene,cam,level,sky,car=null,dt=0,mode=0){
    u.travel.value=car&&mode<2?T.MathUtils.smoothstep(Math.abs(car.speed),level===1?6:10,level===1?17:23):0
    u.shutter.value=0
@@ -185,16 +198,8 @@ export function makeGrade(renderer){
      }
      prevPosition.copy(cam.position);prev.copy(vp);following=car
    }else following=null
-   if(!level||!hdr){release();renderer.clear();renderer.render(scene,cam);return}
-   renderer.getDrawingBufferSize(size)
+   if(!target(level)){renderer.clear();renderer.render(scene,cam);return}
    const w=size.x,h=size.y
-   const samples=level===2?msaa:0
-   if(rt&&rt.samples!==samples)release()
-   if(!rt){
-      rt=new T.WebGLRenderTarget(w,h,{samples,type:T.HalfFloatType,depthTexture:new T.DepthTexture(w,h,T.UnsignedIntType)})
-      u.src.value=rt.texture;u.zbuf.value=rt.depthTexture
-   }
-   if(rt.width!==w||rt.height!==h)rt.setSize(w,h)
    u.proj.value.set(cam.near,1-cam.near/cam.far)
    u.inv.value.set(1/w,1/h)
    u.upView.value.setFromMatrixColumn(cam.matrixWorldInverse,1)
@@ -217,13 +222,20 @@ export function makeGrade(renderer){
    quad.material=level===2?largeMat:mat
    renderer.setRenderTarget(null);renderer.render(quad,ortho)
  }
- async function warm(scene,camera){
+ async function warm(scene,camera,level=1){
    const before=renderer.getRenderTarget()
    try{
      // Use the actual HDR or direct render target and its colour space.
      // Include materials on landmarks outside the initial view frustum.
-     renderer.setRenderTarget(rt||null)
-     await renderer.compileAsync(scene,camera)
+     renderer.setRenderTarget(target(level))
+     // Queue shader links together before the first draw queries uniforms.
+     const tasks=[renderer.compileAsync(scene,camera)]
+     if(rt){
+       renderer.setRenderTarget(null)
+       quad.material=level===2?largeMat:mat
+       tasks.push(renderer.compileAsync(quad,ortho))
+     }
+     await Promise.all(tasks)
    }finally{renderer.setRenderTarget(before)}
  }
  // Visiting the south side of Mara for the first time used to upload whole

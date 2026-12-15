@@ -184,15 +184,20 @@ function distant(group,items,material){
   // The CPU only sees pivots. Include all possible horizontal rotations
   // in the culling volume, without padding every tile by a full tree height.
   const center=new T.Vector3((x0+x1)*.5,(y0+y1)*.5,(z0+z1)*.5)
-  let radius2=0
+  let radius2=0,margin=0
   for(let i=0;i<n;i++){
     const {x,y,z}=items[i],dx=x-center.x,dz=z-center.z,dy=y-center.y
     const half=spread[i*8+2]/256,lean=spread[i*8+5]*(.46/256)
-    const radial=Math.sqrt(dx*dx+dz*dz)+Math.sqrt(half*half+lean*lean)
+    const reach=Math.sqrt(half*half+lean*lean)
+    const radial=Math.sqrt(dx*dx+dz*dz)+reach
+    // Include the overhead tilt and the largest possible lateral gust.
+    margin=max(margin,reach-Math.abs(half)+Math.abs(spread[i*8+5])*.000036)
     const low=dy+spread[i*8+1]/256,high=dy+spread[i*8+5]/256
     radius2=max(radius2,radial*radial+max(low*low,high*high))
   }
   g.boundingSphere=new T.Sphere(center,Math.sqrt(radius2)+.28)
+  g.boundingBox=new T.Box3(new T.Vector3(x0,y0,z0),new T.Vector3(x1,y1,z1)).expandByScalar(margin+.02)
+  g.userData.worldBounds=true
   const mesh=new T.Mesh(g,material)
   mesh.name='Krošnje'
   group.add(mesh)
@@ -310,6 +315,10 @@ function bake(group,items,channel,material,lod) {
     cursor=end
   }
   g.boundingSphere=new T.Sphere(center,Math.sqrt(radius2)+(channel?.16:.001))
+  // Only the baked trees have world-space vertices. Allow room for maximum
+  // shader wind displacement and for quantisation at the sector boundary.
+  g.boundingBox=new T.Box3(new T.Vector3(x0,y0,z0),new T.Vector3(x1,y1,z1)).expandByScalar(channel?.18:.01)
+  g.userData.worldBounds=true
   const mesh=new T.Mesh(g,material)
   mesh.castShadow=lod===2
   mesh.receiveShadow=true

@@ -124,11 +124,17 @@ export function atmosphere(scene,renderer,initial=0){
  }
  async function sky(idx){
   const mine=++serial,v=setups[idx]
-  const tex=await loader.loadAsync(v.map)
+  // Installed web builds fetch just the selected sky at startup. The
+  // standalone edition already holds the compressed bytes in memory.
+  const data=typeof v.bin==='string'?fetch(v.bin).then(async r=>{
+    if(!r.ok)throw Error('Ne mogu da učitam osvetljenje')
+    return new Uint8Array(await r.arrayBuffer())
+  }):v.bin
+  const [tex,bin]=await Promise.all([loader.loadAsync(v.map),data])
   if(mine!==serial){tex.dispose();return}
   tex.colorSpace=T.SRGBColorSpace;tex.wrapS=T.RepeatWrapping;tex.generateMipmaps=false;tex.minFilter=T.LinearFilter
   skyMap?.dispose();skyMap=tex;mat.uniforms.skyTex.value=tex
-  const bytes=gunzipSync(v.bin),src=new T.DataTexture(new Uint16Array(bytes.buffer,bytes.byteOffset,bytes.length/2),512,256,T.RGBAFormat,T.HalfFloatType)
+  const bytes=gunzipSync(bin),src=new T.DataTexture(new Uint16Array(bytes.buffer,bytes.byteOffset,bytes.length/2),512,256,T.RGBAFormat,T.HalfFloatType)
   src.colorSpace=T.LinearSRGBColorSpace;src.mapping=T.EquirectangularReflectionMapping;src.flipY=true;src.minFilter=src.magFilter=T.LinearFilter;src.needsUpdate=true
   env?.dispose();env=pmrem.fromEquirectangular(src);scene.environment=env.texture;src.dispose()
   const angle=v.az-.62832

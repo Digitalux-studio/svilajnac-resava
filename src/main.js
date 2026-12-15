@@ -71,7 +71,17 @@ async function settings(force=false){
    b.setAttribute('aria-pressed',''+(Number(b.dataset[kind])===({q,sky,rain})[kind]))
  $('numbers').checked=debug;view.focusAllowed=$('portrait').checked=read('portrait8')!=='false'
  word('budget',profiles21[profile].description)
- if(view.atmo.index!==sky)await view.atmo.sky(sky)
+ if(view.atmo.index!==sky){
+   const requested=sky
+   try{await view.atmo.sky(requested)}
+   catch(error){
+     if(requested!==sky)return
+     if(view.atmo.index<0)throw error
+     sky=view.atmo.index;write('sun',sky)
+     for(const b of document.querySelectorAll('[data-sky]'))b.setAttribute('aria-pressed',String(Number(b.dataset.sky)===sky))
+     word('budget','Osvetljenje još nije preuzeto. Proveri vezu i pokušaj ponovo.')
+   }
+ }
  if(token===settingSerial&&menu==='settings')redraw()
 }
 // Free play only. Both cars have the same collision envelope. Swap their
@@ -441,7 +451,7 @@ function controls(){
  for(const [i,place] of tour15.slice(0,photos.length).entries()){
    const button=document.createElement('button')
    button.dataset.visit=place.id
-   button.innerHTML='<img src="'+photos[i]+'" alt=""><b>'+String(i+1).padStart(2,'0')+'</b><span><small>'+place.tag+'</small>'+place.name+'</span><svg><use href="#arrow"/></svg>'
+   button.innerHTML='<img loading="lazy" decoding="async" src="'+photos[i]+'" alt=""><b>'+String(i+1).padStart(2,'0')+'</b><span><small>'+place.tag+'</small>'+place.name+'</span><svg><use href="#arrow"/></svg>'
    button.onclick=()=>{audio.start();enterTour(i)}
    $('tourCards').append(button)
  }
@@ -508,8 +518,16 @@ function controls(){
  $('pauseBtn').onclick=()=>setMenu('pause')
  $('quit').onclick=goHome;$('resume').onclick=()=>{audio.start();setMenu('')};$('again').onclick=()=>start(g.strolling?'walk':g.mode)
  $('volumeB').onclick=()=>{muted=!muted;write('muted',muted);audio.start();soundIcon();audio.play('select')}
- $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{$('full').hidden=true}}
- if(!document.fullscreenEnabled)$('full').hidden=true
+ $('full').onclick=async()=>{
+   try{
+     if(document.fullscreenElement)return await document.exitFullscreen()
+     await document.documentElement.requestFullscreen({navigationUI:'hide'})
+     if(touch)await window.screen.orientation?.lock?.('landscape').catch(()=>{})
+   }catch{
+     if(!document.fullscreenElement)document.getElementById('installGame')?.click()
+   }
+ }
+ if(!document.fullscreenEnabled||matchMedia('(display-mode: fullscreen)').matches&&!document.fullscreenElement)$('full').hidden=true
  document.addEventListener('pointerlockchange',()=>{
    const wasRequested=exitRequested
    exitRequested=false
@@ -726,23 +744,41 @@ function controls(){
 const tapKeys21=touch?['KeyJ','fire','KeyE'].map(k=>document.querySelector('[data-key="'+k+'"]')):null
 function hideTouch21(i,hidden){const el=tapKeys21[i];if(el&&el.hidden!==hidden)el.hidden=hidden}
 let lastMap=-1
+// Cache only values owned by the in-game HUD. The map and shop panels can
+// change text independently, so keep those updates on the regular helpers.
+const hudState={}
 function hud(){
  const car=g.driving,mission=g.mode==='mission',racing=g.mode==='race',p=g.p,goal=g.target,d=goal?dist(p,goal):999
- const battle=g.disaster
- $('hud').classList.toggle('battle',!!battle)
- const shop=!battle&&!car&&!mission&&!racing?frontAt(p):null
- const n=g.living.length
+ const battle=g.disaster,h=hudState,driving=!!car
+ const moved=h.x!==p.x||h.z!==p.z
+ if(moved){
+   h.x=p.x;h.z=p.z
+   h.street=where(p.x,p.z)
+   word('street',h.street)
+ }
+ const streetName=h.street
+ if(!battle&&!car&&!mission&&!racing){
+   if(moved||h.angle!==p.angle){h.shop=frontAt(p);h.angle=p.angle}
+ }else{h.shop=null;h.angle=undefined}
+ const shop=h.shop,nearCar=!car&&g.nearCar
+ const n=mission||goal?g.living.length:0
+ if(h.mode!==g.mode||h.driving!==driving||h.battle!==!!battle){
+   h.mode=g.mode;h.driving=driving;h.battle=!!battle
+   $('hud').classList.toggle('battle',!!battle)
+   show('aim',!!battle||mission&&!car);show('status',!!battle||mission||driving);show('health',!!battle||mission)
+   show('tach',driving);show('gear',driving)
+   $('status').classList.toggle('driving',driving)
+ }
  if(g.t>noticeUntil)word('notice','')
  if(touch){
    hideTouch21(0,g.mode!=='free')
    hideTouch21(1,!battle&&(!mission||!!car))
    hideTouch21(2,(!mission&&!shop)||!!car)
  }
- $('danger').style.opacity=flash
- const streetName=where(p.x,p.z)
- word('street',streetName)
+ if(h.flash!==flash){h.flash=flash;$('danger').style.opacity=flash}
  const hint=g.mode==='free'&&!view.door&&!patrol.active?story.hint(g):null
- const storyText=hint&&!(g.nearCar&&!car&&!story.live&&!story.focus)&&(!shop||story.focus||story.live)
+ const storyHint=hint&&!(nearCar&&!story.live&&!story.focus)
+ const storyText=storyHint&&(!shop||story.focus||story.live)
  if(battle){
    const left=Math.ceil(battle.limit-g.t)
    word('stage','Disaster   /   Talas 0'+battle.wave+' od 03')
@@ -760,48 +796,64 @@ function hud(){
  word('sub',mission?(g.phase===3?(n?'Potera  ·  ':''):n?'Dronovi  '+(goal.bots.length-n)+' / '+goal.bots.length+'    ·    ':'')+Math.round(d)+' m':racing?'Do kapije  '+Math.round(d)+' m':goal?'Do odredišta  '+Math.round(d)+' m':touch?(car?'↑ Gas · ↓ Rikverc · ↔ Skretanje':'Kamera prati hod · Prevuci za pogled'):car?'S kočnica  ·  Razmak ručna':'WASD  ·  Shift za trčanje')
  }
  word('score',battle?g.score+' P':mission?g.score+' P':racing?clock(g.t):'')
- show('aim',!!battle||mission&&!car);show('status',!!battle||mission||!!car);show('health',!!battle||mission)
- word('hp',Math.ceil(g.hp));$('bar').firstElementChild.style.width=g.hp+'%'
- $('bar').firstElementChild.style.background=g.hp>30?'#9fe795':'#ff5444'
- $('aim').classList.toggle('hit',g.t<hitUntil)
- show('tach',!!car);show('gear',!!car)
- $('status').classList.toggle('driving',!!car)
+ if(h.hp!==g.hp){
+   h.hp=g.hp;word('hp',Math.ceil(g.hp))
+   const bar=$('bar').firstElementChild.style
+   bar.width=g.hp+'%';bar.background=g.hp>30?'#9fe795':'#ff5444'
+ }
+ const hit=g.t<hitUntil
+ if(h.hit!==hit){h.hit=hit;$('aim').classList.toggle('hit',hit)}
+ const speed=car?Math.hypot(car.speed,car.side):0
  if(car){
    const damage=Math.round((car.damage||0)*100)
-   show('damage12',damage>0)
-   if(damage)word('damage12','Šteta  '+damage+'%')
-   const locked=car.handbrake>.39
-   $('tach').classList.toggle('warn',locked)
+   if(h.damage!==damage){
+     h.damage=damage;show('damage12',damage>0)
+     if(damage)word('damage12','Šteta  '+damage+'%')
+   }
+   const locked=car.handbrake>.39,changing=car.shift>0
+   if(h.locked!==locked){h.locked=locked;$('tach').classList.toggle('warn',locked)}
    word('motorName',battle?(g.reload?'Punjenje…':'Impulsi   '+g.charge+' / 12'):locked?'Ručna kočnica':'Resava '+models[car.tune])
    word('gear',car.gear===-1?'R':car.gear)
-   $('gear').classList.toggle('changing',car.shift>0)
-   $('rev').firstElementChild.style.transform='scaleX('+Math.min(1,car.rpm/7000).toFixed(3)+')'
+   if(h.changing!==changing){h.changing=changing;$('gear').classList.toggle('changing',changing)}
+   const rpm=Math.min(1,car.rpm/7000).toFixed(3)
+   if(h.rpm!==rpm){h.rpm=rpm;$('rev').firstElementChild.style.transform='scaleX('+rpm+')'}
+   // Update the number without reparsing the unit or replacing its DOM node.
+   const kmh=Math.round(speed*3.6)
+   if(h.speed==null)html('stat',kmh+' <small>KM/H</small>')
+   else if(kmh!==h.speed)$('stat').firstChild.nodeValue=kmh+' '
+   h.speed=kmh
+ }else{
+   h.speed=null
+   html('stat',g.reload?'⚡ <small>PUNJENJE</small>':g.charge+' <small>/ 12</small>')
  }
- html('stat',car?Math.round(Math.hypot(car.speed,car.side)*3.6)+' <small>KM/H</small>':g.reload?'⚡ <small>PUNJENJE</small>':g.charge+' <small>/ 12</small>')
  let prompt=''
- if(battle)prompt=car&&!touch&&Math.abs(car.speed)<1?'<kbd>F</kbd> Izađi iz auta':!car&&g.nearCar?'<kbd>F</kbd> Uđi u auto':''
+ if(battle)prompt=car&&!touch&&Math.abs(car.speed)<1?'<kbd>F</kbd> Izađi iz auta':nearCar?'<kbd>F</kbd> Uđi u auto':''
  else if(mission&&g.phase<3&&d<3.65&&!n&&!car)prompt='Drži <kbd>E</kbd> za prekid veze'
- else if(car&&!racing&&(d<31||!touch&&Math.hypot(car.speed,car.side)<1))prompt=Math.abs(car.speed)>6&&d<31?'Uspori i izađi iz auta':'<kbd>F</kbd> Izađi iz auta'
+ else if(car&&!racing&&(d<31||!touch&&speed<1))prompt=Math.abs(car.speed)>6&&d<31?'Uspori i izađi iz auta':'<kbd>F</kbd> Izađi iz auta'
  else if(shop)prompt='<kbd>E</kbd> '+safe(shop.unit.name)+(interiors.has(shop.id)?'  ·  Ulaz':'')+(trail.includes(shop)&&!seals.has(shop.id)?'  ·  Pečat':'')
- else if(!car&&g.nearCar)prompt='<kbd>F</kbd> Uđi u auto'
+ else if(nearCar)prompt='<kbd>F</kbd> Uđi u auto'
  else if(!car&&mission&&n&&d<36&&g.fired<4)prompt=touch?'Drži ◉ za impuls':'Levi klik za impuls  ·  Desni za zum'
  else if(!car&&mission&&d>95&&g.phase>0&&!touch&&Math.floor(g.t/7)%2===0)prompt='<kbd>V</kbd> Pozovi auto'
  else if(!car&&g.t<9&&!touch)prompt='<kbd>WASD</kbd> Kretanje  <kbd>Shift</kbd> Trčanje'
  else if(!car&&mission&&lockFailed&&!touch&&g.t<18)prompt='Strelice za pogled  ·  Q za impuls'
- if(car&&g.mode==='free'&&!touch&&Math.hypot(car.speed,car.side)<.41)prompt+='　<kbd>N</kbd> Promeni auto'
+ if(car&&g.mode==='free'&&!touch&&speed<.41)prompt+='　<kbd>N</kbd> Promeni auto'
  const speaking=g.mode==='free'&&story.until>g.t
  show('storyLine',speaking)
  if(speaking)word('storyLine',story.subtitle)
  show('storyKeys',touch&&g.mode==='free'&&(!car||story.driver||!!patrol.active))
  show('ride8',story.idx===3&&!story.live);show('next8',!story.live&&!patrol.active);show('quit8',story.live||!!patrol.active)
- if(hint&&!(g.nearCar&&!car&&!story.live&&!story.focus)){
+ if(storyHint){
    if(storyText){
      word('stage',hint[0]);word('task',hint[1]);word('sub',hint[2])
      prompt=safe(hint[3]).replace(/(?:^|(?<= ))([YNLF])  /g,'<kbd>$1</kbd> ')
    }else prompt+='　<kbd>Y</kbd> Razgovor'
  }
- if(patrol.active)prompt='<kbd>U</kbd> Prekid   ·   <kbd>O</kbd> Deonice'+(!car&&!g.nearCar?'   ·   <kbd>V</kbd> Pozovi auto':'')
- html('prompt',view.door?'':prompt);show('hold',g.interact>0);$('hold').firstElementChild.style.width=(g.interact/1.15*100)+'%'
+ if(patrol.active)prompt='<kbd>U</kbd> Prekid   ·   <kbd>O</kbd> Deonice'+(!car&&!nearCar?'   ·   <kbd>V</kbd> Pozovi auto':'')
+ html('prompt',view.door?'':prompt)
+ if(h.interact!==g.interact){
+   h.interact=g.interact;show('hold',g.interact>0)
+   $('hold').firstElementChild.style.width=(g.interact/1.15*100)+'%'
+ }
  const mark=!!goal&&d>(racing?10.5:goal?.story?1.85:5)
  show('waypoint',mark)
  if(mark){
@@ -915,10 +967,12 @@ function frame(t){
 }
 async function boot(){
  loadMsg('Pokrećem simulaciju…')
- await initPhysics();loadMsg('Pripremam objekte i osvetljenje…')
+ const physics=initPhysics()
+ const fonts=Promise.allSettled(['700 20px Barlow','500 12px Mono','900 60px Condensed'].map(f=>document.fonts.load(f,'Čaršija 60')))
+ loadMsg('Pripremam objekte i osvetljenje…')
  await next()
  view=new View(screen,sky,profile)
- await view.ready
+ await Promise.all([physics,view.ready])
  await settings(true)
  loadMsg('Postavljam ulice i zgrade…')
  await next()
@@ -929,20 +983,17 @@ async function boot(){
    canStart(){if(story.live){notice('Prvo završi izazov ili pritisni U');return false}return !room&&!view.door},
    reset(){patrol.cancel();story.cancel(g);if(g.mode!=='free')g.reset('walk')},
    leave(k){audio.start();streetStop=k;view.clear();lastMap=-1;setMenu('')}})
- controls();soundIcon();loadMsg('Iscrtavam trg…');await next()
- // Pre-warm the car camera and its shaders under the loading curtain.
- // A first click on Drive no longer triggers those compilations.
- g.reset('free');view.update(0,0,false);await next()
- loadMsg('Pripremam vodu, stakla i vozila…')
- await view.grade.warm(view.scene,view.camera)
+ loadMsg('Pripremam osvetljenje i vozila…');await next()
+ g.reset('free')
+ const shaders=view.update(0,0,false,true)
+ controls();soundIcon();map.draw(g)
+ await Promise.all([shaders,fonts])
+ loadMsg('Iscrtavam trg…');await next()
+ view.update(0,0,false)
  view.primeCenter();await next()
- view.grade.primeMara(view.scene,view.camera);await next()
- view.update(.016,.02,false)
- // Initialize the radar canvas and HUD glyphs before control passes to the player.
- map.draw(g)
- await Promise.allSettled(['700 20px Barlow','500 12px Mono','900 60px Condensed'].map(f=>document.fonts.load(f,'Čaršija 60')))
- await next()
+ view.grade.primeMara(view.scene,view.camera)
  g.reset('home');view.clear();view.update(0,0,true);await next();setMenu('home');show('loading',false)
+ window.dispatchEvent(new Event('resava-ready'))
  const params=new URLSearchParams(location.hash.slice(1)),listing=params.get('lokal')
  const place=listing&&directory.find(v=>v.id===listing)
  if(params.has('deonica')&&patrol.browse(Number(params.get('deonica')),Number(params.get('tacka')),params.has('patrola'))){}
@@ -961,5 +1012,7 @@ async function boot(){
 }
 boot().catch(err=>{
  console.error(err)
+ $('retryGame').hidden=false
+ $('retryGame').onclick=()=>location.reload()
  document.querySelector('#loading span').textContent='3D prikaz nije pokrenut. Otvori igru u Edge-u ili Chrome-u sa uključenim WebGL 2. '+err.message
 })

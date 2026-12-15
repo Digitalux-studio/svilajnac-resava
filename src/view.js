@@ -184,7 +184,7 @@ export class View{
    }
  }
  clear(){this.trails.reset();this.prevDrive=null;this.cancelDoor();for(const s of this.spark){this.scene.remove(s.m);s.m.material.dispose();if(s.beam)s.m.geometry.dispose()}this.spark=[]}
- update(dt,time,menu){
+ update(dt,time,menu,prepareOnly=false){
    const g=this.game,p=g.p,car=g.driving,cam=this.camera,scene=this.scene
    updateCrops12(g,dt,time,this.level)
    const title=menu&&p.z===99
@@ -312,6 +312,7 @@ export class View{
       r.clearDepth();r.render(this.hands,this.hcam)
       this.primed12=true
    }
+   if(prepareOnly)return this.grade.warm(scene,cam,this.level)
    r.info.reset();this.grade.render(scene,cam,this.level,this.atmo,car,dt,g.viewMode)
    if(!menu&&!car&&(g.mode==='mission'||g.disaster)){r.clearDepth();r.render(this.hands,this.hcam)}
  }

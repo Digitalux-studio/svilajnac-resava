@@ -45,6 +45,17 @@ const {floor,max,min,sin,cos,hypot,abs}=Math
 const rand=s=>{let x=Math.imul(0x3a2dd157,s+41);x=Math.imul(x^(x>>>16),0x33439ab3);return ((x^(x>>>16))>>>0)/4294967296}
 const palette=[0xe1e1dc,0x2b333d,0x435164,0x9e3136,0xa5bbc9,0x5a6970,0x1c355e,0xd2c6af,0x657587,0xb4b2ae]
 import {fitGround20} from './ground20.js'
+// Sectors are baked in absolute world coordinates. Test both the original
+// sphere and the tighter box against the actual pass (including sun shadow
+// and shop window cameras). Do not reuse visibility from a previous pass.
+function intersectsSector(frustum){
+ const geo=this.geometry
+ return frustum.intersectsSphere(geo.boundingSphere)&&frustum.intersectsBox(geo.boundingBox)
+}
+function updateStaticSector(force){
+ // A complete sector is immutable. Streaming replaces the whole subtree.
+ if(force||this.matrixWorldNeedsUpdate)T.Group.prototype.updateMatrixWorld.call(this,true)
+}
 export function city(scene){
  const solids=blocks(),tiles=new Map(),loaded=new Map()
  function cell(x,z){
@@ -212,7 +223,12 @@ export function city(scene){
    }
    // Tile meshes are fixed in world space. Vegetation motion and window
    // light are shader uniforms. Static matrices only need composing once.
-   root.traverse(o=>{if(o.matrixAutoUpdate){o.updateMatrix();o.matrixAutoUpdate=false}})
+   root.traverse(o=>{
+     if(o.matrixAutoUpdate){o.updateMatrix();o.matrixAutoUpdate=false}
+     if(o.isMesh&&o.geometry.userData.worldBounds)
+       o.intersectsFrustum=intersectsSector
+   })
+   root.updateMatrixWorld=updateStaticSector
    return root
  }
  const stats={terrain:0,full:0,sector:0,up:0,down:0,peakQueue:0,
