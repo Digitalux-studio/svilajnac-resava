@@ -152,7 +152,7 @@ function localPoint([x,y,z]){
   return [frame.x+x*frame.c+z*frame.s,y,frame.z-x*frame.s+z*frame.c]
 }
 function batch(scale=0,solid=null){
-  const pos=[],rgb=[],uv=[],idx=[]
+  const pos=[],rgb=[],uv=[],idx=[],lots27=[]
   function face(a,b,c,d,tint,rect=null,upper=null){
     rect=rect||solid
     const start=pos.length/3
@@ -186,13 +186,13 @@ function batch(scale=0,solid=null){
     geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
     geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
     geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-    geo.setIndex(idx);geo.computeVertexNormals()
+    geo.setIndex(idx);geo.userData.lots27=lots27;geo.computeVertexNormals()
     geo.rotateY(A);geo.translate(X,0,Z);geo.computeBoundingSphere()
     const mesh=new T.Mesh(geo,mat)
     mesh.castShadow=cast;mesh.receiveShadow=!mat.transparent;mesh.name=name
     group.add(mesh)
   }
-  return {box,face,plate,floor,finish}
+  return {box,face,plate,floor,finish,stamp:key=>lots27.push(key,pos.length)}
 }
 
 function terminal({stone,enamel,panes,sign,shadeFloor}){
@@ -527,7 +527,8 @@ export function createBusStation(){
   group.name='Autobuska stanica Svilajnac'
   const parts={stone:batch(3.42),enamel:batch(),panes:batch(),sign:batch(0,[862,577,8,18]),shadeFloor:batch()}
   terminal(parts)
-  coaches.forEach((bus,i)=>coach(parts,bus,i))
+  for(const b of Object.values(parts))b.stamp(397304220)
+  coaches.forEach((bus,i)=>{coach(parts,bus,i);for(const b of Object.values(parts))b.stamp('coach'+i)})
   const settings={vertexColors:true,side:T.DoubleSide}
   const pbr=(roughness,metalness,map=null)=>new T.MeshStandardMaterial({...settings,roughness,metalness,map})
   parts.stone.finish(group,pbr(.782,.043,aggregate()),'Čekaonica i peroni')

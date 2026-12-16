@@ -3,7 +3,8 @@
 // ranges per surface, no individual draw calls for windows, tiles or flowers.
 import * as T from 'three'
 import {data,ground} from './layout.js'
-export const schoolKeys13=[397317276,397298367,397308934,-4673,684416619]
+import {tractor27,tractorOffset27} from './cityIndex27.js'
+export const schoolKeys13=[397317276,397298367,397308934,684416619]
 const PI=Math.PI,{cos,sin,atan2,hypot,floor,max,min}=Math
 const B=id=>data.buildings.find(v=>v[0]===id)
 const ivory=0xedeae1,chalk=0xf5f5f0,zinc=0x46505a,cap=0x48576a,sill=0xb4b9bb,shadow=0x252731,
@@ -70,11 +71,16 @@ function campus(k,x,z,radius){
    i.push(idx,idx+1,idx+2)
    if(d)i.push(idx,idx+2,idx+3)
  }
+ function stamp27(key){
+   for(const group of sheets)for(const part of group)(part.lots??=[]).push(key,part.p.length)
+   for(const obj of root.children)if(obj.userData.owner27==null)obj.userData.owner27=key
+ }
  function finish(){
    for(let j=0;j<2;j++){
-     let pos=[],colors=[],uv=[],idx=[],stops=[]
+     let pos=[],colors=[],uv=[],idx=[],stops=[],lots27=[]
      for(const part of sheets[j]){
        const off=pos.length/3
+       if(part.lots)for(let i=0;i<part.lots.length;i+=2)lots27.push(part.lots[i],pos.length+part.lots[i+1])
        for(const v of part.p)pos.push(v)
        for(const v of part.c)colors.push(v)
        for(const v of part.uv)uv.push(v)
@@ -85,7 +91,7 @@ function campus(k,x,z,radius){
      geom.setAttribute('position',new T.Float32BufferAttribute(pos,3))
      geom.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
      geom.setAttribute('color',new T.Float32BufferAttribute(colors,3))
-     geom.setIndex(idx);geom.userData.stops=stops;geom.computeVertexNormals();geom.computeBoundingSphere()
+     geom.setIndex(idx);geom.userData.stops=stops;geom.userData.lots27=lots27;geom.computeVertexNormals();geom.computeBoundingSphere()
      const mesh=new T.Mesh(geom,[solid,panes][j])
      mesh.name=k+(j?' · stakla':' · krila i parter')
      mesh.receiveShadow=true;mesh.castShadow=!j
@@ -241,7 +247,7 @@ function campus(k,x,z,radius){
      push(2,flower,tip(a,0,height),tip(a-.71,.27,height+.12),tip(a,.37,height+.19),tip(a+.71,.29,height+.09),1,0,.72)
    }
  }
- return {root,finish,frame,edge,flat,window,doors,steps,pavement,rosette,push}
+ return {root,stamp27,finish,frame,edge,flat,window,doors,steps,pavement,rosette,push}
 }
 
 function primarySchool(){
@@ -420,6 +426,7 @@ function agSchool(){
      }
      if(len>4.41)box(.19,h/2,.199,.111,h,.118,0x736254,1)
    }
+   c.stamp27(way)
  }
  // Low weathered metal roofs above the two long elevation runs.
  const mainAxis=c.frame(...axis.point(31.7,0,.984),a)
@@ -428,6 +435,7 @@ function agSchool(){
  eastWing.roof(0,4.445,0,33.854,18.729,1.517,0x768587,cream)
  const westWing=c.frame(-232.795,g,563.847,1.181)
  westWing.roof(0,11.704,0,32.93,23.112,1.752,0x914434,cream)
+ c.stamp27(id)
  const domAxis=c.frame(-264.15,ground(-261.66,536.65),535.93,.379)
  domAxis.roof(0,11.72,0,48.34,24.469,3.256,0x984b3e,0xc5ca9e)
  for(let i=-1;i<=1;i++){
@@ -435,6 +443,7 @@ function agSchool(){
    domAxis.box(i*12,15.42,-2.783,1.021,.158,1.088,zinc)
  }
  // Historic roofed entrance lodge on the mapped utility footprint.
+ c.stamp27(dom)
  const lodge=c.frame(-160.29,ground(-160.29,575.71),575.71,.532)
  lodge.box(0,1.32,0,4.87,2.77,4.32,gold,0)
  lodge.box(0,.185,0,4.98,.439,4.39,0xae9183)
@@ -459,8 +468,12 @@ function agSchool(){
  warden.roof(0,2.452,0,3.673,1.395,.431,tile,cream,.21)
  warden.sign(0,1.654,.082,2.876,1.334,2,['ШКОЛСКО ИМАЊЕ'])
 
- // Retired tractor on display on the lawn.
- const tractor=c.frame(-158.9,ground(-158.9,589.5),589.5,.55+PI)
+ c.stamp27(684416619)
+ // The display tractor rests directly on the lawn. School frames use
+ // local +u as the nose, vehicle frames use local -Z.
+ const [cx,cz,,,,heading]=tractor27
+ const tx=cx-sin(heading)*tractorOffset27,tz=cz-cos(heading)*tractorOffset27
+ const tractor=c.frame(tx,ground(tx,tz),tz,1.5*PI-heading)
  const green=0x427650,rubber=0x252629,metal=0xd1c6a6
  tractor.box(0,.65,0,2.312,.284,.612,zinc)
  tractor.box(.478,.992,0,1.377,.54,.644,green)
@@ -481,6 +494,7 @@ function agSchool(){
        }
     }
  }
+ c.stamp27('tractor')
  for(const [xx,zz,r] of [[-165.23,602.6,1.24],[-156.2,586.1,1.414],[-175.42,597,1.58]]){
     const bed=c.frame(xx,ground(xx,zz),zz,0)
     const rim=i=>[r*cos(i*PI/18),.174,r*sin(i*PI/18)]
@@ -496,6 +510,7 @@ function agSchool(){
  for(let i=0;i<3;i++)pole.box(.854,6.257-.343*i,.019,1.748,.344,.055,[0xb92b39,0x243b67,ivory][i])
  const path=[[-149.09,567.67],[-156.01,579.98],[-167.78,593.98],[-173.99,606.81],[-178.55,609.45]]
  for(let i=1;i<path.length;i++)c.pavement(...path[i-1],...path[i],4.06,0xb9b3a7)
+ c.stamp27(null)
  return c.finish()
 }
 

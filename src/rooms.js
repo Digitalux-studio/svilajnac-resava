@@ -3,6 +3,8 @@ import {cafeRoom} from './cafe-room.js'
 import {bakeryRoom} from './bakery-room.js'
 import {goldRoom} from './gold-room.js'
 import {additions} from './room4.js'
+import {employee} from './cast27.js'
+import {openCounter} from './staff27.js'
 
 const {PI,sin,cos,abs,hypot,min,max,atan2}=Math
 const clamp=(n,a,b)=>min(b,max(a,n))
@@ -118,6 +120,7 @@ export class Visit{
    this.walls=[]
    this.pos={x:0,z:-1.22,y:1.59,angle:0,pitch:-.084}
    this.step=0;this.t=0
+   this.conversation=null
    this.scene.environmentIntensity=.35
    const sun=new T.DirectionalLight(0xfff3db,1.73)
    sun.position.set(2,4,6-d*.5)
@@ -127,14 +130,26 @@ export class Visit{
    const info=build({scene:this.scene,block:(x,z,width,depth)=>this.walls.push([x-width/2,z-depth/2,x+width/2,z+depth/2])})
    this.focus=info.focus;this.item=info.item
    combine(this.scene)
-   this.pos.angle=atan2(-info.focus[0],-1.22-info.focus[1])*.48
+   this.staff=employee(entry.id)
+   // A moving rig must remain outside the static furniture batches.
+   const host=this.host=openCounter(this.scene,this.staff)
+   this.counter=host.counter
+   this.walls.push([host.x-.38,host.z-.27,host.x+.38,host.z+.31])
+   this.pos.angle=atan2(-info.focus[0],-1.22-info.focus[1])*.44+atan2(-host.x,-1.22-host.z)*.56
+   host.tick(this.pos,0,this.t,this.ready)
    this.bounds=new T.Box3(new T.Vector3(-w*.5,.024,0),new T.Vector3(w*.5,2.742,.06))
    this.frustum=new T.Frustum();this.matrix=new T.Matrix4()
    this.plane=new T.Plane();this.dir=new T.Vector3();this.origin=new T.Vector3()
    this.clip=new T.Vector4();this.far=new T.Vector4()
  }
  get atDoor(){return this.pos.z>-.81&&abs(this.pos.x)<.89}
- get ready(){return hypot(this.pos.x-this.focus[0],this.pos.z-this.focus[1])<2.08}
+ get ready(){
+   const {x,z}=this.pos
+   return hypot(x-this.focus[0],z-this.focus[1])<2.08||
+     hypot(x-this.counter[0],z-this.counter[1])<1.41||
+     hypot(x-this.host.x,z-this.host.z)<1.67
+ }
+ greet(){this.host.greet()}
  free(x,z){
    const r=.203
    if(abs(x)>this.w*.5-r||z>-.26||z<r-this.d)return false
@@ -159,14 +174,18 @@ export class Visit{
    this.step+=hypot(X-p.x,Z-p.z)
    if(Math.floor(n/.85)<Math.floor(this.step/.85))this.play('step')
    p.y=1.595+sin(this.step*7.4)*.017
+   this.host.tick(p,dt,this.t,this.ready)
  }
  // Oblique projection clips the back of the street facade against the window
  // plane. This is the live street, viewed with the shop's heading and parallax.
  outsideView(view,time,dt){
-   const a=this.entry.unit,cs=cos(a.a),sn=sin(a.a),cam=this.outside,p=this.pos
+   const a=this.entry.unit,cs=cos(a.a),sn=sin(a.a),cam=this.outside,p=this.eye.position
    cam.position.set(a.x+p.x*cs+p.z*sn,p.y+a.y,a.z-p.x*sn+p.z*cs)
-   cam.rotation.set(p.pitch,p.angle+a.a,0,'YXZ')
+   cam.rotation.set(this.eye.rotation.x,this.eye.rotation.y+a.a,0,'YXZ')
    cam.aspect=this.eye.aspect;cam.fov=this.eye.fov
+   const crop=this.eye.view
+   if(crop?.enabled)cam.setViewOffset(crop.fullWidth,crop.fullHeight,crop.offsetX,crop.offsetY,crop.width,crop.height)
+   else if(cam.view?.enabled)cam.clearViewOffset()
    cam.updateProjectionMatrix();cam.updateMatrixWorld()
    this.plane.setFromNormalAndCoplanarPoint(this.dir.set(sn,0,cs),this.origin.set(a.x+.49*sn,0,a.z+.49*cs)).applyMatrix4(cam.matrixWorldInverse)
    const c=this.clip.set(...this.plane.normal.toArray(),this.plane.constant)
@@ -184,13 +203,33 @@ export class Visit{
    view.renderer.render(view.scene,cam)
    view.arrows.visible=aShown;view.ring.visible=rShown
  }
- draw(view,time,dt,k){
-   const cam=this.eye,p=this.pos,r=view.renderer
-   this.scene.environment=view.scene.environment
-   cam.aspect=view.camera.aspect;cam.fov=k.zoom?46:70
-   cam.rotation.set(p.pitch,p.angle,0,'YXZ')
+ frameEye(aspect,zoom){
+   const cam=this.eye,dialog=this.conversation
+   const p=dialog?this.host.viewpoint(this.pos):this.pos
+   cam.aspect=aspect
    cam.position.set(p.x,p.y,p.z)
+   if(dialog){
+     // Leave the player's location untouched. The off-centre projection
+     // puts the face beside the dialogue or above the mobile sheet.
+     if(!cam.view?.enabled)this.host.tick(p,0,this.t,true,true)
+     const target=this.host.eyeLine,dx=target.x-p.x,dy=target.y-p.y,dz=target.z-p.z
+     const portrait=dialog.portraitFraming,compact=dialog.compact
+     const x=portrait?.5:compact?.211:.267,y=portrait?.156:.351
+     const span=portrait?2.12:max(1.18,.94/aspect)
+     cam.rotation.set(atan2(dy,hypot(dx,dz)),atan2(-dx,-dz),0,'YXZ')
+     cam.fov=clamp(360/PI*atan2(span*.5,hypot(dx,dy,dz)),8,80)
+     cam.setViewOffset(aspect,1,(.5-x)*aspect,.5-y,aspect,1)
+   }else{
+     if(cam.view?.enabled)cam.clearViewOffset()
+     cam.fov=zoom?46:70
+     cam.rotation.set(p.pitch,p.angle,0,'YXZ')
+   }
    cam.updateProjectionMatrix();cam.updateMatrixWorld()
+ }
+ draw(view,time,dt,k){
+   const cam=this.eye,r=view.renderer
+   this.scene.environment=view.scene.environment
+   this.frameEye(view.camera.aspect,k.zoom)
    this.matrix.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)
    this.frustum.setFromProjectionMatrix(this.matrix)
    const exposure=r.toneMappingExposure
@@ -204,6 +243,7 @@ export class Visit{
    r.toneMappingExposure=exposure
  }
  dispose(){
+   this.host.dispose()
    const resources=new Set()
    this.scene.traverse(o=>{
      if(o.geometry)resources.add(o.geometry)

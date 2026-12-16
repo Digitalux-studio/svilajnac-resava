@@ -104,7 +104,7 @@ function paving16(root){
 }
 
 export function createCampus16(){
- const {root,at,point,quad,bar,slab,paving,level,finish}=parkBuilder15('Dvorište OŠ Jovan Jovanović Zmaj',{x:-223,z:397,k:'campus16',radius:85})
+ const {root,section27,at,point,quad,bar,slab,paving,level,finish}=parkBuilder15('Dvorište OŠ Jovan Jovanović Zmaj',{x:-223,z:397,k:'campus16',radius:85})
  paving16(root)
  const step=(x,z,dx,dz,r,h,c,n=6)=>bar([x,h,z],[dx,h,dz],r,c,n)
  const upright=(u,v,b,t,r,col)=>bar([u,b,v],[u,t,v],r,col,6)
@@ -208,7 +208,7 @@ export function createCampus16(){
    }
    quad([F(.46,4.34,.105),F(.64,4.34,.105),F(.61,4.15,.105),F(.49,4.15,.105)],i?0x992a32:0xd8aa3d)
  }
- at(bust);level(0)
+ section27('bust');at(bust);level(0)
  slab(0,0,0,.718,.71,.15,edge,2)
  slab(0,0,.133,.502,.49,1.178,stone,2)
  slab(0,0,1.28,.551,.52,.07,edge,2)

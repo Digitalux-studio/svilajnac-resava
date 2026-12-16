@@ -58,6 +58,22 @@ export function sculptPerson({rig,lods},index){
         const scalp=s(h,.023,.097)
         const chinShadow=s(-h,.098,.135)*(1-s(-h,.144,.219))
         ao*=1-.163*temple-.281*scalp-.35*chinShadow
+        // Model the nasal wings separately from the bridge and roll the
+        // cheek into the corner of the mouth. Avoid the blinking eyelids.
+        const noseY=h+(female?.036:.041)
+        const ala=bell(a-.012,.009)*bell(noseY,.009)*front
+        const hollow=bell(a-.009,.006)*bell(noseY+.004,.0046)*front
+        const groove=bell(a,.004)*bell(noseY+.013,.009)*front
+        const crease=bell(a-.015+.47*noseY,.006)*bell(noseY+.016,.023)*front
+        const pad=bell(a-.037,.023)*bell(h+.024,.014)*front
+        const chinPad=bell(a,.024)*bell(h+(female?.092:.101),.016)*front
+        dx+=x*.041*ala
+        dz+=.00172*ala-.00135*hollow-.00083*groove-.00115*crease+.00184*pad+.0023*chinPad
+        ao*=1-.23*hollow-.062*groove-.069*crease+.026*pad
+        // Paired neck tendons converge at the notch between the clavicles.
+        const tendon=bell(a-.025-.36*(h+.195),.012)*bell(h+.164,.057)*front
+        dz+=.0025*tendon
+        ao*=1-.071*tendon
       }
       if(zone===1){
         // Layered roots and slightly uneven tips at the hairline.
@@ -101,6 +117,16 @@ export function sculptPerson({rig,lods},index){
       // Contact folds stay attached to the garment at every LOD.
       const armpit=bell(a-.157,.071)*bell(y-.302,.179)
       const seam=bell(a-.172,.027)*bell(y-.393,.084)
+      const shoulder=rig.p[11]
+      const deltoid=bell(a-shoulder.x-.024,.083)*bell(y-shoulder.y+.041,.103)
+      const clavicle=bell(y-shoulder.y+.017-.13*a,.024)*bell(a-.084,.083)*s(z,.024,.087)
+      const blade=bell(a-.087,.074)*bell(y-.38,.126)*(1-s(z,-.059,-.016))
+      const neck=bell(a,.048)*bell(y-shoulder.y-.023,.041)*s(z,.035,.066)
+      const cap=deltoid*(female?.0056:.0083)
+      dx+=cap*normal.getX(i)
+      dy+=cap*normal.getY(i)+.0022*clavicle
+      dz+=cap*normal.getZ(i)+.0038*clavicle-.0043*blade-.0028*neck
+      ao*=1+.035*clavicle-.081*neck-.035*blade
       ao*=1-.051*seam-.086*armpit+.095*fabric*tuck-.065*loose
       dx+=x*build*middle+hem*normal.getX(i)
       dz+=(z-.021)*build*middle+hem*normal.getZ(i)
@@ -134,6 +160,20 @@ export function sculptPerson({rig,lods},index){
       const drape=bell(y+.153,.355)*(1-s(y,.005,.079))
       dx+=x*min(.077,build)*drape
       dz+=(z-.011)*min(.077,build)*drape
+    }
+    if((zone===3&&index!==3)||(zone===0&&index===3&&y<-.24)){
+      // Follow each model's actual leg, including the bare lower legs
+      // beneath the pleated skirt. The calf tapers before the boot cuff.
+      const knee=rig.p[9],v=(knee.y-y)/rig.calf
+      const patella=bell(v,.136)*s(z,.022,.096)
+      const hamstring=bell(v+.345,.29)*(1-s(z,-.023,.018))
+      const calf=bell(v-.323,.309)*(1-s(z,-.005,.046))
+      const inner=bell(v-.218,.23)*s(abs(knee.x)-a,-.007,.046)
+      const fold=bell(v,.093)*(1-s(z,-.023,.008))
+      const amount=(female?.83:1)*(.0069*calf+.0049*hamstring+.0034*inner)
+      dx+=amount*normal.getX(i)
+      dz+=amount*normal.getZ(i)+.0058*patella+.0047*fold
+      ao*=1-.14*fold-.076*bell(v-.111,.06)*s(z,.031,.082)
     }
     position.setXYZ(i,x+dx,y+dy,z+dz)
     // Do not wrap a light cotton fold past 255 back to black.

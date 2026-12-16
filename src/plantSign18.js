@@ -72,14 +72,16 @@ function atlas(){
  return sheet
 }
 export function signs18(root){
- const pos=[],uv=[],idx=[[],[],[]],colors=[]
- function panel(x,z,a,y,w,h,id,tier=0,shade=1){
+ const pos=[],uv=[],idx=[[],[],[]],colors=[],lots27=[]
+ function panel(x,z,a,y,w,h,id,tier=0,shade=1,owner){
+   if(owner!=null&&pos.length>0&&lots27.at(-1)!==pos.length)lots27.push(null,pos.length)
    const b=pos.length/3,ox=w*.5*cos(a),oz=-w*.5*sin(a),Y=y+ground(x,z)
    pos.push(x-ox,Y,z-oz,x+ox,Y,z+oz,x+ox,Y+h,z+oz,x-ox,Y+h,z-oz)
    for(let j of [id<8?.59:.96,id<8?.61:.96,1,1])colors.push(j*shade,j*shade,j*shade)
    let u=id<16?id%4*.25:0,v=id<16?(id>>2)*.25:.75+(id-16)*.0625,U=u+(id<16?.25:.5),V=v+(id<16?.25:.0625)
    for(let [s,t]of [[u+.002,V-.002],[U-.002,V-.002],[U-.002,v+.002],[u+.002,v+.002]])uv.push(s,1-t)
    idx[tier].push(b,b+1,b+2,b+2,b+3,b)
+   if(owner!=null)lots27.push(owner,pos.length)
  }
  function bush(x,z,y,w,h,kind,spin){
    if(kind>=3&&kind!==7){
@@ -113,6 +115,7 @@ export function signs18(root){
    const geo=new T.BufferGeometry()
    for(let [k,v,n] of [['position',pos,3],['uv',uv,2],['color',colors,3]])geo.setAttribute(k,new T.Float32BufferAttribute(v,n))
    geo.setIndex(idx.flat());geo.computeVertexNormals();geo.computeBoundingSphere()
+   if(lots27.length)geo.userData.lots27=lots27
    let n=0;geo.userData.stops=idx.map(a=>n+=a.length)
    const m=new T.Mesh(geo,new T.MeshStandardMaterial({map:atlas(),vertexColors:true,alphaTest:.39,side:T.DoubleSide,roughness:.91}))
    m.castShadow=true;m.receiveShadow=true;m.name='Ružičnjaci i signalizacija';root.add(m)

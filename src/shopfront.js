@@ -320,6 +320,7 @@ const white=0xffffff, dark=0x272426, black=0x18191c, steel=0xaaa8a0, warm=0xffe1
 const {abs,min,max,round,ceil,cos,sin,PI}=Math
 function batch(glass=false){
   const pos=[],uv=[],index=[],data=glass?{front:[],sizeM:[],layers:[],section:[]}:{color:[],lightGain:[],pigment:[]}
+  const lots27=[]
   let x,y,z,co,sn,width
   const color=new T.Color()
   function locate(s){
@@ -351,20 +352,23 @@ function batch(glass=false){
       data.section.push(x0+width*.5,y0,width,flags)
     }
   }
+  function end27(key){
+    if(pos.length&&lots27[lots27.length-1]!==pos.length)lots27.push(key,pos.length)
+  }
   function attach(group,material,cast){
     if(!index.length)return
     const g=new T.BufferGeometry()
     g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
     g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
     for(const [key,list] of Object.entries(data))g.setAttribute(key,new T.Float32BufferAttribute(list,list.length*3/pos.length))
-    g.setIndex(index)
+    g.setIndex(index);g.userData.lots27=lots27
     if(!glass)g.computeVertexNormals()
     g.computeBoundingSphere()
     const mesh=new T.Mesh(g,material)
     mesh.name=material.name;mesh.castShadow=cast;mesh.receiveShadow=!glass
     group.add(mesh)
   }
-  return {locate,face,pane,attach}
+  return {locate,face,pane,attach,end27}
 }
 
 // Side bays here face a cafe table or the adjacent wall. Keep the original
@@ -784,6 +788,7 @@ export function createShopfronts(allShops){
       const opt=styles.get(s.id)
       if(!opt)continue
       fixture(s,opt,art,solid,glass,lod)
+      solid.end27(s.building);glass.end27(s.building)
       if(++count===(lod===2?4:7)){count=0;yield}
     }
     if(count>1)yield

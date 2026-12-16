@@ -119,7 +119,21 @@ export function prepareBridge14(data){
       p[j]=x;p[j+1]=z
    }
  }
- for(const way of data.roads)if(way[5]===356037356)way[1]=8.5
+ // Follow the full school ramp. Join the deck past the end of its
+ // divider, so the map does not send pedestrians through the rail or
+ // double back down the steps. The original stair node stays connected.
+ const junction=here14(19.3,0)
+ for(const way of data.roads){
+   if(way[5]===356037356){
+     way[1]=8.5
+     way[3].splice(-2,0,...junction)
+   }
+   if(way[5]===1473738958){
+     const len=rampLength14(1)
+     way[3].splice(-4,4,...here14(20+len,rampSide14(1,len)),...here14(20,-2.75),
+       ...here14(19.3,-2.75),...junction)
+   }
+ }
 }
 export const bridgeBlocks14=[]
 function barrier(s1,v1,s2,v2,h=1.08,w=.092){

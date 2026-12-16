@@ -81,7 +81,14 @@ export function paveStreets(i,j,quad){
  for(let b=0;b<=16;b++)patch(market,-4+b*2.62,-3.91+b*2.62,2.46,7.54,10,.107)
  patch(market,-4,38,7.67,7.85,11,.12)
  for(let t of [6.45,16.78,26.9,36.61])patch(market,t-.61,t+.61,8.68,9.9,19,.116)
- patch(pharmacy,-21.96,16,3.86,17.14,18)
+ // The storefront at 397311027 is slightly oblique to this apron. Stop
+ // the paving at the two surveyed facade corners and retain the side return.
+ const [t0,d0]=pharmacy.inverse(-157.22,133.12),[t1,d1]=pharmacy.inverse(-132.83,161.5)
+ patch(pharmacy,-21.96,t0,3.86,17.14,18)
+ if(i===-2&&j===1){
+   const end=d0+(d1-d0)*(16-t0)/(t1-t0)
+   quad(...pharmacy(t0,3.86),...pharmacy(16,3.86),...pharmacy(16,end),-157.22,133.12,.098,18)
+ }
  patch(pharmacy,-21.96,16,3.86,4.05,11,.118)
  for(const [a,b] of [[-18,-1.24],[3.33,14.72]]){
    patch(pharmacy,a-.13,b+.13,7.21,10.37,11,.12)

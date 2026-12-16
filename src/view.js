@@ -1,7 +1,9 @@
 import {size21} from './display21.js'
 import {disasterFX} from './disasterFx12.js'
 import {campaignPatrol} from './campaignPatrol.js'
+import {makeWalkers} from './walkers.js'
 import {impactDisplay} from './impact26.js'
+import {scars27} from './scars27.js'
 import {updateCrops12} from './crop12.js'
 import {syncDamage12} from './damageView12.js'
 import {createSwifts} from './skyBirds8.js'
@@ -44,8 +46,8 @@ export class View{
    this.arrows.frustumCulled=false;this.arrows.count=0;this.scene.add(this.arrows);this.arrow=new T.Object3D()
    const shadow=this.shadow=makeShadow()
    this.shoulder=shoulder(scene,shadow)
-   this.marks=impactDisplay(scene)
-   this.patrol26=campaignPatrol(scene)
+   this.marks=impactDisplay(scene);this.scars27=scars27(scene)
+   this.patrol26=campaignPatrol(scene,makeWalkers)
    this.hands=new T.Scene();this.hcam=new T.PerspectiveCamera(68,1,.035,6)
    const sun=new T.DirectionalLight(0xffe2b5,2.42);sun.position.set(-2,5,2.1)
    this.pulse=createPulse();this.hands.add(sun,new T.HemisphereLight(0xf6fbff,0xf3e4dc,1.9),this.pulse)
@@ -196,9 +198,13 @@ export class View{
    const sudden=this.lastPose12!==observer.p||Math.hypot(observer.p.x-this.lastX12,observer.p.z-this.lastZ12)>29||this.forceCity12
    this.lastPose12=observer.p;this.lastX12=observer.p.x;this.lastZ12=observer.p.z;this.forceCity12=false
    const rebuilt=this.city.update(observer.p.x,observer.p.z,time,this.level,!!sudden,car)
+   this.city.wear.update(g,dt,this.marks.shards)
+   this.scars27(g.disaster?.structures,this.city.wear,observer.p,dt)
    this.swifts(time,observer.p,this.level)
    this.hands.environment=scene.environment;this.hands.environmentIntensity=scene.environmentIntensity
-   const y=ground(p.x,p.z);shared.wet.value=this.wet
+   const rubble=g.disaster?.structures
+   const grade=rubble?.layoutRevision?(x,z)=>ground(x,z)+rubble.lift(x,z):ground
+   const y=grade(p.x,p.z);shared.wet.value=this.wet
    const litCar=car||(menu?g.cars[0]:null)
    if(litCar){
      shared.carLight.value.set(litCar.x,litCar.z,-sin(litCar.angle),-cos(litCar.angle))
@@ -207,17 +213,21 @@ export class View{
    this.navigation(time)
    for(let i=0;i<this.cars.length;i++){
      const hero=this.cars[i],simple=this.simpleCars[i],c=g.cars[i],len=dist(c,observer.p)
+     if(!menu&&g.disaster&&c.damage>=1){
+       this.carShadows[i].visible=hero.visible=simple.visible=false
+       continue
+     }
      hero.visible=c===car||i===0&&menu||len<[8,11,19][this.level]
      simple.visible=!hero.visible&&len<[67,90,117][this.level]
      this.carShadows[i].visible=hero.visible
      if(!hero.visible&&!simple.visible)continue
      const m=hero.visible?hero:simple
-     const ca=cos(c.angle),sa=sin(c.angle),pitch=Math.atan((ground(c.x-sa,c.z-ca)-ground(c.x+sa,c.z+ca))*.5)
-     m.position.set(c.x,ground(c.x,c.z)+.045+(c.heave||0),c.z)
-     m.rotation.set(pitch+(c.pitch||0),c.angle,(c.roll||0)+Math.atan((ground(c.x+ca,c.z-sa)-ground(c.x-ca,c.z+sa))*.5),'YXZ')
+     const ca=cos(c.angle),sa=sin(c.angle),pitch=Math.atan((grade(c.x-sa,c.z-ca)-grade(c.x+sa,c.z+ca))*.5)
+     m.position.set(c.x,grade(c.x,c.z)+.045+(c.heave||0),c.z)
+     m.rotation.set(pitch+(c.pitch||0),c.angle,(c.roll||0)+Math.atan((grade(c.x+ca,c.z-sa)-grade(c.x-ca,c.z+sa))*.5),'YXZ')
      if(hero.visible){
        const shade=this.carShadows[i]
-       shade.position.set(c.x,ground(c.x,c.z)+.059,c.z)
+       shade.position.set(c.x,grade(c.x,c.z)+.059,c.z)
        shade.rotation.set(pitch-PI/2,c.angle,0,'YXZ')
      }
      m.userData.update?.(c.speed,c.turn,c.brake,dt,c,this.door?.car===c?this.door.seated:c===car)
@@ -300,11 +310,21 @@ export class View{
    this.prevDrive=car
    if(this.shake>0){cam.position.y+=this.shake*.28*sin(time*67);cam.rotateZ(this.shake*.053*cos(time*48))}
    cam.updateProjectionMatrix();cam.updateMatrixWorld()
-   if(g.disaster&&!this.battle)this.battle=disasterFX(scene,this.shadow)
+   if(g.disaster&&!this.battle){
+     const first=scene.children.length
+     this.battle=disasterFX(scene,this.shadow)
+     this.marks.prime();this.scars27.prime();this.city.wear.prime()
+     this.fxPrograms27=scene.children.slice(first)
+   }
+   if(g.disaster&&this.fxTarget27!==!!this.level){
+     this.grade.prepareFX(this.fxPrograms27,scene,cam,this.level)
+     this.fxTarget27=!!this.level
+   }
    this.battle?.(g,cam,time,dt,this.level,menu)
    this.life(time,dt,observer,this.level,this.externalCamera?null:cam)
    this.patrol26(g,time)
-   this.marks.update(g,dt,menu,cam)
+   this.marks.update(g,dt,menu,cam,this.city.wear.rooms?.live)
+   shared.fireLight27.value.copy(this.marks.light)
    if(scene.userData.filmChanged){this.renderer.shadowMap.needsUpdate=true;scene.userData.filmChanged=false}
    this.atmo.update(cam,rebuilt||this.prevMenu!==menu||this.prevPhase!==g.phase,time,car?.speed);this.prevPhase=g.phase
    this.prevMenu=menu

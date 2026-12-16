@@ -1,4 +1,4 @@
-/* Two main modes, four quick trips. Controls keep their natural touch size. */
+/* Both stories share a single save and remain directly accessible. */
 #shade{background:linear-gradient(90deg,#07111ef0,#0c172bb0 27%,#10172613 66%),linear-gradient(0deg,#071423d9,transparent 21%,transparent 78%,#07152665)}
 #home #modes{grid-template-columns:1fr 1fr;width:clamp(372px,34vw,540px);gap:clamp(7px,1.18vh,14px);margin-top:3.4vh}
 #home #modes button.mode{font:800 clamp(17px,1.32vw,25px)/1 var(--cond);letter-spacing:.012em;clip-path:none;border-radius:10px;
@@ -86,4 +86,26 @@
  #home #modes button.mode{font-size:14px}
  #home #modes button:is([data-mode=story],[data-mode=disaster]){font-size:16px}
  #phoneBtn26{padding:5px;min-height:34px}
+}
+#home #modes button.mode:is([data-mode=story],[data-mode=shift]){
+ grid-column:span 1;min-width:0;height:clamp(70px,9.6vh,108px);font-size:clamp(21px,1.82vw,30px);
+ padding:0 .62em;gap:.49em}
+#home #modes button.mode[data-mode=shift]{
+ background:linear-gradient(115deg,#204b4df5,#122e3bfa);border-color:#68e5c895}
+#home #modes button.mode[data-mode=shift] svg{color:#84ead2}
+#home #modes button.mode[data-mode=story] svg:last-child{display:none}
+#home #modes button.mode:is([data-mode=story],[data-mode=shift]) small{
+ display:block;font:600 clamp(12px,.95vw,16px)/1.08 Barlow,sans-serif;margin-top:.25em;white-space:nowrap;opacity:.92}
+@media(max-width:600px),(max-height:600px) and (orientation:landscape){
+ #home #modes button.mode:is([data-mode=story],[data-mode=shift]){font-size:clamp(16px,4.9vw,21px);gap:.36em}
+ #home #modes button.mode:is([data-mode=story],[data-mode=shift]) small{font-size:clamp(10px,3vw,12px)}
+}
+@media(max-height:600px) and (orientation:landscape){
+ #home #modes button.mode:is([data-mode=story],[data-mode=shift]){height:clamp(41px,12.6vh,68px);font-size:clamp(16px,4.4vh,21px)}
+}
+@media(max-width:525px) and (orientation:landscape){
+ #home #modes button.mode:is([data-mode=story],[data-mode=shift]) small{font-size:10px}
+}
+@media(max-width:365px),(max-width:654px) and (orientation:landscape){
+ #home #modes button.mode:is([data-mode=story],[data-mode=shift]) svg{display:none}
 }

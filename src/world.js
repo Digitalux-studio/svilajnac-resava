@@ -1,3 +1,4 @@
+import {cityWear27} from './cityWear27.js'
 import {createPlaza18} from './plaza18.js'
 import {createBulevar18} from './bulevar18.js'
 import {createFront18} from './front18.js'
@@ -21,6 +22,7 @@ const custom13=new Set([1082292215,397367009,397475612,...cultureKeys14,...postK
 import * as T from 'three'
 import {avenues} from './avenues10.js'
 import {gardens19} from './gardens19.js'
+import {oldMara27,bedsMara27} from './trg27.js'
 import {data,outside,size,keyAt,ground,pairs,network,nearest} from './layout.js'
 import {blocks} from './collision.js'
 import {terrainTileSteps,createSurface} from './terrain.js'
@@ -57,6 +59,7 @@ function updateStaticSector(force){
  if(force||this.matrixWorldNeedsUpdate)T.Group.prototype.updateMatrixWorld.call(this,true)
 }
 export function city(scene){
+ const wear=cityWear27(scene)
  const solids=blocks(),tiles=new Map(),loaded=new Map()
  function cell(x,z){
    const key=keyAt(x,z)
@@ -70,7 +73,7 @@ export function city(scene){
  }
  data.props.forEach(([x,z,a,k,w,name],seed)=>k!=='removed'&&cell(x,z).props.push({x,y:ground(x,z)+.05,z,a,k,w,name,seed,lines:overhead[seed]?.[0]??2,arm:overhead[seed]?.[1]||0}))
  data.plants.forEach(([x,z,h,k,style],seed)=>{
-   if(!h)return
+   if(!h||oldMara27(x,z,h,k))return
    const rec=cell(x,z)
    rec.plants.push({x,y:ground(x,z)+(style?.08:0),z,h,k,seed,style})
    if(!style&&k!==3&&seed%2===0&&hypot(x,z)>28){
@@ -83,6 +86,7 @@ export function city(scene){
  data.verge.forEach(([x,z,a,h],seed)=>cell(x,z).grass.push({x,z,a,h,seed}))
  data.parked.forEach(([x,z,a,lift=0],seed)=>cell(x,z).car.push({x,y:ground(x,z)+.068+lift,z,a,seed}))
  for(const [x,z,oct,a,h] of seats)cell(x,z).plants.push({x,y:ground(x,z)+.87,z,k:1,h,seed:Math.floor(53*z)})
+ bedsMara27(cell,ground)
  plantPoolGrounds(cell,ground)
  plantPark15(cell,ground)
  const planting=avenues(tiles,cell)
@@ -135,6 +139,7 @@ export function city(scene){
  // A reduction changes only the index count. Use the nearest edge of
  // the landmark, with separate enter and leave distances to avoid flicker.
  for(const place of places){
+   wear.staticPlace(place)
    const pieces=[]
    place.model.traverse(o=>{if(o.geometry?.userData.stops)pieces.push(o.geometry)})
    place.parts=pieces
@@ -144,6 +149,7 @@ export function city(scene){
   const root=new T.Group()
   for(const c of list){
    const model=createParkedCar(palette[(c.seed*7+floor(rand(c.seed)*9))%palette.length],Math.imul(c.seed,11)>>>0)
+   wear.car(model,c.seed)
    model.position.set(c.x,c.y,c.z);model.rotation.y=c.a
    model.updateMatrix();model.matrixAutoUpdate=false
    model.traverse(m=>{if(m.isMesh){m.userData.keep=true;m.receiveShadow=true;m.castShadow=true}})
@@ -161,7 +167,7 @@ export function city(scene){
  function release(o){
    if(!o)return
    o.removeFromParent()
-   o.traverse(m=>{if(m.isMesh&&!m.userData.keep)retired20.push(m.geometry)})
+   o.traverse(m=>{wear.detach(m);if(m.isMesh&&!m.userData.keep)retired20.push(m.geometry)})
  }
  function collect20(urgent){
    if(!retired20.length)return
@@ -241,7 +247,7 @@ export function city(scene){
      const flag=1<<sector
      const high=mask&flag
      const model=yield* batch(pieces(cell)[sector],high?2:1)
-     if(trace20)step20='release';old.root.add(model);release(old.parts[sector]);old.parts[sector]=model
+     if(trace20)step20='release';old.root.add(model);if(wear.active)model.traverse(wear.track);release(old.parts[sector]);old.parts[sector]=model
      old.mask=high?old.mask|flag:old.mask&~flag
      stats.sector++;if(high)stats.up++;else stats.down++
      return
@@ -276,7 +282,7 @@ export function city(scene){
      }else root.add(yield* batch(cell,d))
    }
    if(trace20)step20='change';if(old?.mesh!==mesh){release(old?.mesh);sg.add(mesh);stats.terrain++}
-   pg.add(root);release(old?.root)
+   pg.add(root);if(wear.active)root.traverse(wear.track);release(old?.root)
    loaded.set(id,{root,d,mask,parts,mesh,groundDetail,i,j,x:cx,z:cz})
    stats.full++
  }
@@ -427,6 +433,7 @@ export function city(scene){
    }
    backdrop.position.set(x,-19,z)
    for(let a of places){
+     if(a.model.userData.gone27){a.model.visible=false;continue}
      const d=hypot(a.x-x,a.z-z)
      a.model.visible=d<([151,235,344][q]+(a.k==='most14'?235:a.extended?a.radius+26:a.k==='stadium'||a.k==='pools'?54:0)+(a.model.visible?25:0))
      if(a.model.visible&&a.parts.length){
@@ -447,5 +454,5 @@ export function city(scene){
    }
    return !!updated
  }
- return {ready,update,stats,planting,groundGroup:sg,blocks:solids,tiles,loaded,places,get pending(){return queue.length}}
+ return {ready,update,stats,wear,planting,groundGroup:sg,blocks:solids,tiles,loaded,places,get pending(){return queue.length}}
 }

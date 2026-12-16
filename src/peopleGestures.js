@@ -35,6 +35,46 @@ export function performancePose(actor,time,scale,grip){
   const a=t*tau,w=sin(a),c=cos(a),f=sin(2*a+.3)
   const child=!!actor.child,move=actor.motion||0
   switch(actor.action){
+    case 'serve':{
+      // Look up from work, acknowledge the arrival, then extend an open
+      // palm over the counter only on a service request. The other hand
+      // gathers back towards the chest. Separate left/right performances.
+      const hello=actor.hello,reply=actor.reply,attention=actor.interest
+      const present=band(reply,.13,.63,1.16,1.79)
+      const up=band(hello,.084,.467,.83,1.38)*(1-band(reply,.02,.34,1.55,1.88))
+      const dip=band(hello,.11,.32,.365,.71)+band(reply,.39,.63,.682,.98)
+      const speak=band(reply,.08,.24,.81,1.08)+band(reply,.977,1.174,1.71,1.97)
+      const side=k%3===0?1:-1
+      const active=side===1?left:right,other=side===1?right:left
+      const wave=sin(hello*13.8+k)*up,breath=sin(time*1.34+k)
+      // Some people present a small item, others point across a display
+      // or turn a palm over the till. Keep the free hand relaxed.
+      const style=actor.style%5,spread=(style-2)*.038
+      const turnPalm=style===0?.67:style===1?1.39:style===2?.35:style===3?1.12:.89
+      const explain=style===0||style===3?present:0
+      g.cross=.013*w+.015*present*side
+      g.turn=.186*actor.glance-(.095+spread)*side*present
+      g.bend=.028+.033*present+.044*(1-attention)
+      g.bank=-.026*side*up+.014*f
+      g.nod=.121*dip+.029*speak*sin(reply*11.4)+.014*f
+      g.roll=.034*c+.039*side*up+.72*spread*present
+      g.brow=.11+.45*up+.21*present+.09*speak
+      g.speech=speak+.59*band(hello,.35,.46,.63,.79)*(1-present)
+      g.smile=.061+.14*attention+.39*up+.345*present+.047*breath
+      active.grip=.34-.25*up-(.209+.81*spread)*present
+      other.grip=.44+.126*present+.064*w
+      const back=.046*(1-attention)
+      reach(active,side*(.179+.143*up+.038*wave+(-.061+spread)*present+.014*c),
+        -.191+.231*up+(.142+.55*spread)*present+.059*sin(PI*present)+.011*breath,
+        .183+.122*up+.207*present+.014*w-back,
+        side*(-.426+.421*up+.145*wave+(.247-2.84*spread)*present),
+        -.493+1.458*up+(.447+1.8*spread)*present,.92-.716*up,
+        side*(.57+(turnPalm-.57)*present-1.55*up),.916)
+      reach(other,-side*(.172+.042*up-.094*explain+.012*w),
+        -.297+.12*explain+.011*c,.153+.046*explain-.047*up+.013*breath,
+        side*(.41+.54*explain),-.84+.76*explain,.47,-side*(.03+.35*explain),.73)
+      break
+    }
     case 'pulse12':{
       // Arcade rig. Both palms carry the same luminous disc, independently
       // of the walk cycle or the height of the selected character.

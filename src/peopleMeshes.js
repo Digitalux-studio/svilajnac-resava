@@ -122,23 +122,24 @@ function readModels(){
   return result
 }
 let sharedAtlas
-function shaderMaterial(poses){
+function shaderMaterial(poses,employee){
   const map=sharedAtlas??=new T.TextureLoader().load(atlas)
   map.colorSpace=T.SRGBColorSpace
   map.anisotropy=4
   const material=new T.MeshStandardMaterial({map,roughness:.78,metalness:0,side:T.DoubleSide})
+  if(employee)material.customProgramCacheKey=()=>'shop-workwear-27'
   material.onBeforeCompile=shader=>{
     shader.uniforms.characterPoses={value:poses}
     shader.uniforms.portraitField={value:portraitMap()}
     shader.uniforms.fibre={value:fabric()}
-    shader.uniforms.crowdDusk=shared.twilight
+    shader.uniforms.crowdDusk=employee?{value:0}:shared.twilight
     shader.vertexShader=`
       uniform highp sampler2D characterPoses;
       attribute vec2 presence;
       attribute vec4 boneId,boneWt;
       attribute vec3 grip;
       attribute vec2 role;
-      varying vec4 vTone, vLocal;
+      varying vec4 vSurface, vLocal;
       varying float vOpacity;
       mat4 fetchBone(float id){
         ivec2 at=ivec2(int(id)*4,int(presence.x));
@@ -192,12 +193,15 @@ function shaderMaterial(poses){
       if((zone==8||zone==6||zone==0)&&feature.y>-.139&&feature.z>-.043){
         vec3 p=feature;
         float x=abs(p.x);
-        float mouth=1.-smoothstep(.18,1.,length(vec2((x-.024)*37.,(p.y+.067)*42.)));
+        float lips=p.y+(zone==8?.070:.062);
+        float mouth=1.-smoothstep(.18,1.,length(vec2((x-.024)*37.,lips*42.)));
         float cheek=1.-smoothstep(.2,1.,length(vec2((x-.041)*31.,(p.y+.034)*37.)));
         float brow=1.-smoothstep(.36,1.,length(vec2((x-.03)*28.,(p.y-.019)*65.)));
-        localPose.y+=act.y*(mouth*.0072+cheek*.0036)+act.z*brow*.0044*(1.+.126*sign(p.x));
+        float corner=mouth*(.32+.68*smoothstep(.006,.024,x));
+        float tuck=cheek*smoothstep(.018,.036,x);
+        localPose.y+=act.y*(corner*.0069+cheek*.0037)+act.z*brow*.0044*(1.+.126*sign(p.x));
         localPose.x+=sign(p.x)*act.y*mouth*.0042;
-        localPose.z+=act.y*(cheek*.0023-mouth*.0014);
+        localPose.z+=act.y*(tuck*.0031-corner*.0021);
         float age=max(0.,face.a-1.);
         localPose.y-=age*(.0036*cheek+.0019*brow+.0015*mouth);
         localPose.z+=age*(.0021*cheek-.0023*mouth);
@@ -271,12 +275,16 @@ function shaderMaterial(poses){
         cavity=.89;
       }
       if(act.w>0.&&zone==9)cavity=mix(cavity,.94,.66);
-      vTone=vec4(dye*cavity,role.x);
+      vSurface=vec4(dye*cavity,role.x);
       vOpacity=presence.y;
     `)
-    shader.fragmentShader=surfaceCommon+'uniform float crowdDusk; varying vec4 vTone,vLocal; varying float vOpacity;\n'+shader.fragmentShader
+    shader.fragmentShader=surfaceCommon+'uniform float crowdDusk; varying vec4 vSurface,vLocal; varying float vOpacity;\n'+shader.fragmentShader
       .replace('#include <map_fragment>',`
         #include <map_fragment>
+        // Perspective interpolation can return e.g. 1.9999999 for a
+        // constant garment index. Quantise the material id once so the
+        // original atlas cannot leak through clothing, eyes or frames.
+        vec4 vTone=vec4(vSurface.rgb,floor(vSurface.a+.5));
         if (vTone.w==1. && diffuseColor.a < .32) discard;
         if (vTone.w==6.) {
           if(diffuseColor.a<.41)discard;
@@ -347,6 +355,7 @@ function shaderMaterial(poses){
         }
         ${surfaceColor}
         if(zone!=5.)diffuseColor.rgb*=vTone.rgb;
+        ${employee?employee.fabric:''}
         diffuseColor.a=1.;
       `).replace('#include <roughnessmap_fragment>',`
         #include <roughnessmap_fragment>
@@ -395,6 +404,7 @@ function shaderMaterial(poses){
         }
         #include <opaque_fragment>
       `)
+    if(employee)employee.tailor(shader,sharedModels[employee.model].rig.p[6])
   }
   return material
 }
@@ -409,16 +419,16 @@ function groundTilt(slot){
   grade.z=2*(pavement(x+b,z+a)-pavement(x-b,z-a))
   return grade
 }
-export function peopleBatches(scene,hero=false){
-  const capacity=hero?1:32
+export function peopleBatches(scene,hero=false,employee=null){
+  const single=hero||!!employee,capacity=single?1:32
   const pixels=new Float32Array(columns*capacity*4)
   const poses=new T.DataTexture(pixels,columns,capacity,T.RGBAFormat,T.FloatType)
-  const material=shaderMaterial(poses)
-  const shadows=softShadows(scene,poses,columns,hero)
+  const material=shaderMaterial(poses,employee)
+  const shadows=softShadows(scene,poses,columns,hero,!!employee)
   sharedModels??=readModels()
-  const models=(hero?[sharedModels[8]]:sharedModels.slice(0,8)).map(model=>({...model}))
+  const models=(single?[sharedModels[hero?8:employee.model]]:sharedModels.slice(0,8)).map(model=>({...model}))
   const batches=[]
-  for(const model of models)model.meshes=model.lods.slice(0,hero?1:3).map((base,lod)=>{
+  for(const model of models)model.meshes=model.lods.slice(0,single?1:3).map((base,lod)=>{
     // Vertex/index streams stay shared across scenes. Per-frame instance
     // attributes and the dynamic bounds belong to just this crowd.
     const geometry=new T.BufferGeometry()
@@ -434,7 +444,7 @@ export function peopleBatches(scene,hero=false){
     geometry.setAttribute('presence',new T.InstancedBufferAttribute(new Float32Array(capacity*2),2).setUsage(T.DynamicDrawUsage))
     const m=new T.InstancedMesh(geometry,material,capacity)
     m.instanceMatrix.setUsage(T.DynamicDrawUsage)
-    m.name=(hero?'Igrač · ':'Prolaznici · ')+(lod+1)
+    m.name=employee?'Za pultom · '+employee.name:(hero?'Igrač · ':'Prolaznici · ')+(lod+1)
     m.count=0;m.visible=false;m.receiveShadow=true;m.castShadow=false
     m.boundingSphere=new T.Sphere()
     batches.push(m);scene.add(m)
@@ -445,6 +455,20 @@ export function peopleBatches(scene,hero=false){
   let row
   return {
     rig:models[0].rig,
+    dispose(){
+      // The city owns the atlas and shared base streams. Release just
+      // this visit's VAO, instance attributes, pose texture and material.
+      shadows.dispose()
+      for(const mesh of batches){
+        const g=mesh.geometry
+        mesh.removeFromParent()
+        mesh.dispose()
+        g.setIndex(null)
+        for(const key in g.attributes)if(key!=='presence')g.deleteAttribute(key)
+        g.dispose()
+      }
+      material.dispose();poses.dispose()
+    },
     start(){
       for(const mesh of batches){
         mesh.count=0;mesh.visible=false
@@ -459,17 +483,17 @@ export function peopleBatches(scene,hero=false){
       const senior=!hero&&!child&&(slot.action==='feed'&&look===14?radomir:
         slot.action==='photo'?(look===2?dusan:look===6?vuk:null):null)
       const model=models[child?(look%2?1:4):senior===radomir?2:look%models.length]
-      const lod=slot.d<close[q]?0:slot.d<medium[q]?1:2
+      const lod=single||slot.d<close[q]?0:slot.d<medium[q]?1:2
       const mesh=model.meshes[lod],index=mesh.count++
       const capped=child&&look%4<2
       const colors=slot.uniform12||senior||(child?kids:wardrobe)[hero?24:look%24]
       if(capped)mesh.geometry.drawRange.count=Infinity
       else if(colors[3])mesh.geometry.drawRange.count=Math.max(mesh.geometry.drawRange.count,mesh.geometry.userData.glassesEnd)
-      const scale=hero?1.012:child?(look%2?.746:.689)+.013*(look%4):senior===radomir?.966:.971+(look%2?.033:0)+.011*((look*3+2)%7)
+      const scale=employee?employee.scale:hero?1.012:child?(look%2?.746:.689)+.013*(look%4):senior===radomir?.966:.971+(look%2?.033:0)+.011*((look*3+2)%7)
       const offset=row*columns*4
       transform.position.set(slot.x,y,slot.z)
       transform.rotation.y=slot.yaw
-      transform.scale.set(scale*(child?.945:.973+.016*(look%5)),scale,scale)
+      transform.scale.set(scale*(employee?employee.width:child?.945:.973+.016*(look%5)),scale,scale)
       transform.updateMatrix()
       mesh.setMatrixAt(index,transform.matrix)
       bound.center.set(slot.x,y+.87,slot.z)
@@ -480,9 +504,9 @@ export function peopleBatches(scene,hero=false){
       const grip=Math.min(1,.225+.118*(slot.motion||0)+.61*(slot.run||0)+
         .204*(slot.board||0)+.064*Math.sin(time*1.91+slot.id))
       const act=performancePose(slot,time,scale,grip)
-      const pose=animateRig(model.rig,slot,time,scale,pixels,offset,act,groundTilt(slot))
+      const pose=animateRig(model.rig,slot,time,scale,pixels,offset,act,employee?null:groundTilt(slot))
       if(slot.down26>=0||slot.hit26>=0&&slot.hit26<.51)reactionPose(slot,model.rig,pose,pixels,offset)
-      if(slot.action)handSockets(slot,model.rig,pose,transform.matrix)
+      if(slot.action&&!employee)handSockets(slot,model.rig,pose,transform.matrix)
       if(slot.pose12)slot.pose12(model.rig,pose,transform.matrix)
       shadows.emit(model.rig,pose,transform.matrix,slot,row,q)
       const dyeOffset=offset+jointCount*16
