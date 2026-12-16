@@ -55,7 +55,7 @@ async function build(){
    plugins:standalone?[]:[webAssets],entryPoints:['src/main.js'],...bundle,define
  })
  const game=result.outputFiles[0].text
- let script=game,css=fonts()+['game','atlas','polish','patrol10','touch21','profili21','resava26'].map(n=>read('src/'+n+'.css')).join('\n')
+ let script=game,css=fonts()+['game','atlas','polish','patrol10','touch21','profili21','resava26','story27'].map(n=>read('src/'+n+'.css')).join('\n')
  let html=read('game.html')
  if(standalone)html=html.replace(/<!--WEB-->[\s\S]*?<!--\/WEB-->/g,'')
  else{
@@ -63,8 +63,14 @@ async function build(){
    css+='\n'+read('app.css')
    const entry=asset('game.js','window.resavaBytes.then(binary22=>{delete window.resavaBytes;\n'+game+'\n}).catch(window.resavaError);\n')
    const ordered=Object.fromEntries(Object.entries(binary).sort(([a],[b])=>a.localeCompare(b,'en')))
-   const lobby=await esbuild.build({...bundle,define,entryPoints:['src/early.js']})
+   const lobby=await esbuild.build({...bundle,define,plugins:[webAssets],entryPoints:['src/early.js']})
    const launcher=asset('lobby.js',lobby.outputFiles[0].contents)
+   const film='assets/svilajnac27.mp4'
+   // A user-initiated stream, intentionally outside the offline manifest,
+   // preload queue and LAN zip. Only thumbnails are part of the game.
+   const clip=fs.existsSync(film)?asset(film,fs.readFileSync(film)):''
+   if(clip)files.delete(clip)
+   html=html.replace('__FILM27__',clip).replace('__FILMPOSTER27__',()=>url('assets/film27.webp','image/webp'))
    const poster=asset('resava-menu.jpg',fs.readFileSync('src/resava-menu.jpg'))
    const config={entry,launcher,poster,binary:ordered,images:images.sort(),skies:skies.map(s=>s.sort())}
    script=read('app.js').replace('/*FILES*/',()=>JSON.stringify(config))
@@ -74,6 +80,9 @@ async function build(){
  }
  const legal=(read('THIRD_PARTY.txt')+'\n'+read('IZVORI.md')).replace(/--/g,'- -')
  html=html.replace('__LOGO12__',()=>url('assets/title12.webp','image/webp')).replace('<!--ATLAS-->',()=>read('atlas.html'))
+  .replace('__ROOMPOSTER27__',()=>url('assets/soba27.webp','image/webp'))
+  .replace('__CUTPOSTER27__',()=>url('assets/proboj27.webp','image/webp'))
+  .replace('__KANAL27__',()=>url('assets/kanal27.mp4','video/mp4'))
   .replace('/*FONTS*/','').replace('/*CSS*/',()=>css).replace('/*GAME*/',()=>script.replace(/<\/script/gi,'<\\/script'))+'\n<!--\n'+legal+'\n-->'
  if(!standalone){
    const list=[...files].sort()
@@ -91,7 +100,7 @@ async function build(){
    assert(game.includes('touchDrive21')&&game.includes('walk21'),'Analog touch controls')
    assert(html.includes('#hud #touch [data-key=KeyS]')&&!html.includes('#hud #touch [data-key=KeyW]'),'Brake-only pedal layout')
    for(const s of ['id="stick"','id="pads"','id="home"','OpenStreetMap','WorldCover','Mapzen','woff2'])assert(html.includes(s),s)
-   for(const s of ['window.qa=','__LOGO12__','/*GAME*/','/*CSS*/','/*FONTS*/','<!--ATLAS-->','/*FILES*/'])assert(!html.includes(s)&&!game.includes(s),s)
+   for(const s of ['window.qa=','__LOGO12__','__FILM27__','__FILMPOSTER27__','__ROOMPOSTER27__','__CUTPOSTER27__','__KANAL27__','/*GAME*/','/*CSS*/','/*FONTS*/','<!--ATLAS-->','/*FILES*/'])assert(!html.includes(s)&&!game.includes(s),s)
    if(!standalone){
      new vm.Script(read(out+'/sw.js'))
      const app=JSON.parse(read(out+'/manifest.webmanifest'))
