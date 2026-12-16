@@ -6,7 +6,7 @@ const {performance}=require('node:perf_hooks')
 const {WebSocket}=require('ws')
 const {createInternet}=require('./internet.cjs')
 
-const version='resava-online-3'
+const version='resava-online-4'
 const origin='https://svilajnac-resava.vercel.app',local='http://127.0.0.1:4173'
 const host={t:'host',version,name:'Domaćin',long:false}
 const join=code=>({t:'join',version,code,name:'Gost'})
