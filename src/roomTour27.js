@@ -59,7 +59,7 @@ function furnishing(s,kind,seed,scale,glass,box){
   if(glass)box(s.x+.03*s.nx,s.z+.03*s.nz,s,1.21*scale+.56,.26)
 }
 
-function obstacles(r,i,lo,hi){
+export function obstacles27(r,i,lo,hi,wallParts){
   const blocks=[],height=hi-lo
   function box(x,z,{u,v},w,d){
     const a=w/2,b=d/2
@@ -67,13 +67,21 @@ function obstacles(r,i,lo,hi){
   }
   // Exterior plaster stands 239 mm inside the survey edge, with trim
   // another 30 mm into the room. Include both jambs but leave doors open.
-  for(const e of r.edges){
+  if(wallParts){
+    // A walk-in floor uses the actual strips, including the gaps all the
+    // way through an entrance and any broken exterior wall.
+    for(const {base,top,edge:e,from,to} of wallParts){
+      if(base>=lo+1.705||top<=lo+.036)continue
+      const t=(from+to)*.5
+      box(e.x+e.u*t-e.nx*.095,e.z+e.v*t-e.nz*.095,e,to-from+.004,.354)
+    }
+  }else for(const e of r.edges){
     box(e.x+e.u*e.len/2-e.nx*.135,e.z+e.v*e.len/2-e.nz*.135,e,e.len+.004,.27)
   }
   for(const e of r.partitions)box(e.x+e.u*e.len/2,e.z+e.v*e.len/2,e,e.len+.012,.20)
   for(const e of r.doors)for(const t of [0,e.len])box(e.x+e.u*t,e.z+e.v*t,e,.17,.23)
   for(const s of r.islands)box(s.x,s.z,s,.985,.65)
-  const {sites,bay}=glazing27(r,i,lo,hi)
+  const {sites,bay}=r.glazing28||glazing27(r,i,lo,hi)
   if(bay)box(bay.x+.365*bay.nx,bay.z+.365*bay.nz,bay,1.77,.26)
   for(const s of r.sites){
     const kind=contents27(r,s.index,i),scale=min(s.scale,(height-.056)/2.56)
@@ -84,7 +92,7 @@ function obstacles(r,i,lo,hi){
 
 // A circle against oriented rectangles. The contact normal is requested
 // only when sliding. Diagonal walls and round corners need no grid axes.
-function touches(blocks,x,z,r,normal){
+export function touches27(blocks,x,z,r,normal){
   for(let i=0;i<blocks.length;i++){
     const p=blocks[i],dx=x-p.x,dz=z-p.z
     if(abs(dx)>=p.rx+r||abs(dz)>=p.rz+r)continue
@@ -196,7 +204,7 @@ export function visitSpace27(a,floor=0,wing=0,from){
   const lo=floor?tops[floor]+.021:.105
   const hi=tops[floor+1]-(floor===floors-1?.115:.152)
   const eye=ground(a.x,a.z)+lo+min(1.595,hi-lo-.68)
-  const blocks=obstacles(rooms,floor,lo,hi)
+  const blocks=obstacles27(rooms,floor,lo,hi)
   // Door approaches reserve 49 cm to the survey line. Allow for the
   // rendered inner leaf and skirting before choosing the camera radius.
   let radius=.215,pos,step=0
@@ -206,7 +214,7 @@ export function visitSpace27(a,floor=0,wing=0,from){
     if(max(...width)-min(...width)<1.85)radius=.145
   }
   const free=(x,z,pad=radius)=>inside27(volume.f,x,z)&&
-    (!detached||inside27(detached,x,z)===!!wing)&&!touches(blocks,x,z,pad)
+    (!detached||inside27(detached,x,z)===!!wing)&&!touches27(blocks,x,z,pad)
   for(radius of [radius,.13,.085,.05]){
     pos=start(rooms,from,free,radius)
     if(pos)break
@@ -223,7 +231,7 @@ export function visitSpace27(a,floor=0,wing=0,from){
         if(free(pos.x+t*dx,pos.z+t*dz))lo=t
         else hi=t
       }
-      if(!touches(blocks,pos.x+hi*dx,pos.z+hi*dz,radius,normal))return
+      if(!touches27(blocks,pos.x+hi*dx,pos.z+hi*dz,radius,normal))return
       pos.x+=dx*lo;pos.z+=dz*lo
       const into=dx*normal.x+dz*normal.z
       dx=(dx-normal.x*into)*(1-lo);dz=(dz-normal.z*into)*(1-lo)

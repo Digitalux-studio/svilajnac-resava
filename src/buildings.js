@@ -785,7 +785,7 @@ function materials(atlas) {
   c.fillStyle='#b4aea0';c.fillRect(15,45,34,3)
   const farMap=new T.CanvasTexture(backdrop)
   farMap.colorSpace=T.SRGBColorSpace;farMap.wrapS=farMap.wrapT=T.RepeatWrapping
-  return {high:[masonry,terra,glass,detail],middle,low:[new T.MeshLambertMaterial({...common,map:farMap})],ready:Promise.all(loading)}
+  return {probe28:{map:probe,sun:shared.sun,dusk:shared.twilight},high:[masonry,terra,glass,detail],middle,low:[new T.MeshLambertMaterial({...common,map:farMap})],ready:Promise.all(loading)}
 }
 
 // Build directly into indexed streams. No temporary Object3Ds or separate
@@ -3276,5 +3276,5 @@ export function createArchitecture(lot={}){
     return group
   }
   function build(...args){const it=stages(...args);let step;do{step=it.next()}while(!step.done);return step.value}
-  return {build,stages,ready:m.ready}
+  return {build,stages,ready:m.ready,probe28:m.probe28}
 }

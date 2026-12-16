@@ -8,7 +8,7 @@ const {setTimeout:delay}=require('node:timers/promises')
 const {WebSocket,WebSocketServer}=require('ws')
 const {createRooms}=require('./server/rooms.cjs')
 const {createInternet}=require('./server/internet.cjs')
-const noop=()=>{},online='resava-online-3',old='resava-online-2',release='cd127ab'
+const noop=()=>{},online='resava-online-4',old='resava-online-3',release='cd127ab'
 const origin='http://127.0.0.1:4567',players=[0,1,2].map(id=>({id,name:'Gost '+id,team:id%2}))
 const bundle=require('esbuild').buildSync({
  stdin:{resolveDir:__dirname,contents:[
@@ -77,7 +77,7 @@ class Peer extends EventEmitter{
  connect(id,options){
   const host=peers.get(id)
   assert.ok(host)
-  if(legacy)options={...options,label:'disaster-v1'}
+  if(legacy)options={...options,label:legacy}
   const guest=new Channel(id,options),down=new Channel(this.id,options)
   guest.other=down;down.other=guest
   links.push({guest,down,host})
@@ -97,9 +97,9 @@ class LocalWS extends WebSocket{
  }
  send(data){this.sent.push(JSON.parse(data));return super.send(data)}
 }
-const pkg={exports:{}}
+const pkg={exports:{}},page=new URL(origin)
 new Function('module','require','window','document','location','RTCPeerConnection','WebSocket','matchMedia','setInterval',bundle)(
- pkg,k=>k==='peerjs'?{Peer}:require(k),win,doc,new URL(origin),class {},LocalWS,()=>({matches:false}),schedule)
+ pkg,k=>k==='peerjs'?{Peer}:require(k),win,doc,page,class {},LocalWS,()=>({matches:false}),schedule)
 const {arena,arenaLobby,socketSession,createMatch,createStructures,sides27,blocks,droneSpace,initPhysics,Game,fleet}=pkg.exports
 before(async()=>{await initPhysics();grid=blocks();air=droneSpace({solids:{grid}})})
 
@@ -235,12 +235,54 @@ function connect(t,address,data,isPublic=false,consumer=null){
  return {ws,events,errors,send:packet=>session.send(0,packet),room:()=>until(()=>events.find(m=>m.t==='room'),'room '+data.name)}
 }
 
+test('A public version mismatch leaves the invite intact and offers the host a manual P2P fallback',async t=>{
+ const ws=new WebSocketServer({host:'127.0.0.1',port:0,path:'/match'})
+ await once(ws,'listening')
+ const before=publicUrl,oldPage=page.href,oldAppend=doc.body.append
+ page.href='https://svilajnac-resava.vercel.app/'
+ publicUrl='ws://127.0.0.1:'+ws.address().port+'/match'
+ const requests=[],lobbies=[]
+ t.after(()=>{
+  for(const l of lobbies)l.leave()
+  for(const socket of ws.clients)socket.terminate()
+  ws.close();page.href=oldPage;publicUrl=before;doc.body.append=oldAppend
+ })
+ ws.on('connection',conn=>conn.once('message',buf=>{
+  requests.push(JSON.parse(buf))
+  conn.send(JSON.stringify({t:'error',message:'Verzije igre i servera se razlikuju. Osveži igru.'}))
+  conn.close()
+ }))
+ function attempt(code=''){
+  let dialog
+  doc.body.append=d=>dialog=d
+  const ui=k=>dialog.querySelector('#arena'+k)
+  const lobby=arenaLobby({solo:noop,begin:noop,fail:noop,notice:noop,receive:noop,leavePlayer:noop})
+  lobbies.push(lobby)
+  lobby.open(code);ui('Name').value='Gost V28'
+  ui(code?'Join':'Host').onclick()
+  return ui
+ }
+ const users=peers.size,code='1ABCDE23',guest=attempt(code)
+ await until(()=>guest('Status').textContent.includes('Osveži'),'invite warning')
+ assert.equal(guest('Code').value,code)
+ assert.equal(guest('Fallback').hidden,true)
+ const host=attempt()
+ await until(()=>host('Status').textContent.includes('Osveži'),'host warning')
+ assert.equal(host('Fallback').hidden,false)
+ assert.equal(peers.size,users)
+ assert.deepEqual(requests.map(p=>[p.t,p.version]),[['join',online],['host',online]])
+ host('Fallback').onclick()
+ await until(()=>host('RoomCode').textContent,'explicit P2P fallback')
+ assert.match(host('RoomCode').textContent,/^[A-HJ-NP-Z2-9]{8}$/)
+ assert.equal(requests.length,2)
+})
+
 test('public WS on loopback rejects old hosts, guests, late joins and resumes before exposing the roster or taking over a seat',async t=>{
  const {server,close}=createInternet({testOrigin:origin})
  server.listen(0,'127.0.0.1');await once(server,'listening');t.after(close)
  publicUrl='ws://127.0.0.1:'+server.address().port+'/match'
  const open={t:'host',name:'Domaćin',long:false}
- await refused(publicUrl,{...open,version:old},/Osveži/)
+ for(const version of ['resava-online-2',old])await refused(publicUrl,{...open,version},/Osveži/)
  const a=connect(t,origin,open,true),{code}=await a.room()
  assert.equal(a.ws.sent[0].version,online)
  const invite={t:'join',code,name:'Gost'}
@@ -262,6 +304,8 @@ test('public WS on loopback rejects old hosts, guests, late joins and resumes be
   assert.deepEqual(same,first)
  }
  await refused(publicUrl,{...invite,version:online},/već počela/)
+ await refused(publicUrl,{...resume,version:old},/Osveži/)
+ await until(()=>c.events.some(m=>m.t==='snap'&&m.seq>first.seq),'current game continues after stale resume')
  const previous=sockets.length
  c.ws.terminate()
  await until(()=>sockets.length>previous&&sockets.at(-1).raw.some(m=>m.t==='snap'),'public resume')
@@ -359,22 +403,27 @@ test('simulated PeerJS refuses stale lobbies, restores both contacts before the 
  const host=endpoint('Domaćin')
  const code=await until(()=>host.ui('RoomCode').textContent,'P2P room')
  const hostPeer=peers.get('resava-d1-'+code)
- legacy=true
  t.after(()=>{legacy=false})
- const oldGuest=endpoint('Stara verzija',code)
- await until(()=>oldGuest.ui('Status').textContent.includes('verziju igre'),'cached client version warning')
- legacy=false
- const stale=links.at(-1)
- assert.equal(stale.down.sent.length,1)
- assert.deepEqual(Object.keys(JSON.parse(stale.down.sent[0])).sort(),['error','t','version'])
- assert.ok(!host.ui('Title').textContent.includes('2 /'))
+ for(const label of ['disaster-v1','disaster-v2']){
+  legacy=label
+  const oldGuest=endpoint('Stara verzija',code)
+  await until(()=>oldGuest.ui('Status').textContent.includes('Osvežite'),'cached client version warning')
+  legacy=false
+  const stale=links.at(-1)
+  assert.equal(stale.down.sent.length,1)
+  const response=JSON.parse(stale.down.sent[0])
+  assert.deepEqual(Object.keys(response).sort(),['error','t','version'])
+  assert.equal(response.version,'disaster-v3')
+  assert.match(response.error,/Osvežite/)
+  assert.ok(!host.ui('Title').textContent.includes('2 /'))
+ }
  const a=receiver(t,1,false),b=receiver(t,2,false)
  const one=endpoint('Gost A',code,a)
  await until(()=>one.ui('RoomCode').textContent,'P2P guest A')
  const two=endpoint('Gost B',code,b)
  await until(()=>host.ui('Title').textContent.includes('3 /'),'P2P guest B')
  const line=links.at(-1)
- assert.equal(line.guest.label,'disaster-v2')
+ assert.equal(line.guest.label,'disaster-v3')
  await host.ui('Start').onclick()
  await until(()=>a.g.disaster&&b.g.disaster,'P2P start')
  const city=match.structures,lots=houses(city)
@@ -392,9 +441,9 @@ test('simulated PeerJS refuses stale lobbies, restores both contacts before the 
  const late=endpoint('Kasni',code)
  await until(()=>late.ui('Status').textContent.includes('već počela'),'late join refused')
  line.down.close()
- // A v1 recovery offer must not learn the challenge, a room roster or
+ // A V27 recovery offer must not learn the challenge, a room roster or
  // a single state packet, even while the exact same peer ID is held.
- const wrong=new Channel(line.down.peer,{label:'disaster-v1',metadata:{recovery:2},serialization:'raw',reliable:true})
+ const wrong=new Channel(line.down.peer,{label:'disaster-v2',metadata:{recovery:2},serialization:'raw',reliable:true})
  hostPeer.emit('connection',wrong);wrong.activate()
  for(const item of lots)touch(city,item,1)
  const delta=publish()
@@ -405,11 +454,11 @@ test('simulated PeerJS refuses stale lobbies, restores both contacts before the 
  assert.equal(idle.props[2],'')
  await until(()=>a.city.revision===city.revision,'online guest delta')
  assert.equal(b.city.holes.get(lots[0].id).cuts.length,1)
- assert.equal(wrong.sent.length,1);assert.equal(JSON.parse(wrong.sent[0]).version,'disaster-v2')
+ assert.equal(wrong.sent.length,1);assert.equal(JSON.parse(wrong.sent[0]).version,'disaster-v3')
  await until(()=>b.city.revision===city.revision,'P2P full baseline after proof')
  const newLine=links.at(-1)
  assert.equal(newLine.guest.metadata.recovery,2)
- assert.equal(newLine.guest.label,'disaster-v2')
+ assert.equal(newLine.guest.label,'disaster-v3')
  assert(newLine.down.sent[0].startsWith('!host:'))
  assert(newLine.down.sent[1]==='!ok')
  assert.equal(b.g.disaster.id,2)
@@ -426,26 +475,37 @@ test('simulated PeerJS refuses stale lobbies, restores both contacts before the 
 })
 
 
-test('a V27 guest cannot join a V26 peer that closes unknown channel labels',async t=>{
- const code='ABCDE234',v26=new Peer('resava-d1-'+code)
+for(const oldLabel of ['disaster-v1','disaster-v2'])test('a V28 guest stops dialing a '+oldLabel+' host that closes unknown labels',async t=>{
+ const code='ABCDE234',cached=new Peer('resava-d1-'+code)
  const labels=[],events=[]
- v26.on('connection',c=>{labels.push(c.label);if(c.label!=='disaster-v1')c.close()})
+ cached.on('connection',c=>{labels.push(c.label);if(c.label!==oldLabel)c.close()})
  const guest=pkg.exports.arenaNet({event:(type,id,data)=>events.push({type,data})})
- t.after(()=>{guest.close();v26.destroy()})
+ t.after(()=>{guest.close();cached.destroy()})
  guest.join(code)
  await until(()=>events.some(e=>e.type==='error'),'client version warning')
- assert.ok(labels.length&&labels.every(label=>label==='disaster-v2'))
+ assert.ok(labels.length&&labels.length<=2&&labels.every(label=>label==='disaster-v3'))
  assert.match(events.at(-1).data,/Osvežite/)
  assert.ok(!events.some(e=>e.type==='connect'||e.type==='data'))
 })
 
 test('full city history fits WS, crosses limited ordered P2P channels intact and never delivers a partial frame',async t=>{
- const room=createMatch({players,air,cars:fleet,long:true}),city=room.structures
+ const seats=Array.from({length:30},(_,id)=>({id,team:id%2}))
+ const room=createMatch({players:seats,air,cars:fleet,long:true}),city=room.structures
  for(const a of [...city.items].reverse()){
   city.damage({item:a,point:{x:a.x,y:1.56,z:a.t}},6)
   if(!a.kind)city.damage({item:a,point:{x:a.x,y:1.56,z:a.b}},6)
  }
+ // Budget for every guest changing levels, with millimetre coordinates,
+ // in the same frame as a full city repair.
+ const occupied=city.items.filter(a=>!a.kind&&a.id>1000&&city.hp[a.id])
+ for(const u of room.people.values()){
+  const a=occupied[u.id]
+  u.x=a.x+.123;u.z=a.z-.123;u.correct28=true
+  u.room28={id:a.id,floor:0,wing:0,height:.105,onStair:false}
+ }
  const packet=room.snapshot()
+ assert.equal(packet.rooms28.length,30)
+ assert.equal(packet.correct28,2**30-1)
  packet.fx=Array.from({length:48},(_,i)=>[1,-3842.83,10.17,-2211.76,-3118.41,10.12,2348.68,6,3,i])
  packet.orbs=Array.from({length:60},(_,i)=>[3445+i,1,-3842.83,10.17,-2211.76,-.34,-.39,-.87])
  const json=JSON.stringify(packet),bytes=Buffer.byteLength(json)

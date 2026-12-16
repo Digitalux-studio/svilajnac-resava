@@ -1,5 +1,6 @@
 // Procedural city ambience, vehicle sound, effects and an original 7/8 score.
 // No audio requests. The first menu gesture unlocks one context for the session.
+import {roomAudio28} from './roomAudio28.js'
 import {collapseAudio27} from './collapseAudio27.js'
 import {patrolSound27} from './patrolSound27.js'
 const clamp=x=>Math.max(0,Math.min(1,x))
@@ -31,6 +32,7 @@ export class Sound {
   rpm=900
   last=Object.create(null)
   targets=new WeakMap()
+  rooms=roomAudio28()
   debris=collapseAudio27()
   patrol=patrolSound27()
 
@@ -161,12 +163,14 @@ export class Sound {
     })
   }
   play(name){
-    if(!this.ctx||this.muted)return
+    if(!this.ctx||this.muted||typeof name!=='string')return
     if(name==='collapse27'||name==='stone27'||name==='wreck27')return this.debris.play(name,this.ctx,this.master)
     const t=this.ctx.currentTime
-    const interval=name==='crash' ? .29 : name==='step' ? .112 : name==='hurt' ? .17 : .034
-    if(t-(this.last[name]??-1)<interval)return
-    this.last[name]=t
+    const key=name.endsWith('Step28')?'step':name
+    const interval=key==='crash'?.29:key==='step'?.112:key==='hurt'?.17:.034
+    if(t-(this.last[key]??-1)<interval)return
+    this.last[key]=t
+    if(this.rooms.play(name,this.ctx,this.master))return
     const k=vary(),f=this.fx.bind(this)
     switch(name){
       case 'pass':

@@ -4,6 +4,8 @@ import {carOnFootway17,limitDrive17} from './footways17.js'
 import {impactDamage12,resetDamage12} from './damage12.js'
 import {cinema,visits} from './neighbors8.js'
 import {NearbySolids} from './collision.js'
+import {stepSurface28} from './floorFinish28.js'
+import {Walk28} from './walk28.js'
 import {park,surface,grade,powertrain,tires,contact} from './drive5.js'
 import {mobileDrive27,touchStart27} from './touchDrive27.js'
 import {outside,dropOff,nearby,nearest,foot,ground,data} from './layout.js'
@@ -29,12 +31,23 @@ export class Game {
    this.screenBody.setEnabled(false)
    this.solids=new NearbySolids(blocks,add,c=>this.world.removeCollider(c,false))
    this.solids.sync(0,12)
+   // Coarse street colliders include filled-in houses. Keep them for
+   // movement and the camera. Game effects use the precise facade, door,
+   // room and glazing query for every lot that has its own geometry.
+   this.prop28=c=>{
+     const key=this.solids.handles.get(c.handle)
+     if(key===undefined)return true
+     const world=this.disaster?.structures
+     return world?.items[world.lookup.get(key)]?.kind!==0
+   }
    this.cars=fleet.map(s=>({...s,body:add(s.x,s.z,1.84,3.98,1.43,s.angle)}))
    this.human=this.world.createCollider(R.ColliderDesc.capsule(.49,.34).setTranslation(0,.86,0))
+   this.walk28=new Walk28(this)
    this.world.step()
    this.reset('home')
  }
  reset(mode,arrival){
+   this.walk28.reset()
    this.touchDrive21=null
    this.encounters26=null
    this.encounterAt26=0;this.swing26=-1
@@ -81,13 +94,13 @@ export class Game {
    if(this.mode==='mission')return tasks[Math.min(this.phase,tasks.length-1)]
    return null
  }
- get nearCar(){return this.cars.find((c,i)=>dist(c,this.p)<3.9&&(!this.disaster||c.damage<1)&&(!this.disaster?.online||this.disaster.available(i)))}
+ get nearCar(){return !this.walk28.inside&&this.cars.find((c,i)=>dist(c,this.p)<3.9&&(!this.disaster||c.damage<1)&&(!this.disaster?.online||this.disaster.available(i)))}
  syncStructures(structures){
    this.solids.setDamage(structures)
  }
  get living(){return this.foes.filter(d=>d.life>0)}
  syncPlayer(){
-   this.human.setTranslation(xyz(this.p.x,.86+this.lift,this.p.z))
+   this.human.setTranslation(xyz(this.p.x,.86+this.lift+this.walk28.height,this.p.z))
  }
  place(c){
    c.body.setTranslation(xyz(c.x,.715,c.z));c.body.setRotation(rot(c.angle))
@@ -96,6 +109,7 @@ export class Game {
  info(text){this.emit('notice',text)}
  enter(c){
    if(this.disaster&&c.damage>=1)return
+   this.walk28.reset()
    this.touchDrive21=null
    this.roll=c.roll
    this.orbit=this.orbitY=0;this.driving=c;this.human.setEnabled(false)
@@ -111,6 +125,7 @@ export class Game {
  }
  useCar(){
    if(this.mode==='race'){this.info('Trka je u toku');return}
+   if(this.walk28.inside)return
    const c=this.driving
    if(!c){
       if(this.nearCar)this.enter(this.nearCar)
@@ -199,8 +214,21 @@ export class Game {
    return this.placeVisitor(site)
  }
  placeVisitor(site){
-   const [cx,cz,ax,az,h]=site.eye
+   let [cx,cz,ax,az,h]=site.eye
    if(this.solids.sync(cx,cz))this.world.step()
+   const door=site.gate28
+   if(door){
+     // Sweep from this door outwards. A clear patch on the far side of
+     // a fence is not a valid place to start the on-foot demonstration.
+     const {x,z,nx,nz}=door,range=Math.hypot(cx-x,cz-z)
+     const from=xyz(x+.67*nx,.86,z+.67*nz)
+     const hit=this.world.castShape(from,rot(0),xyz(nx,0,nz),this.human.shape,
+       .062,range-.67,true,undefined,undefined,this.human)
+     let depth=hit?Math.max(1.16,.67+hit.time_of_impact-.085):range
+     while(depth>1.16&&!outside(x+nx*depth,z+nz*depth))depth=Math.max(1.16,depth-.35)
+     cx=x+nx*depth;cz=z+nz*depth
+     h=1.68-.073*depth
+   }
    const angles=site.unit?[0,1,2,3,4,5]:[0,.65,1.3,2.6,4.9,7.5]
    for(const r of angles){
      const n=r?16:1
@@ -217,6 +245,7 @@ export class Game {
        }
        if(!outside(x,z)||this.world.intersectionWithShape(xyz(x,.86,z),rot(0),this.human.shape,undefined,undefined,this.human))continue
        if(this.driving){park(this.driving);this.roll=0}
+       this.walk28.reset()
        this.onFootSpeed=0;this.driving=null;this.touchDrive21=null;this.human.setEnabled(true)
        this.destination=null;this.viewMode=this.jump=this.lift=this.sway=this.orbit=this.orbitY=0
        const pitch=Math.atan2(h-1.68+ground(ax,az)-ground(x,z),Math.hypot(x-ax,z-az))
@@ -255,6 +284,7 @@ export class Game {
        if(Math.abs(wrap(angleTo(o,dest)-o.angle))>PI/2)o.angle+=PI
        Object.assign(car,{x:o.x,z:o.z,angle:o.angle});park(car);this.place(car);this.enter(car)
      }else{
+       this.walk28.reset()
        this.jump=this.lift=0;Object.assign(this.p,{x:o.x,z:o.z,y:1.68,angle:angleTo(o,dist(o,dest)<1&&Math.hypot(dest.x+47.86,dest.z-313.86)<.1?{x:-50.4,z:318.4}:dest),pitch:0});this.syncPlayer()
      }
      this.orbit=this.orbitY=0
@@ -278,25 +308,27 @@ export class Game {
    this.reload=1.25;this.play('charge')
  }
  walk(dt,k){
-   const p=this.p
+   const p=this.p,walk=this.walk28
+   walk.update()
    p.angle+=((k.ArrowLeft?1:0)-(k.ArrowRight?1:0))*dt*2.26
    p.pitch=clamp(p.pitch+((k.ArrowUp?1:0)-(k.ArrowDown?1:0))*dt*1.7,-1.24,1.26)
    const stick=k.walk21,heading=stick?.heading??p.angle
    const a=stick?1:+!!k.KeyW-+!!k.KeyS,b=stick?0:+!!k.KeyD-+!!k.KeyA
    this.zoom=!!k.zoom;this.sprint=(stick?stick.strength>.8:!!k.ShiftLeft)&&!this.zoom&&!!a
    const easy=this.slowWalk&&!this.sprint&&this.mode==='free'
-   const wanted=(easy?1.48:this.zoom?2.4:this.sprint?7.1:3.85)*(stick?.strength??1)
+   const indoor=walk.inside,stairs=indoor?.onStair
+   const wanted=(easy?1.48:stairs?(this.sprint?2.48:1.84):indoor?(this.sprint?3.56:this.zoom?1.37:2.32):this.zoom?2.4:this.sprint?7.1:3.85)*(stick?.strength??1)*(stick?.pace??1)
    // Build up stride from the previous resolved step. Keep an immediate
    // stop at a shop door, even while the pose blends to idle.
-   const paced=this.mode==='free'&&this.viewMode===1
+   const paced=this.mode==='free'&&this.viewMode===1&&!indoor
    const speed=(paced?closest(this.onFootSpeed,wanted,dt*(wanted>this.onFootSpeed?25:32)):wanted)/Math.max(1,Math.hypot(a,b))
-   if((k.Space||this.jumpBuffered)&&this.lift<.001&&this.jump<=0){this.jump=5.45;k.Space=false}
+   if(!stairs&&(k.Space||this.jumpBuffered)&&this.lift<.001&&this.jump<=0){this.jump=5.45;k.Space=false}
    this.jumpBuffered=false
    this.jump-=dt*14
    let dx=(-sin(heading)*a+cos(heading)*b)*speed*dt,dz=(-cos(heading)*a-sin(heading)*b)*speed*dt
    // Slide along a nearby person instead of passing through a torso.
    // Never force a stationary player through a wall or shift the camera on arrival.
-   if(this.mode==='free'&&this.neighbors&&(dx||dz))for(const o of this.neighbors){
+   if(!indoor&&this.mode==='free'&&this.neighbors&&(dx||dz))for(const o of this.neighbors){
      if(o.d>1.4||o.alpha<.35||o.seated)continue
      const u=p.x-o.x,v=p.z-o.z,d=Math.hypot(u,v),r=o.child?.58:.68
      if(d<.001||d>r+.16)continue
@@ -306,8 +338,12 @@ export class Game {
        dx+=k*u;dz+=k*v
      }
    }
-   this.controller.computeColliderMovement(this.human,xyz(dx,Math.max(-this.lift,this.jump*dt),dz))
-   const m=this.controller.computedMovement()
+   const dy=Math.max(-this.lift,this.jump*dt)
+   let m=walk.move(dx,dz,dy)
+   if(!m){
+     this.controller.computeColliderMovement(this.human,xyz(dx,dy,dz))
+     m=this.controller.computedMovement()
+   }else if(dy>0&&m.y<dy-1e-5)this.jump=0
    p.x+=m.x;p.z+=m.z;this.lift=Math.max(0,this.lift+m.y)
    if(this.jump<0&&m.y>dt*this.jump+.0002)this.jump=0
    this.syncPlayer()
@@ -315,10 +351,11 @@ export class Game {
    this.onFootSpeed=Math.min(moved/dt,7.15)||0
    if(moved>.0001)this.onFootAngle=Math.atan2(-m.x,-m.z)
    this.sway=closest(this.sway,moved>.001?(easy?.55:1):0,dt*6)
-   this.foot+=moved*(easy?3.97:this.sprint?1.32:1.68)
+   const climbing=walk.inside?.onStair,stride=climbing?.53:easy||walk.inside?.791:1.95
+   this.foot+=moved*(walk.inside?Math.PI/stride:easy?3.97:this.sprint?1.32:1.68)
    this.meters+=moved;this.steps+=moved
-   if(this.steps>(easy?.791:1.95)&&this.lift<.04){this.steps=0;this.play('step')}
-   p.y=1.68+this.lift+.038*this.sway*sin(this.foot*2)
+   if(this.steps>stride&&this.lift<.04){this.steps=0;this.play(stepSurface28(walk))}
+   p.y=1.68+this.lift+walk.height+(climbing?.009:walk.inside?.016:.038)*this.sway*sin(this.foot*2)
    if(this.mode==='mission'&&(k.fire||this.tap||k.KeyQ)&&this.cool<=0&&!this.reload)this.pulse()
    this.tap=false
  }
@@ -352,7 +389,16 @@ export class Game {
    c.x+=m.x;c.z+=m.z
    this.meters+=Math.hypot(m.x,m.z);this.place(c);p.x=c.x;p.z=c.z;p.angle=c.angle;p.y=1.39
  }
- // Query the same solids for line of sight, camera boom and pulse impacts.
+ propHit28(p,dir,limit,ignore=this.human){
+   return this.world.castRay(new R.Ray(p,dir),limit,true,undefined,undefined,ignore,undefined,this.prop28)
+ }
+ sight28(p,dir,limit,ignore=this.human){
+   const city=this.disaster?.structures
+   if(!city)return this.ray(p,dir,limit,ignore)
+   const stop=this.propHit28(p,dir,limit,ignore)?.timeOfImpact??limit
+   return city.trace(p,dir,stop)?.distance??stop
+ }
+ // Movement, travel encounters and the camera keep their street query.
  ray(p,dir,max,ignore=this.human){
    return this.world.castRay(new R.Ray(p,dir),max,true,undefined,undefined,ignore)?.timeOfImpact??max
  }
@@ -467,4 +513,3 @@ export class Game {
    }
  }
 }
-

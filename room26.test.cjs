@@ -6,7 +6,7 @@ const {setTimeout:delay}=require('node:timers/promises')
 const assert=require('node:assert/strict')
 const local=createRequire(require('node:path').resolve(__dirname,'./package.json'))
 const {WebSocket}=local('ws'),{createInternet}=local('./server/internet.cjs')
-const origin='http://127.0.0.1:4567',version='resava-online-3'
+const origin='http://127.0.0.1:4567',version='resava-online-4'
 
 test('Both room clients see the same contested object, held updates, departure and a late resume', {timeout:24000}, async t=>{
   const {server,close}=createInternet({testOrigin:origin})

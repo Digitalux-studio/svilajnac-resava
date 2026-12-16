@@ -74,7 +74,9 @@ export function arenaSocket({event,online=false}){
 // Both paths share the same protocol. The page supplies its own origin
 // because a worker on a Blob URL cannot resolve a relative /match URL.
 export function socketSession({event,online,release,origin}){
- const version=online?'resava-online-3':release
+ // The public room validates the same floor and stairs as the browser.
+ // Local bundles stay tied to their exact application release.
+ const version=online?'resava-online-4':release
  const url=new URL('/match',online?'https://svilajnac-resava-online.onrender.com':origin)
  url.protocol=url.protocol==='https:'?'wss:':'ws:'
  const label=online?'serverom':'mini-serverom'

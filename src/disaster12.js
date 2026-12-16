@@ -151,12 +151,12 @@ function shoot(g){
    s.orion.launch(o,d,{team:0})
    return
  }
- const block=g.world.castRay(new R.Ray(o,d),range,true,undefined,undefined,ignore)
+ const block=g.propHit28?g.propHit28(o,d,range,ignore):g.world.castRay(new R.Ray(o,d),range,true,undefined,undefined,ignore)
  let len=block?.timeOfImpact??range,hit=null
  if(d.y<0)len=min(len,-o.y/d.y)
  const owner=block&&g.solids?.handles?.get(block.collider.handle)
  let structure=s.structures.trace(o,d,len,.135)
- if(owner!==undefined){
+ if(owner!==undefined&&structure?.pane28==null){
    const index=s.structures.lookup.get(owner)
    if(index!=null&&s.structures.hp[index]&&(!structure||structure.distance>=len-.135))
      structure={item:s.structures.items[index],distance:len}
@@ -178,8 +178,8 @@ function shoot(g){
  beam(s,origin,dest,0)
  if(hit)affect(g,hit,kit,1,dest)
  else if(structure){
-   s.structures.damage({item:structure.item,point:dest},kit)
-   sceneImpact(g,o,d,len,kit,0)
+   s.structures.damage({item:structure.item,point:dest,pane28:structure.pane28},kit)
+   if(structure.pane28==null)sceneImpact(g,o,d,len,kit,0)
  }else if(block&&block.timeOfImpact===len){
    const car=g.cars.find(c=>c.body.handle===block.collider.handle)
    if(car){
@@ -200,7 +200,9 @@ function shoot(g){
 }
 function clearShot(g,a,b){
  const origin=eye(a),x=b.x-a.x,y=b.y-a.y,z=b.z-a.z,l=hypot(x,y,z)||1
- return g.ray(origin,xyz(x/l,y/l,z/l),l,a.body||g.human)>=l-(b.vehicle?2.81:b===g.p&&g.driving?2.38:.52)
+ const city=g.disaster?.structures
+ const query=g.sight28&&(city?.occupants.count||city?.glass?.size)?g.sight28:g.ray
+ return query.call(g,origin,xyz(x/l,y/l,z/l),l,a.body||g.human)>=l-(b.vehicle?2.81:b===g.p&&g.driving?2.38:.52)
 }
 function volley(g,a,b){
  const s=g.disaster

@@ -7,6 +7,7 @@ const assert=require('node:assert/strict')
 const pkg={exports:{}}
 const source=require('esbuild').buildSync({
  stdin:{resolveDir:__dirname,contents:[
+  "export {Walk28} from './src/walk28.js'",
   "export {Game,initPhysics,clamp} from './src/simulation.js'",
   "export {blocks} from './src/collision.js'",
   "export {ground} from './src/layout.js'",
@@ -37,7 +38,7 @@ function pads(g,width=134){
  const stick=control(),jump=control('Space'),status=control(),enter=control('KeyE'),hudState={}
  const hud={querySelectorAll:()=>keys}
  keys.push(jump,enter)
- const elements={stick,pads:{append:b=>keys.push(b)},pauseBtn:control(),hud,status}
+ const elements={stick,pads:{append:(...xs)=>keys.push(...xs)},pauseBtn:control(),hud,status}
  const window={addEventListener:(k,f)=>handlers[k]=f}
  class Observer{constructor(cb){handlers.refresh=cb}observe(){}}
  if(g.driving)status.classList.add('driving')
@@ -46,21 +47,50 @@ function pads(g,width=134){
  const b=main.indexOf("screen.addEventListener('webglcontextlost'",i)
  assert.ok(0<=a&&a<i&&i<b)
  const bind=new Function('deps','const {g,window,$,document,MutationObserver,key,clamp,pad27,stickDrive27}=deps;'+
-   'let lastInput,room,menu,drag; const touch=true,story={},hudState=deps.hudState;\n'+main.slice(a,b))
+   'let lastInput,room,menu,drag; const touch=true,story={},hudState=deps.hudState,view={walkRooms:{channel:hudState}};\n'+main.slice(a,b))
+ g.walk28??=new pkg.exports.Walk28(g)
  bind({g,window,hudState,$:k=>elements[k],document:{createElement:()=>control()},MutationObserver:Observer,
    key:(k,v)=>g.held[k]=v,clamp,pad27,stickDrive27})
  const event=(pointerId,dx=0,dy=0)=>({pointerId,button:0,clientX:203+width/2+dx,clientY:141+width/2+dy,preventDefault(){}})
- return {stick,jump,brake:keys.find(k=>k.dataset.key==='KeyS'),event,status,hud,handlers,enter,hudState}
+ return {stick,jump,brake:keys.find(k=>k.dataset.key==='KeyS'),event,status,hud,handlers,enter,hudState,lamp:keys.find(k=>k.dataset.key==='light27'),tv:keys.find(k=>k.dataset.key==='KeyT')}
 }
 
-test('walking up to a front door announces the available action on touch',()=>{
- const {enter,hudState,handlers}=pads({p:{angle:0},held:{}})
+test('one continuous touch carries across a threshold and stairs with no floor button',()=>{
+ const g={p:{angle:0,x:0,z:1.08},held:{}}
+ const {stick,event,enter,hudState,handlers,lamp,tv}=pads(g)
  assert.equal(enter['aria-label'],'Radnja')
- hudState.home=397685200;handlers.refresh()
- assert.equal(enter.dataset.label,'Uđi')
- assert.equal(enter['aria-label'],'Uđi')
- hudState.home=null;handlers.refresh()
- assert.equal(enter.dataset.label,'Radnja')
+ assert.ok(lamp.hidden&&tv.hidden)
+ stick.onpointerdown(event(7,0,-56))
+ assert.equal(g.held.walk21.strength,1)
+ // The ramp already owns movement while the street controls are still
+ // visible. Exercise the real boundary getter on both sides of the sill.
+ g.walk28.plan={item:{f:[-3,-4,3,-4,3,0,-3,0]}}
+ g.walk28.distance=1.08
+ g.walk28.inside={floor:0}
+ handlers.refresh()
+ assert.ok(lamp.hidden&&tv.hidden)
+ assert.ok(stick.hasPointerCapture(7))
+ g.p.z=-.27;g.walk28.distance=.27
+ for(const floor of [0,1,0]){
+   g.walk28.inside={floor}
+   hudState.available=floor===1
+   handlers.refresh()
+   assert.ok(stick.hasPointerCapture(7))
+   assert.equal(g.held.walk21.strength,1)
+   assert.equal(enter.dataset.label,'Radnja')
+   assert.equal(lamp.hidden,false)
+   assert.equal(tv.hidden,floor===0)
+   assert.equal(g.held.KeyE,undefined)
+ }
+ g.p.z=.18
+ handlers.refresh()
+ assert.ok(lamp.hidden&&tv.hidden)
+ assert.ok(stick.hasPointerCapture(7))
+ g.walk28.inside=null;handlers.refresh()
+ assert.ok(lamp.hidden&&tv.hidden)
+ assert.ok(stick.hasPointerCapture(7))
+ stick.onpointerup(event(7))
+ assert.equal(g.held.walk21,null)
 })
 
 test('phone controls preserve walking, capture one finger per control and release on interruption',()=>{

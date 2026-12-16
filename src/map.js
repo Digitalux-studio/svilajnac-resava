@@ -1,3 +1,7 @@
+import {doorTicks28,floorRadar28} from './floorRadar28.js'
+import {address28,pinEntrance28} from './doorView28.js'
+import {entrance28} from './entrances28.js'
+import {profile27} from './floorPlan27.js'
 import {ground,datum,modelNames} from './layout.js'
 import {directory,addresses,highlights,locate} from './retail.js'
 import {mapRoute,pedestrianIndex} from './walk-route.js'
@@ -359,7 +363,7 @@ export class Navigation {
     if(plan){
       this.key=key;this.start=this.anchor=xy(p);this.segment=null;this.filter=null
       this.local=inCarsija(p.x,p.z)&&inCarsija(target.x,target.z)
-      this.path=mapRoute(xy(p),xy(target),false,this.index,cars).map(xy)
+      this.path=mapRoute(xy(p),target.door28?target:xy(target),false,this.index,cars).map(xy)
       this.line=this.local?{part:this.path,gaps:[]}:divide(this.path)
     }
     if(this.path.length){this.path[0].x=p.x;this.path[0].z=p.z}
@@ -667,29 +671,38 @@ export class MapUI {
   }
   select(place,focus=false){
     if(!place||!this.g)return
-    const dest=this.selected=locate(place)
+    const address=locate(place)
+    const lot=place.number&&!address.unit&&address28(place)
+    const dest=this.selected=lot?{...address,...pinEntrance28(place,lot)}:address
+    const building=dest.entry28,home=!!dest.origin28&&!place.number
     const free=this.g.mode==='free'
     const path=free?mapRoute(xy(this.g.p),dest,!!this.g.driving,this.nav.index,this.g.cars).map(xy):[]
     this.preview=divide(path,onward(path,this.g.driving))
     if(free&&!this.g.driving&&inCarsija(dest.x,dest.z)&&inCarsija(this.g.p.x,this.g.p.z))this.preview={part:path,gaps:[]}
     const line=this.preview.part,offRoad=this.preview.gaps.reduce((sum,pair)=>sum+meters(pair),0)
     const metersAway=line.length?meters(line):dist(dest,this.g.p)
-    byId('atlasType').textContent=place.business?place.category:place.number?'Kućni broj':place.site?'Mesto':place.car?'Vozilo':place.pin?'Izabrana tačka':'Ulica'
+    byId('atlasType').textContent=place.business?place.category:place.number?'Kućni broj':place.site?'Mesto':place.car?'Vozilo':home?'Ulaz u zgradu':place.pin?'Izabrana tačka':'Ulica'
     byId('atlasPlace').textContent=dest.title
     const info=byId('atlasInfo'),source=byId('atlasSource')
-    info.hidden=!place.business&&!place.number
+    info.hidden=!place.business&&!place.number&&!home
     source.hidden=!place.business
     if(place.business){
       const title=place.address||nearest(place.x,place.z,r=>r[5])?.r[5]
       byId('atlasAddress').textContent=(title||'Svilajnac')+(place.enterable?' · E za ulaz':place.unit?' · Izlog u igri':' · Mesto na mapi')
       byId('atlasAccuracy').textContent=({point:'Kartirana tačka',building:'Obris zgrade',approx:'Približan položaj'})[place.precision]+' · '+(place.note?.includes('2023')?'Snimak iz 2023.':'Ulaz je procenjen')
       source.href=place.source
+    }else if(building){
+      const n=profile27(building).floors
+      byId('atlasAddress').textContent=(n===1?'Prizemlje':n===2?'Prizemlje i sprat':n+' etaža')+' · Uđi peške'
+      byId('atlasAccuracy').textContent=''
     }else if(place.number){byId('atlasAddress').textContent='Prikaz sa obližnje ulice';byId('atlasAccuracy').textContent=''}
-    const coords=locationText(place.number?place:dest),link=byId('atlasExternal')
-    byId('atlasGPS').textContent=(place.pin&&dest.title===coords?'WGS84':coords)+' · ≈ '+Math.round(datum+ground((place.number?place:dest).x,(place.number?place:dest).z))+' m n. v.'
+    const anchor=dest.origin28||(place.number?place:dest)
+    const coords=locationText(anchor),link=byId('atlasExternal')
+    byId('atlasGPS').textContent=(place.pin&&dest.title===coords?'WGS84':coords)+' · ≈ '+Math.round(datum+ground(anchor.x,anchor.z))+' m n. v.'
     link.href='https://www.google.com/maps/@?api=1&map_action=pano&viewpoint='+coords.replace(' ','')
     byId('atlasRoute').disabled=!line.length
     byId('atlasVisit').hidden=!(place.site||dest.eye)||!free
+    byId('atlasVisitLabel').textContent=building?'Do ulaza':'Pogled s ulice'
     byId('atlasDistance').textContent=free&&!line.length?'Put izlazi van mape. Brzo putovanje je dostupno.':
       distanceText(metersAway)+(line.length?(this.g.driving?' vožnje':' pešice'):' vazdušnom linijom')+
       (offRoad?' + '+distanceText(offRoad)+(this.preview.walk?' pešice':' van puta')+' (isprekidano)':'')
@@ -712,6 +725,16 @@ export class MapUI {
     const hit=this.markers.find(m=>px>=m.l&&px<=m.r&&py>=m.t&&py<=m.b)
     if(hit){this.select(hit.entry);return}
     if(query.x<data.bounds[0]||query.x>data.bounds[2]||query.z<data.bounds[1]||query.z>data.bounds[3])return
+    if(this.zoom>=1.56&&this.g?.mode==='free'){
+      const door=pinEntrance28(query)
+      if(door){
+        const f=nearest(door.x,door.z)
+        const names=addresses.filter(p=>p.osmid===door.entry28.key)
+        const title=names.length===1?names[0].title:f?.d<35&&f.r[5]?f.r[5]:'Zgrada na mapi'
+        this.select({...door,pin:true,title})
+        return
+      }
+    }
     const f=nearest(query.x,query.z)
     this.select({...query,pin:true,title:f&&f.d<24&&f.r[5]?f.r[5]:'Tačka na mapi'})
   }
@@ -915,6 +938,18 @@ export class MapUI {
     c.save()
     c.setTransform(this.density,0,0,this.density,0,0)
     this.layer.draw(c,w,h,center.x,center.z,s)
+    const chosen=this.selected||g.target,lot=chosen?.entry28
+    const d=lot&&s>=1.56&&(chosen.door28||entrance28(lot))
+    if(lot&&s>.87){
+      const f=lot.f
+      c.save()
+      c.beginPath()
+      for(let i=0;i<f.length;i+=2)c.lineTo(...project({x:f[i],z:f[i+1]}))
+      c.closePath()
+      c.fillStyle='#ffbe3328';c.fill()
+      c.lineWidth=1.65;c.lineJoin='round';c.strokeStyle=gold;c.stroke()
+      c.restore()
+    }
     const line=this.selected&&g.mode==='free'?this.preview:this.nav.line
     if(g.mode==='race')trace(c,racePreview(g,race.length),project,3.75,true)
     guidance(c,line,project,this.compact?3.9:4.4)
@@ -931,9 +966,22 @@ export class MapUI {
       this.markers.unshift({l:p[0]-11,r:p[0]+11,t:p[1]-11,b:p[1]+11,entry:{...xy(car),title:'Resava '+modelNames[car.tune],car:true}})
     }
     for(const d of g.living)marker(c,...project(d),'foe',1)
-    if(g.target&&(!this.selected||g.mode!=='free'))marker(c,...project(g.target),'target',1.17)
+    if(d){
+      // At close zoom the ordinary destination diamond would sit on
+      // top of the sill. A chevron on the pavement points into the door.
+      const [x,y]=project(d),half=max(8,d.width*s*.55)
+      c.save();c.translate(x,y);c.rotate(Math.atan2(-d.nx,d.nz))
+      c.lineCap='round';c.lineJoin='round'
+      c.beginPath();c.moveTo(-half,0);c.lineTo(half,0)
+      c.lineWidth=7.3;c.strokeStyle=ink;c.stroke()
+      c.lineWidth=4.1;c.strokeStyle='#91ffda';c.stroke()
+      c.beginPath();c.moveTo(-6,16);c.lineTo(0,9);c.lineTo(6,16)
+      c.lineWidth=7.3;c.strokeStyle=ink;c.stroke()
+      c.lineWidth=3.2;c.strokeStyle=gold;c.stroke()
+      c.restore()
+    }else if(g.target&&(!this.selected||g.mode!=='free'))marker(c,...project(g.target),'target',1.17)
     marker(c,...self,'self',1,-g.p.angle)
-    if(this.selected){
+    if(this.selected&&!d){
       const [x,y]=project(this.selected)
       dot(c,x,y,18,'#ffc5372c',gold,1)
       marker(c,x,y,'target',1.18)
@@ -949,6 +997,7 @@ export class MapUI {
   radar(g){
     const canvas=this.mini,c=canvas.getContext('2d'),w=canvas.width,h=canvas.height
     const p=g.p,S=w/(g.driving?229:148)
+    if(g.walk28?.inside&&g.walk28.plan&&floorRadar28(g,c,w,h,marker))return
     const side=round(w*2)
     const base=this.aux
     if(base.width!==side)base.width=base.height=side
@@ -962,6 +1011,7 @@ export class MapUI {
     c.clearRect(0,0,w,h)
     c.save();c.translate(w/2,h/2);c.rotate(p.angle)
     c.drawImage(base,dx-side/2,dy-side/2)
+    doorTicks28(c,g.walk28,p,S,scale)
     if(g.mode==='race')trace(c,racePreview(g,8),project,2.35*scale,true)
     guidance(c,this.nav.line,project,3.46*scale)
     const mark=(q,kind,size,clipped=false)=>{
@@ -1016,13 +1066,13 @@ export class MapUI {
       // A stopped player or car has a static radar. Keep copies of positions
       // and refresh on route, vehicle or marker changes even at a standstill.
       const p=g.p,t=g.target,r=this.radarState
-      if(g.mode==='free'&&r&&r.car===g.driving&&r.line===this.nav.line&&p.x===r.x&&p.z===r.z&&p.angle===r.a&&
+      if(g.mode==='free'&&r&&r.car===g.driving&&r.interior===g.walk28?.inside?.id&&r.floor===g.walk28?.inside?.floor&&r.line===this.nav.line&&p.x===r.x&&p.z===r.z&&p.angle===r.a&&
         t===r.t&&t?.x===r.u&&t?.z===r.v&&g.cars.length===r.cars.length&&
         g.cars.every((c,i)=>c.x===r.cars[i].x&&c.z===r.cars[i].z))return
       this.radar(g)
       this.radarState=null
       if(g.mode==='free'&&(g.driving?hypot(g.driving.speed,g.driving.side):g.onFootSpeed)<.01)
-        this.radarState={x:p.x,z:p.z,a:p.angle,t,u:t?.x,v:t?.z,car:g.driving,line:this.nav.line,cars:g.cars.map(xy)}
+        this.radarState={interior:g.walk28?.inside?.id,floor:g.walk28?.inside?.floor,x:p.x,z:p.z,a:p.angle,t,u:t?.x,v:t?.z,car:g.driving,line:this.nav.line,cars:g.cars.map(xy)}
     }
   }
 }

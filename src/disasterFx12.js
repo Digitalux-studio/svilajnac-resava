@@ -52,7 +52,7 @@ export function disasterFX(scene,shadow){
    if(!(stagger||fall))return
    // Presentation only, after sampling the real aim. The movement camera
    // rebuilds its transform each frame, including on the first respawn tick.
-   cam.position.y-=Math.max(0,g.p.y-.41)*fall
+   cam.position.y-=Math.max(0,g.p.y-(g.walk28?.inside?.height||0)-.41)*fall
    cam.rotateZ(.027*stagger+.31*fall)
    cam.rotateX(.018*stagger-.09*fall)
    cam.updateMatrixWorld()
@@ -92,7 +92,8 @@ export function disasterFX(scene,shadow){
      if((drone?u.life:u.hp)<=0||u.disabled||u.driving)continue
      const d=Math.hypot(g.p.x-u.x,g.p.z-u.z)
      if(d>65)continue
-     a.set(u.x,ground(u.x,u.z)+(drone?u.y+.8:(s.structures?.lift(u.x,u.z)||0)+(u.vehicle?2.92:2.22)),u.z)
+     const h=drone?u.y+.8:u.room28?u.y+.94:(s.structures?.lift(u.x,u.z)||0)+(u.vehicle?2.92:2.22)
+     a.set(u.x,ground(u.x,u.z)+h,u.z)
      bounds.center.copy(a)
      if(s.online&&!frustum.intersectsSphere(bounds))continue
      place(markers[u.team],a,cam.quaternion,scale.setScalar(Math.min(.39,.102+d*.0059)))

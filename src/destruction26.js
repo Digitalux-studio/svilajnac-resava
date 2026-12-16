@@ -1,5 +1,7 @@
+import {occupancy28,openDoor28} from './occupancy28.js'
 import {town27,queries27} from './cityIndex27.js'
 import {opening27} from './breach27.js'
+import {paneState28} from './paneState28.js'
 // One immutable geometric index for all concurrent matches. Only damage,
 // last contact, changed IDs and a tiny retransmission window belong to the room.
 const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'
@@ -70,9 +72,12 @@ export function createStructures(){
  const points=new Uint32Array(items.length)
  const point=a=>decodePoint(a,points[a.id])
  const holes=new Map(),earlier=new Map()
- const query=queries27(hp,world,holes)
+ const occupants=occupancy28(items,hp,holes)
  const changed=new Set(),pending=new Set(),historical=new Set(),fallen=[]
- let revision=0,sent=0,lastFull=-Infinity,cached,missing=false,stamp=0
+ let revision=0,sent=0,sentGlass=0,lastFull=-Infinity,cached,missing=false,stamp=0,shells=0
+ const panes=paneState28(hp,()=>{revision++;cached=null},alphabet,value)
+ const {glass}=panes
+ const query=queries27(hp,world,holes,occupants,openDoor28,glass)
  // Physics, streamed visuals and particles have separate clocks. Each can
  // drain the same journal without copying or consuming another reader's IDs.
  const dirty=new Uint16Array(256)
@@ -94,7 +99,7 @@ export function createStructures(){
    const range=Math.min(orb.remaining??32,32,d.y<0?-orb.y/d.y:Infinity)
    if(range<=0)return
    const hit=query.trace(orb,d,range)
-   if(!hit)return
+   if(!hit||hit.pane28!=null)return
    const {item:a,distance:t}=hit,id=a.id
    if(a.kind||hp[id]<=36||earlier.has(id))return
    const v=encodePoint(a,{x:orb.x+d.x*t,y:orb.y+d.y*t,z:orb.z+d.z*t})
@@ -107,11 +112,12 @@ export function createStructures(){
    hp[id]=h;points[id]=v;changed.add(id);pending.add(id);cached=null;dirty[stamp++&255]=id
    if(!h){
      fallen.push(items[id])
+     if(!items[id].kind)shells++
      holes.delete(id);earlier.delete(id)
    }else if(!items[id].kind&&h<=65&&v){
      const last=holes.get(id)
      if(last&&last.code===v&&earlier.get(id)===(first||undefined))return
-     holes.set(id,sketch(items[id],v,first))
+     holes.set(id,sketch(items[id],v,first));shells++
      if(first)earlier.set(id,first)
    }
  }
@@ -128,6 +134,10 @@ export function createStructures(){
  function damage(hit,kit,scale=1){
    const a=hit?.item
    if(!a||items[a.id]!==a||!hp[a.id]||!Number.isInteger(kit)||kit<0||kit>6||!Number.isFinite(scale)||scale<=0)return false
+   if(hit.pane28!=null){
+     glass.break(a.id,hit.pane28)
+     return false
+   }
    const power=kit===6&&!a.kind?48:[12,19,9,17,0,56,87][kit]
    const loss=Math.round(power*[.75,1,1.28][a.kind]*Math.min(1,scale))
    if(loss<=0)return false
@@ -144,23 +154,30 @@ export function createStructures(){
    reduce(a,loss,{x:car.x,y:.76,z:car.z})
    return true
  }
- function frame(ids,from){
+ function frame(ids,from,start=0){
    const data=pack(ids,hp),msg=[revision,from,data]
+   const windows=panes.pack(start)
    // IDs are already ordered by the HP stream (dense packets use map order).
    // No additional bytes on idle frames or legacy damage without a contact.
-   if(!ids.size)return msg
-   let fields='',some=false,history=''
+   if(!ids.size)return windows?[...msg,'','',windows]:msg
+   // On large mixed baselines store the earlier contacts in HP order,
+   // omitting redundant parcel IDs. A zero word means no first contact.
+   const compact=windows&&from===0&&earlier.size*7>ids.size*4+1
+   let fields='',some=false,history=compact?'!':''
    function append(id){
      const v=points[id]
      some||=v!==0
      fields+=alphabet[v>>18]+alphabet[v>>12&63]+alphabet[v>>6&63]+alphabet[v&63]
      const first=earlier.get(id)
-     if(first)history+=alphabet[id>>12]+alphabet[id>>6&63]+alphabet[id&63]+
-       alphabet[first>>18]+alphabet[first>>12&63]+alphabet[first>>6&63]+alphabet[first&63]
+     if(first){
+       if(!compact)history+=alphabet[id>>12]+alphabet[id>>6&63]+alphabet[id&63]
+       history+=alphabet[first>>18]+alphabet[first>>12&63]+alphabet[first>>6&63]+alphabet[first&63]
+     }else if(compact)history+='AAAA'
    }
    if(data[0]==='!'){
      for(let i=0;i<hp.length;i++)if(hp[i]<100)append(i)
    }else ids.forEach(append)
+   if(windows)return [...msg,fields,history,windows]
    if(some)msg.push(fields)
    if(history)msg.push(history)
    return msg
@@ -172,23 +189,35 @@ export function createStructures(){
  function packet(seq,force=false){
    // A dense HP image includes all prior contacts. It must also advertise
    // a full baseline so receivers validate the count against all revisions.
-   const full=force||seq-lastFull>=25||changed.size<=16||dense(pending,hp)
-   const result=full?snapshot():frame(pending,sent)
+   const full=force||seq-lastFull>=25||changed.size+glass.size<=16||dense(pending,hp)
+   const result=full?snapshot():frame(pending,sent,sentGlass)
    if(full)lastFull=seq
-   pending.clear();sent=revision
+   pending.clear();sent=revision;sentGlass=glass.stamp
    return result
  }
  function restore(p,quiet=false){
-   if(!Array.isArray(p)||p.length<3||p.length>5)return false
-   const [r,from,s,fields,history]=p
+   if(!Array.isArray(p)||p.length<3||p.length>6)return false
+   const [r,from,s,fields,history,windows]=p,mixed=p.length===6
    if(!Number.isSafeInteger(r)||!Number.isSafeInteger(from)||from<0||from>r||typeof s!=='string'||s.length>items.length*4||r<revision)return false
    if(from>revision){missing=true;return false}
    if(r===revision)return true
    const list=unpack(s,hp.length)
-   if(!list||!list.length||list.length/2>r-from)return false
+   if(!list||!list.length&&!mixed||list.length/2>r-from)return false
+   if(!mixed&&from===0&&glass.size)return false
    if(p.length>=4&&(typeof fields!=='string'||fields.length!==list.length*2||/[^A-Za-z0-9_-]/.test(fields)))return false
    let extra
-   if(p.length===5){
+   if(mixed&&typeof history==='string'&&history[0]==='!'){
+     if(history.length!==list.length*2+1||/[^A-Za-z0-9_-]/.test(history.slice(1)))return false
+     extra=new Map()
+     for(let k=0;k<list.length;k+=2){
+       const j=k*2+1,id=list[k]
+       const v=value(history,j)<<18|value(history,j+1)<<12|value(history,j+2)<<6|value(history,j+3)
+       if(!v)continue
+       if(!list[k+1]||list[k+1]>65||items[id].kind||fields.slice(k*2,k*2+4)==='AAAA')return false
+       extra.set(id,v)
+     }
+     if(!extra.size)return false
+   }else if(p.length===5||mixed&&history!==''){
      if(typeof history!=='string'||!history.length||history.length%7||history.length*2>list.length*7||/[^A-Za-z0-9_-]/.test(history))return false
      extra=new Map()
      // The sparse first contacts must occur in the same order as the HP
@@ -219,11 +248,17 @@ export function createStructures(){
        if(first!==points[id]||h>=hp[id])return false
      }else if(v!==points[id])return false
    }
+   if(mixed){
+     const next=panes.read(windows,r-from-list.length/2,from===0)
+     if(!next||!next.length&&!list.length)return false
+     // A baseline can contain a pane broken before the parcel fell.
+     for(let i=0;i<next.length;i+=2)glass.break(next[i],next[i+1],quiet)
+   }
    for(let i=0;i<list.length;i+=2)set(list[i],list[i+1],code(i*2),extra?.get(list[i]),quiet)
    revision=r;missing=false
    return true
  }
- return {...query,items,hp,point,preview,holes,changed,fallen,historical,lookup,damage,contact,restore,snapshot,packet,changesAfter,
+ return {...query,items,hp,occupants,glass,point,preview,holes,changed,fallen,historical,lookup,damage,contact,restore,snapshot,packet,changesAfter,
    intact:key=>hp[lookup.get(key)]!==0,
-   get missing(){return missing},get revision(){return revision},get layoutRevision(){return fallen.length}}
+   get missing(){return missing},get revision(){return revision},get shellRevision28(){return shells},get solidRevision(){return stamp},get layoutRevision(){return fallen.length}}
 }

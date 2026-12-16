@@ -4,6 +4,8 @@ import {droneSpace} from './droneSpace.js'
 import {aimRay,sceneImpact,span,cellCost} from './combatPulse.js'
 import {ORION,syncOrbs} from './orion27.js'
 import {createStructures} from './destruction26.js'
+import {readFloors28,readPorches28} from './onlineFloors28.js'
+import {nearHinge28} from './occupancy28.js'
 import {park} from './drive5.js'
 
 const {hypot,max,min,sin,cos,round}=Math
@@ -20,11 +22,21 @@ function valid(m,s){
    (!m.orbs||m.orbs.length<=60&&shape(m.orbs,m.orbs.length,8)&&m.orbs.every(v=>[0,1].includes(v[1])))&&
    shape(m.c,s.fleet.length,5)&&Array.isArray(m.fx)&&m.fx.length<=48&&shape(m.fx,m.fx.length,7)&&m.fx.every(v=>[0,1].includes(v[0]))
 }
-function relocate(g,x,z,yaw){
+function differentLevel(inside,room){
+ if(!inside||!room)return !!inside!==!!room
+ if(inside.id!==room.id||Math.abs(inside.height-room.height)>1.45)return true
+ // On a landing, prediction may cross the half-flight before the next
+ // network frame. Once off the stairs the wing must also match.
+ return !inside.onStair&&!room.onStair&&(inside.floor!==room.floor||inside.wing!==room.wing)
+}
+function relocate(g,x,z,yaw,room){
  if(g.driving)park(g.driving)
  g.driving=null;g.touchDrive21=null;g.onFootSpeed=g.lift=g.jump=g.roll=g.orbit=g.orbitY=0
- Object.assign(g.p,{x,z,angle:yaw,y:1.68,pitch:0})
- g.human.setEnabled(true);g.solids.sync(x,z);g.syncPlayer();g.world.step();g.emit('travel',g.p)
+ Object.assign(g.p,{x,z,angle:yaw,y:1.68+(room?.height||0),pitch:0})
+ g.human.setEnabled(true);g.solids.sync(x,z)
+ if(room)g.walk28?.restore(room)
+ else g.walk28?.reset()
+ g.syncPlayer();g.world.step();g.emit('travel',g.p)
 }
 export function arena({g,start,solo,notice,paused}){
  let s,match,timer,previous,heard,lastShot,chosen,requestUntil
@@ -82,6 +94,9 @@ export function arena({g,start,solo,notice,paused}){
    if(!g.reload)s.reloadSent=false
    const m={t:'move',life:s.life,x:fixed(p.x),z:fixed(p.z),y:fixed(p.y),a:fixed(p.angle),
      c:i,k:chosen??s.kit,active,fire,hold,reload}
+   const walk=g.walk28,entry=walk?.focus
+   const building=walk?.inside?.id??walk?.hint??(entry?.door&&nearHinge28(entry.door,p)?entry.item.id:null)
+   if(i<0&&building!=null)m.b=building
    if(s.repairCity||s.structures?.missing)m.repairCity=true
    // A driver can step out between a collision and this 20 Hz send.
    // Send the final contact with the release, never on the next entry.
@@ -119,11 +134,26 @@ export function arena({g,start,solo,notice,paused}){
  function receive(id,m){
    if(!s||g.finished)return
    if(match){if(id>0&&id<30&&m.t==='move')match.input(id,m)}
-   else if(id===0&&valid(m,s))consume(m)
+   else if(id===0){
+     if(m.t==='start')s.resuming=true
+     else if(valid(m,s))consume(m)
+     // A fast reconnect can repeat the last player frame with newer glass.
+     // Restore only the city, without replaying that frame's effects.
+     else if(s.resuming&&m.t==='snap'&&m.seq===s.seq&&s.structures&&Array.isArray(m.props))restoreCity(m.props)
+   }
+ }
+ function restoreCity(props,first=false){
+   s.repairCity=!s.structures.restore(props,first||!!s.resuming||!!s.repairCity)
+   s.resuming=false
+   if(!s.repairCity)g.syncStructures(s.structures)
  }
  function consume(m){
    const me=m.p.find(v=>v[0]===s.id)
    if(!me)return
+   const rooms=readFloors28(m)
+   if(rooms===false)return
+   const porches=readPorches28(m,rooms)
+   if(porches===false)return
    heard=performance.now();s.seq=m.seq;s.left=m.left;s.kills=m.kills;s.waiting=false
    const first=!s.life
    if(Array.isArray(m.props)){
@@ -132,8 +162,12 @@ export function arena({g,start,solo,notice,paused}){
        s.air=s.air.withDamage(s.structures)
      }
      // Rebuild earlier damage silently when joining an active room.
-     s.repairCity=!s.structures.restore(m.props,first||!!s.repairCity)
-     if(!s.repairCity)g.syncStructures(s.structures)
+     restoreCity(m.props,first)
+     // Rejoining combines the last player frame with a fresh city image.
+     // A floor may have disappeared in between those two snapshots.
+     if(rooms)for(const [seat,id] of m.rooms28){
+       if(!s.structures.hp[id])rooms[seat]=undefined
+     }
    }else s.repairCity=true
    for(const z of s.zones){
      const [owner,progress,both,hp]=m.z[z.id]
@@ -156,30 +190,49 @@ export function arena({g,start,solo,notice,paused}){
      let u=s.remote.get(id)
      if(!u){u={id,team,x,z};s.remote.set(id,u)}
      const speed=min(9,hypot(x-u.x,z-u.z)*8)
-     if(u.life!==life||distance(u,{x,z})>9){u.x=x;u.z=z}
-     Object.assign(u,{tx:x,tz:z,y:1.28+(s.structures?.lift(x,z)||0),yaw,hp,shield,kit,immune,speed,life,flash,driving:car>=0})
+     const room=rooms?.[id]
+     const approach=porches?.[id]
+     const porch28=approach!=null&&s.structures?.hp[approach]?approach:null
+     const ty=1.28+(room?.height??s.structures?.lift(x,z)??0)
+     if(u.life!==life||!hp||distance(u,{x,z})>9||Math.abs(u.y-ty)>1.45){u.x=x;u.z=z;u.y=ty}
+     if(!room)u.y=ty
+     Object.assign(u,{tx:x,tz:z,ty,room28:room,porch28,yaw,hp,shield,kit,immune,speed,life,flash,driving:car>=0})
+     s.structures?.occupants?.set(u,hp?room:null,null,porch28)
      s.units.push(u)
+   }
+   if(s.remote.size!==s.units.length)for(const [id,u] of s.remote)if(!s.units.includes(u)){
+     s.structures?.occupants?.set(u,null)
+     s.remote.delete(id)
    }
    s.targets=s.units.concat(g.foes)
    const [,x,z,yaw,hp,shield,car,life,dead,kit,points,tags]=me
+   const room=rooms?.[s.id]
    const kills=me[15],deaths=me[16]
    hud.classList.toggle('fallen23',!hp)
    if(s.life!==life){
-     relocate(g,x,z,yaw);g.charge=12;g.cool=g.reload=0;g.tap=false
+     relocate(g,x,z,yaw,room);g.charge=12;g.cool=g.reload=0;g.tap=false
      s.life=life;s.fired=0;s.pressed=false;s.mismatch=null;chosen=null;lastShot=null
      if(!first)notice('Ponovo u igri  ·  Štit je obnovljen')
    }else if(!hp&&g.hp){
-     s.mismatch=null;relocate(g,x,z,yaw);g.emit('burst',g.p)
+     s.mismatch=null;relocate(g,x,z,yaw,room);g.emit('burst',g.p)
+   }else if(!hp&&g.walk28?.inside&&!room&&!s.structures?.hp[g.walk28.inside.id]){
+     // The regular movement controller is paused during a respawn.
+     relocate(g,x,z,yaw)
    }else if(hp){
      // Short grace period for a seat request in flight. Repair a denied claim
      // or a stale movement estimate without rewinding every normal network step.
      const local=g.cars.indexOf(g.driving)
      // Allow for centimetre rounding at the room's travel limit. A seat
      // change gets its own grace period even after a stalled position.
-     if(local!==car||distance(g.p,{x,z})>(car<0?6:driveBudget-.01)||car<0&&s.structures?.blocked(g.p.x,g.p.z,0)){
+     const inside=g.walk28?.inside
+     // An intact lot remains solid to traffic. Use the authoritative floor
+     // instead of that outdoor obstruction test for people on the stairs.
+     const wrongFloor=car<0&&((m.correct28&(1<<s.id))||differentLevel(inside,room)||
+       !inside&&!room&&s.structures?.blocked(g.p.x,g.p.z,0))
+     if(local!==car||distance(g.p,{x,z})>(car<0?6:driveBudget-.01)||wrongFloor){
        if(!s.mismatch||s.mismatch.local!==local||s.mismatch.car!==car)s.mismatch={local,car,at:heard}
        if(heard-s.mismatch.at>470){
-         relocate(g,x,z,yaw)
+         relocate(g,x,z,yaw,room)
          // Enter copies the vehicle pose to the player. Restore both the
          // vehicle and its collider first or stale prediction wins forever.
          const c=g.cars[car],row=m.c[car]
@@ -192,6 +245,8 @@ export function arena({g,start,solo,notice,paused}){
        }
      }else s.mismatch=null
    }
+   if(!hp)s.structures?.occupants?.set(g.p,null)
+   else if(porches?.[s.id]!=null&&!g.walk28?.focus&&!g.driving)g.walk28?.update()
    if(hp+shield<g.hp+s.shield){g.emit('hurt');g.play('hurt')}
    if(tags>g.hits)g.emit('tag')
    g.hits=tags;g.score=points;g.hp=hp
@@ -286,7 +341,7 @@ export function arena({g,start,solo,notice,paused}){
      c.angle+=Math.atan2(sin(a),cos(a))*f
      g.place(c)
    }
-   for(const u of s.units){u.x+=(u.tx-u.x)*f;u.z+=(u.tz-u.z)*f}
+   for(const u of s.units){u.x+=(u.tx-u.x)*f;u.z+=(u.tz-u.z)*f;u.y+=(u.ty-u.y)*f}
    for(const d of g.foes)if(d.life){
      d.burn=max(0,d.burn-dt)
      s.air.move(d,(d.tx-d.x)*f,(d.tz-d.z)*f)

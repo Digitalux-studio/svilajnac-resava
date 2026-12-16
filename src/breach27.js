@@ -148,6 +148,14 @@ function blocked(parts,x,z,pad){
  return false
 }
 
+export function stairOpening28(plan,floor,x,z){
+ for(const s of plan.flights){
+   if(s.floor!==floor)continue
+   const r=s.well,dx=x-r.x,dz=z-r.z
+   if(abs(dx*r.u+dz*r.v)<r.a&&abs(dz*r.u-dx*r.v)<r.b)return true
+ }
+ return false
+}
 // A partition in a breached building stops subsequent traces. Include door
 // openings, the lintel above each and the horizontal slabs between floors.
 export function roomTrace27(plan,o,d,limit,inside){
@@ -165,6 +173,7 @@ export function roomTrace27(plan,o,d,limit,inside){
    if(t<=.001||t>=limit)continue
    const sections=plan.item.layers
    const x=o.x+d.x*t,z=o.z+d.z*t
+   if(plan.walk28&&stairOpening28(plan,i-1,x,z))continue
    if(sections?sections.some(q=>q.index===i-1&&inside(q.f,x,z)):inside(plan.item.f,x,z))commit(t,0,dy<0?1:-1,0)
  }
  function crossing(e,door=false,level=null){
@@ -182,7 +191,7 @@ export function roomTrace27(plan,o,d,limit,inside){
    const sign=det>0?-1:1
    commit(t,e.v*sign,0,-e.u*sign)
  }
- if(plan.item.layers){
+ if(plan.item.layers||plan.walk28){
    for(let i=0;i<profile.floors;i++){
      if(levels[i+1]<min(p,p+dy*limit)||levels[i]>max(p,p+dy*limit))continue
      for(const s of plan.sections(i)){

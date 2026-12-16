@@ -1,8 +1,10 @@
 # Svilajnac · Operacija Resava
 
-Ovaj dokument navodi izvore podataka, autore i licence. [Grad u V27](GRAD27.md) opisuje mere, obuhvat modela, postupak provere i poznata odstupanja.
+Ovaj dokument navodi izvore podataka, autore i licence. [Grad u V28](GRAD27.md) opisuje mere, obuhvat modela, postupak provere i poznata odstupanja.
 
 ## Karta, zgrade i adrese
+
+[Ulazi](data/entrances28.bin) i [stepeništa](data/stairs28.bin) su izvedeni podaci pod istom licencom ODbL 1.0 kao osnove iz baze grada. Položaje stvaraju [proračun ulaza](makeEntrances28.cjs) i [proračun stepenica](makeStairs28.cjs) za kretanje kroz izmišljene prostorije. [Položaji okana](data/windows28.bin) nastaju iz geometrije prozora u igri. [Redosled za mrežnu partiju](data/paneOffsets28.bin) određuje [generator](makePaneOffsets28.cjs) iz gotovih modela. [Prohodnost prostorija](data/roomAccess28.json) uključuje korekcije za vrata i podeste. Sličice [stepenica](assets/sprat28.webp) i [ulaza](assets/ulaz28.webp) su kadrovi iz igre.
 
 [Izvedena baza grada](data/city.bin) je JSON u kodiranju UTF-8, kompresovan pomoću gzip-a. Dostupna je pod licencom [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Sadrži prilagođene podatke © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) preuzete kroz [Overpass API](https://wiki.openstreetmap.org/wiki/Overpass_API). Presek je od 12. decembra 2026. u 21 h 49 min 46 s UTC. Granica je [relacija 6322162](https://www.openstreetmap.org/relation/6322162).
 

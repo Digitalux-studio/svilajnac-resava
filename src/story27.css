@@ -170,7 +170,8 @@ body:has(#phone26.counter27[open]) #overlay{background:transparent;backdrop-filt
 #stopFilm27{display:grid;place-content:center;position:absolute;right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));width:44px;height:44px;border-radius:50%;background:#031321dc;border:1px solid #fff8;font:600 32px/1 Barlow}
 @media(max-width:610px){
  #features27{display:grid;grid-template-columns:repeat(2,1fr)}
- #features27 #playFilm27{grid-column:span 2;min-height:clamp(92px,19vh,172px)}
+ #features27:not(:has(#playFilm27:not([hidden]))) #explore27{grid-column:span 2}
+ #features27 #playFilm27 svg{height:25px;width:25px;padding:5px}
  #features27 button{min-height:clamp(93px,15vh,150px)}
  #features27 button:not(#playFilm27) svg{display:none}
  #features27 small{letter-spacing:.02em}

@@ -80,7 +80,8 @@ async function build(){
  }
  const legal=(read('THIRD_PARTY.txt')+'\n'+read('IZVORI.md')).replace(/--/g,'- -')
  html=html.replace('__LOGO12__',()=>url('assets/title12.webp','image/webp')).replace('<!--ATLAS-->',()=>read('atlas.html'))
-  .replace('__ROOMPOSTER27__',()=>url('assets/soba27.webp','image/webp'))
+  .replace('__ROOMPOSTER27__',()=>url('assets/sprat28.webp','image/webp'))
+  .replace('__MATCHPOSTER28__',()=>url('assets/ulaz28.webp','image/webp'))
   .replace('__CUTPOSTER27__',()=>url('assets/proboj27.webp','image/webp'))
   .replace('__KANAL27__',()=>url('assets/kanal27.mp4','video/mp4'))
   .replace('/*FONTS*/','').replace('/*CSS*/',()=>css).replace('/*GAME*/',()=>script.replace(/<\/script/gi,'<\\/script'))+'\n<!--\n'+legal+'\n-->'
@@ -100,7 +101,7 @@ async function build(){
    assert(game.includes('touchDrive21')&&game.includes('walk21'),'Analog touch controls')
    assert(html.includes('#hud #touch [data-key=KeyS]')&&!html.includes('#hud #touch [data-key=KeyW]'),'Brake-only pedal layout')
    for(const s of ['id="stick"','id="pads"','id="home"','OpenStreetMap','WorldCover','Mapzen','woff2'])assert(html.includes(s),s)
-   for(const s of ['window.qa=','__LOGO12__','__FILM27__','__FILMPOSTER27__','__ROOMPOSTER27__','__CUTPOSTER27__','__KANAL27__','/*GAME*/','/*CSS*/','/*FONTS*/','<!--ATLAS-->','/*FILES*/'])assert(!html.includes(s)&&!game.includes(s),s)
+   for(const s of ['window.qa=','__LOGO12__','__FILM27__','__FILMPOSTER27__','__ROOMPOSTER27__','__MATCHPOSTER28__','__CUTPOSTER27__','__KANAL27__','/*GAME*/','/*CSS*/','/*FONTS*/','<!--ATLAS-->','/*FILES*/'])assert(!html.includes(s)&&!game.includes(s),s)
    if(!standalone){
      new vm.Script(read(out+'/sw.js'))
      const app=JSON.parse(read(out+'/manifest.webmanifest'))

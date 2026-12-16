@@ -5,7 +5,7 @@ const {WebSocketServer}=require('ws')
 const {createRooms,newCode}=require('./rooms.cjs')
 
 const game='https://svilajnac-resava.vercel.app'
-const version='resava-online-3'
+const version='resava-online-4'
 const busy='Server je zauzet. Sačekaj malo pa pokušaj ponovo.'
 
 // Build local source only. All matches share the city's collision index,
@@ -69,7 +69,7 @@ function createInternet({testOrigin=''}={}){
     let m
     if(!binary)try{m=JSON.parse(raw.toString())}catch{}
     if(!m||!['host','join','resume'].includes(m.t))return reject(ws,'Prvo napravi sobu ili unesi njen kod.')
-    if(m.version!==version)return reject(ws,'Verzije igre i servera se razlikuju. Osveži igru.')
+    if(m.version!==version)return reject(ws,'Verzije igre i servera se razlikuju. Osveži igru na svim uređajima i ponovo otvori pozivnicu.')
     if(m.t==='host'){
       if(rooms.size>=4||!allowHost())return reject(ws,busy)
       let code

@@ -16,21 +16,43 @@ export function roomShade27(a,storeys,coarse){
  map.needsUpdate=true
  const bounds=new T.Vector4(x0,z0,1/w,1/d)
  const list=Array.from(storeys)
+ // Sample the same texel centres on every floor. Keep double precision
+ // through the distance calculation so the stored light bytes don't drift.
+ const xs=new Float64Array(width),zs=new Float64Array(rows),along=new Float64Array(width)
+ for(let i=0;i<width;i++)xs[i]=(i+.5)/sx
+ for(let j=0;j<rows;j++)zs[j]=(j+.5)/sz
  let offset=0
  function level(k){offset=width*rows*list.indexOf(k)}
  function stamp(x,z,u,v,hw,hd,radius,channel,amount){
-   if(!n)return
    const dx=abs(u)*hw+abs(v)*hd+radius,dz=abs(v)*hw+abs(u)*hd+radius
    const s=max(0,floor((x-dx-x0)*sx)),f=min(width,ceil((x+dx-x0)*sx))
    const t=max(0,floor((z-dz-z0)*sz)),b=min(rows,ceil((z+dz-z0)*sz))
    const inv=1/(radius*radius)
+   // Lamps, daylight and smoke cover many pixels, but their unrotated
+   // falloff only needs one edge distance per column and one per row.
+   if(abs(u)===1&&v===0){
+     for(let i=s;i<f;i++){
+       const a=max(0,abs(xs[i]+(x0-x))-hw)
+       along[i]=a*a
+     }
+     for(let j=t;j<b;j++){
+       const c=max(0,abs(zs[j]+(z0-z))-hd),across=c*c
+       let index=(offset+j*width+s)*4+channel
+       for(let i=s;i<f;i++,index+=4){
+         const k=1-(along[i]+across)*inv
+         // Uint8 assignment truncates positive light contributions.
+         if(k>0)data[index]=max(data[index],amount*k*k)
+       }
+     }
+     return
+   }
    for(let j=t;j<b;j++){
-     const p=(j+.5)/sz+(z0-z)
+     const p=zs[j]+(z0-z)
      let index=(offset+j*width+s)*4+channel
      for(let i=s;i<f;i++,index+=4){
-       const q=(i+.5)/sx+(x0-x),a=max(0,abs(u*q+v*p)-hw),c=max(0,abs(u*p-v*q)-hd)
+       const q=xs[i]+(x0-x),a=max(0,abs(u*q+v*p)-hw),c=max(0,abs(u*p-v*q)-hd)
        const k=1-(a*a+c*c)*inv
-       if(k>0)data[index]=max(data[index],floor(amount*k*k))
+       if(k>0)data[index]=max(data[index],amount*k*k)
      }
    }
  }
