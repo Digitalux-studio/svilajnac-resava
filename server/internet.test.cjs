@@ -6,7 +6,7 @@ const {performance}=require('node:perf_hooks')
 const {WebSocket}=require('ws')
 const {createInternet}=require('./internet.cjs')
 
-const version='resava-online-1'
+const version='resava-online-3'
 const origin='https://svilajnac-resava.vercel.app',local='http://127.0.0.1:4173'
 const host={t:'host',version,name:'Domaćin',long:false}
 const join=code=>({t:'join',version,code,name:'Gost'})
@@ -56,7 +56,7 @@ test('public endpoint only accepts the game origin, route and initial handshake'
   for(const ws of [socket(local),socket(origin+'.invalid'),socket(origin,'/'),socket(origin,'/match?code=abc')]){
     await assert.rejects(once(ws,'open',{signal:AbortSignal.timeout(3000)}))
   }
-  assert.match(await rejected({...host,version:'resava-online-2'}),/Verzije/)
+  assert.match(await rejected({...host,version:'resava-online-1'}),/Verzije/)
   await rejected({t:'move',version})
   await rejected(null)
   for(const code of ['ABCDEFGH','11111111','1OAAAAAA','1ABC','1AAAAAAA2',null,{}]){

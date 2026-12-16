@@ -29,7 +29,7 @@ if(origin!==address&&(host!=='127.0.0.1'||url.origin!==origin||url.protocol!=='h
   throw Error('RESAVA_ORIGIN zahteva HTTPS i lokalni proxy na 127.0.0.1')
 }
 const types={'.js':'text/javascript; charset=utf-8','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp',
-  '.woff2':'font/woff2','.webmanifest':'application/manifest+json','.html':'text/html; charset=utf-8'}
+  '.woff2':'font/woff2','.webmanifest':'application/manifest+json','.html':'text/html; charset=utf-8','.mp4':'video/mp4'}
 const assets=new Set(files)
 const root=path.join(__dirname,'public')
 const rooms=createRooms({createMatch,air:droneSpace({solids:{grid:blocks()}}),cars:fleet,version})
