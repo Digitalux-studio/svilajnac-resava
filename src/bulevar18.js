@@ -111,7 +111,11 @@ function strip(which,ranges){
    }
  }
  if(which===0)service(B,F)
- if(which===3)balconies(B)
+ if(which===3){
+   B.section27(397308934)
+   balconies(B)
+   B.section27()
+ }
  if(which===3)perimeter(B,693,786,-10.95,false)
  if(which===5){
    perimeter(B,1034,1087,-11.45,true)
@@ -238,6 +242,8 @@ export function createBulevar18(){
 // existing playable workshop entrance. The opposite end is left untouched.
 function service(B,F){
  const {at,slab,quad,bar,level,point,paving}=B
+ const owner=398052546
+ B.section27(owner)
  const wall=[-795.89,155.36,-.519]
  at(wall)
  level(0)
@@ -296,7 +302,8 @@ function service(B,F){
  quad([point(-.2,6.72,.6),point(-.2,6.72,-6.64),point(5,9.73,-3.02)],0xad5b3d,1)
  slab(4.9,.672,3.3,9.94,.7,.88,0x24262a)
  const [sx,,sz]=point(4.9,3.3,1.034)
- F.panel(sx,sz,.312,3.292,7.8,.91,19)
+ F.panel(sx,sz,.312,3.292,7.8,.91,19,0,1,owner)
+ B.section27() // Keep the public paving and parking stripes.
  level(1)
  for(let i=0;i<9;i++)paving(i*1.07,.23,1.07,3.04,.078,0xb3b1a9,2)
  const apron=[[-808.6,158.2],[-805.5,158.46],[-795.89,155.36],[-772.71,168.61],[-775.9,178.6],[-806.9,166.1]]
@@ -305,12 +312,14 @@ function service(B,F){
  }
  at(wall)
  for(let j=0;j<5;j++)paving(4.36*j+.31,.35,.094,5,.086,0xe4dfcf)
+ B.section27(owner)
  for(let j=0;j<6;j++){
    let u=2.18+j*4.36
    slab(u,-1.988,5.82,4.39,4.06,1.06,0xe3e0ce,2)
    slab(u,.294,6.705,4.39,.372,.19,0xc2b7a3)
  }
  at([-805.5,158.46,.312]);slab(4.9,.366,6.674,10.14,.45,.15,0xc4b49c)
+ B.section27()
 }
 function balconies(B){
  const {at,slab,bar,level}=B

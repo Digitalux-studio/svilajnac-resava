@@ -43,18 +43,36 @@ function navigation(zones,air){
     }
     return edges[i]
   }
+  // Collapses can only open routes. Keep explored costs, and relax only
+  // shorter paths from a newly opened edge. A cell can occupy one queue slot.
+  function enqueue(f,i){
+    if(f.queued[i])return
+    if(!f.active){f.active=true;jobs.push(f)}
+    f.queued[i]=1;f.queue[f.end++%n]=i
+  }
   function request(goal){
     if(fields[goal.id])return fields[goal.id]
-    const cost=new Uint16Array(n),queue=new Uint32Array(n)
-    const f={cost,queue,read:0,end:0}
+    const cost=new Uint16Array(n),queue=n<65536?new Uint16Array(n):new Uint32Array(n)
+    const f={cost,queue,queued:new Uint8Array(n),read:0,end:0}
     const center=index(goal)
     // Seed the entire inner circle, including separate accessible entrances.
     for(let r=-2;r<=2;r++)for(let c=-2;c<=2;c++){
       const i=center+r*width+c
-      if(free(i)){cost[i]=1;queue[f.end++]=i}
+      if(free(i)){cost[i]=1;enqueue(f,i)}
     }
-    fields[goal.id]=f;jobs.push(f)
+    fields[goal.id]=f
     return f
+  }
+  function openLot(a){
+    const left=max(1,Math.floor((a.l-x0)/cell)-2),right=min(width-2,ceil((a.r-x0)/cell)+2)
+    const top=max(1,Math.floor((a.t-z0)/cell)-2),bottom=min(height-2,ceil((a.b-z0)/cell)+2)
+    for(let row=top;row<=bottom;row++)for(let col=left;col<=right;col++){
+      const i=col+row*width
+      if(valid[i]===2)valid[i]=0
+      if(known[i]===edges[i])continue
+      known[i]=edges[i]
+      for(const f of fields)if(f?.cost[i])enqueue(f,i)
+    }
   }
   function expand(){
     if(!jobs.length)return
@@ -62,13 +80,16 @@ function navigation(zones,air){
     for(let block=0;block<32&&jobs.length;block++){
       const f=jobs[0],{cost,queue}=f
       for(let k=0;k<64&&f.read<f.end;k++){
-        const i=queue[f.read++],mask=links(i)
+        const i=queue[f.read++%n],mask=links(i)
+        f.queued[i]=0
         for(let d=0;d<8;d++)if(mask&(1<<d)){
           const j=i+offset[d]
-          if(!cost[j]){cost[j]=cost[i]+1;queue[f.end++]=j}
+          if(!cost[j]||cost[j]>cost[i]+1){cost[j]=cost[i]+1;enqueue(f,j)}
         }
       }
-      if(f.read>=f.end){f.queue=null;jobs.shift()}
+      if(f.read>=f.end){
+        f.active=false;f.read=f.end=0;jobs.shift()
+      }
       if(performance.now()-start>1.3)break
     }
   }
@@ -101,12 +122,13 @@ function navigation(zones,air){
     }
     state.x=x(best);state.z=z(best)
   }
-  return {expand,waypoint}
+  return {expand,waypoint,openLot}
 }
 
 export function botController({people,air,zones,drones,fleet,open,input,structures}){
   const states=new Map()
-  let nav=navigation(zones,air),layout=structures?.layoutRevision
+  const nav=navigation(zones,air)
+  let layout=structures?.layoutRevision
   const used=[new Uint8Array(zones.length),new Uint8Array(zones.length)]
   let seed=31337
   function random(){
@@ -205,9 +227,10 @@ export function botController({people,air,zones,drones,fleet,open,input,structur
     input(u.id,m)
   }
   return (now,dt)=>{
-    if(layout!==structures?.layoutRevision){
-      nav=navigation(zones,air)
-      layout=structures.layoutRevision
+    while(layout<structures?.layoutRevision){
+      const a=structures.fallen[layout++]
+      nav.openLot(a)
+      if(a.annexes)for(const b of a.annexes)nav.openLot(b)
     }
     nav.expand()
     for(const u of people.values())if(u.bot&&u.hp){

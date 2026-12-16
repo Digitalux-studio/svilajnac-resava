@@ -1,8 +1,8 @@
 import {socketSession} from './arenaSocket.js'
 
 // Keep timers and resume credentials here while WebGL compiles on the page.
-// Snapshots are complete states. Bound the render queue to one in flight
-// and one newest replacement, while room/start/over stay ordered and prompt.
+// Only the newest snapshot waits behind a busy frame. The city revision
+// handles skipped deltas. Room/start/over stay ordered and prompt.
 let socket,inFlight=false,latest=null,closed=false
 function flush(){
  if(inFlight||!latest||closed)return

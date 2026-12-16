@@ -212,7 +212,7 @@ export function createPlates({data,ground,nearest,outside,shops}){
     const group=new T.Group()
     group.name='Kućni brojevi'
     if(level!==2||!buildings.length)return group
-    const positions=[],uv=[],indices=[],normals=[]
+    const positions=[],uv=[],indices=[],normals=[],ranges27=[]
     let signs=0
     function plate(label,x,z,y,nx,nz,d,street=false){
       const box=rects.get(label)
@@ -262,7 +262,10 @@ export function createPlates({data,ground,nearest,outside,shops}){
         }
       }
     }
+    let previous
     for(const b of buildings){
+      if(previous!==undefined)ranges27.push(previous,positions.length)
+      previous=b.id
       const list=homes.get(b.id)
       if(!list)continue
       if(b.shops?.length){
@@ -305,6 +308,7 @@ export function createPlates({data,ground,nearest,outside,shops}){
     geo.setAttribute('normal',new T.Float32BufferAttribute(normals,3))
     geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
     geo.setIndex(indices);geo.computeBoundingSphere()
+    ranges27.push(previous,positions.length);geo.userData.lots27=ranges27
     const mesh=new T.Mesh(geo,material)
     mesh.name='Emajlirane tablice'
     mesh.userData.numbers=indices.length/6-signs;mesh.userData.streetSigns=signs

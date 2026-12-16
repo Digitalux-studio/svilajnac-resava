@@ -34,8 +34,9 @@ export function prepareQuay17(data){
  // Keep the short final connection outside the long bridge ramp.
  const p=paths[0]
  const rampTurn=[-174.35,354.74,-179.17,361.93,-183.62,367.04,-187.41,371.69,-188.87,373.63,-186.54,374.63]
- const approach=p.slice(0,-2).concat(rampTurn)
- walks17.push([approach,1.94,0],[paths[1].slice(2),1.92,0],[paths[2],1.91,0])
+ // Map and mesh must meet Aleja at the foot of the ramp, outside its rail.
+ p.splice(-2,2,...rampTurn)
+ walks17.push([p,1.94,0],[paths[1].slice(2),1.92,0],[paths[2],1.91,0])
  // A worn strip along the other crest, near the apartment buildings.
  // Leave the frontage road and the paved sections alone.
  for(const [start,end,side] of [[-851,-305,1],[-265,-18,-1],[188,522,1],[206,514,-1]]){

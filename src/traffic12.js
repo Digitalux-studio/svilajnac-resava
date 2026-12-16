@@ -35,11 +35,12 @@ function insideLayer(polygons,x,z){
   }
   return false
 }
-function validSurface(x,z,road){
+function validSurface(x,z,road,gravel=false){
   const i=floor(x/size),j=floor(z/size),tile=data.tiles[i+','+j]
   if(!tile)return false
   const X=(x-i*size)*100,Z=(z-j*size)*100
-  return road?insideLayer(tile[1],X,Z):insideLayer(tile[2],X,Z)||insideLayer(tile[17],X,Z)||insideLayer(tile[3],X,Z)
+  if(road)return insideLayer(tile[1],X,Z)||gravel&&insideLayer(tile[4],X,Z)
+  return insideLayer(tile[2],X,Z)||insideLayer(tile[17],X,Z)||insideLayer(tile[3],X,Z)
 }
 
 // Restrict the obstacle lookup to nearby physics tiles. The secondary
@@ -48,7 +49,7 @@ function obstacles(){
   const cells=new Map(),span=12
   let grid
   function init(map){if(grid!==map){grid=map;cells.clear()}}
-  function clear(x,z,margin=.312){
+  function clear(x,z,margin=.312,damage=null){
     if(!grid)return true
     const u=floor(x/span),v=floor(z/span),id=u*8192+v
     let list=cells.get(id)
@@ -68,6 +69,12 @@ function obstacles(){
       cells.set(id,list)
     }
     for(const {h,c,s} of list){
+      if(damage&&h.owner!==undefined){
+        // Match the physics grid on sector reload. Cleared lots open up,
+        // but both ends of a patrol car still need to clear a wreck.
+        const id=damage.lookup.get(h.owner)
+        if(damage.hp[id]===0&&damage.items[id].kind!==2)continue
+      }
       const dx=x-h.x,dz=z-h.z
       if(abs(dx*c-dz*s)<h.w*.5+margin&&abs(dx*s+dz*c)<h.d*.5+margin)return false
     }
@@ -168,13 +175,14 @@ function previewLane(o,d){
 function shiftLane(f,n){
   f.x-=f.dz*n;f.z+=f.dx*n
 }
+function pedestrianContact(f,p){
+  if(length2(f,p)>=9)return false
+  const x=p.x-f.x,z=p.z-f.z
+  return abs(x*f.dx+z*f.dz)<2.46&&abs(x*f.dz-z*f.dx)<1.29
+}
 function canMove(f,fleet,traffic,o,space,p,driving){
-  if(!carClear(f,space))return false
-  if(!driving&&length2(f,p)<9){
-    const x=p.x-f.x,z=p.z-f.z
-    if(abs(x*f.dx+z*f.dz)<2.46&&abs(x*f.dz-z*f.dx)<1.29)return false
-  }
-  for(const b of fleet)if(gapBetween(f,b)<.02)return false
+  if(!carClear(f,space)||!driving&&pedestrianContact(f,p))return false
+  for(const b of fleet)if(gapBetween(f,b)<.02||b.officer&&pedestrianContact(f,b.officer))return false
   for(const b of traffic)if(b!==o&&gapBetween(f,b)<.02)return false
   return true
 }
@@ -214,7 +222,10 @@ function driverStep(o,p,fleet,traffic,dt,space,check,driving){
   const L=o.lane,N=o.next
   let target=o.cruise*(L.r[6]===3?1:.814)
   let gap=driving?99:ahead(o,p,1.62)
-  for(const car of fleet)gap=min(gap,ahead(o,car,2.04))
+  for(const car of fleet){
+    gap=min(gap,ahead(o,car,2.04))
+    if(car.officer)gap=min(gap,ahead(o,car.officer,1.62))
+  }
   for(const other of traffic){
     if(other===o)continue
     const d=ahead(o,other,1.985)
@@ -293,10 +304,15 @@ function spawnCars(state,g,radius,count,initial){
     lanePosition(o)
     if(!o.next||onFootway17(o.x,o.z,o.yaw,.94,2.11)||!validSurface(o.x,o.z,true)||!state.space.clear(o.x,o.z,1.08)||
       !state.space.clear(o.x+o.dx*1.2,o.z+o.dz*1.2,.98)||!state.space.clear(o.x-o.dx*1.2,o.z-o.dz*1.2,.98))continue
-    if(cars.some(c=>length2(o,c)<sq(13.5))||(g.cars||[]).some(c=>length2(o,c)<sq(6.6)))continue
+    if(cars.some(c=>length2(o,c)<sq(13.5))||
+       streetFleet(g).some(c=>length2(o,c)<sq(6.6)||c.officer&&length2(o,c.officer)<sq(6.6)))continue
     cars.push(o);state.created++
   }
 }
+
+// During a story pursuit both approaching and newly streamed drivers
+// account for the police cars. Keep the player's own garage unchanged.
+const streetFleet=g=>g.story?.active&&g.story.pursuit?.fleet||g.cars||[]
 
 function contacts(g,cars,bodies){
   for(const [o,b] of bodies)if(!cars.includes(o)||length2(o,g.p)>400){
@@ -335,7 +351,7 @@ export function createTraffic(solid=false){
       }
       spawnCars(state,g,d,carCount[q],initial)
     }
-    const cars=state.cars,fleet=g.cars||[],check=time>=nextCheck
+    const cars=state.cars,fleet=streetFleet(g),check=time>=nextCheck
     if(check)nextCheck=time+.195
     const menu=g.mode==='home'
     for(const o of cars)driverStep(o,p,fleet,cars,dt,space,check,g.driving)

@@ -1,10 +1,11 @@
 {
   "name": "svilajnac-resava",
-  "version": "21.0.0",
-  "description": "Svilajnac V21 · Full HD i upravljanje dodirom",
+  "version": "27.0.0",
+  "description": "Svilajnac V27 · Druga smena i Disaster",
   "scripts": {
     "build": "node build.cjs",
-    "test": "node build.cjs --verify && node arena.test.cjs && node p2p-reconnect.test.cjs && node --test --test-concurrency=2 arena-invite.test.cjs arenaSocketWorker.test.cjs server/rooms.test.cjs server/internet.test.cjs combat.test.cjs campaign.test.cjs encounter.test.cjs room26.test.cjs src/reaction26.test.js"
+    "test": "node build.cjs --verify && node arena.test.cjs && node p2p-reconnect.test.cjs && node --test --test-concurrency=2 arena-invite.test.cjs arenaSocketWorker.test.cjs server/rooms.test.cjs server/internet.test.cjs combat.test.cjs campaign.test.cjs encounter.test.cjs room26.test.cjs src/reaction26.test.js staff27.test.cjs story27.test.cjs terrain27.test.cjs city27.test.cjs carsija27.test.cjs mara27.test.cjs streets27.test.cjs auto27.test.cjs statueRuins27.test.cjs sync27.test.cjs sound27.test.cjs patrolSound27.test.cjs debris27.test.cjs finish27.test.cjs scars27.test.cjs driveResume27.test.cjs wires27.test.cjs farRuins27.test.cjs heapCache27.test.cjs morava27.test.cjs chase27.test.cjs touchDrive27.test.cjs roomProps27.test.cjs breach27.test.cjs roomShell27.test.cjs roomTour27.test.cjs roomDisplay27.test.cjs roomView27.test.cjs wings27.test.cjs pruning27.test.cjs networkBreach27.test.cjs shards27.test.cjs splinters27.test.cjs",
+    "test:routes": "node --test storyRoute27.test.cjs"
   },
   "type": "commonjs",
   "dependencies": {

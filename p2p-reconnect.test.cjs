@@ -76,7 +76,7 @@ function fixture(){
   }
   const host=endpoint(),room=host.events[0].data,guest=endpoint(room),first=connections[0]
   function offer(recovery=2){
-    const c=new Channel(guest.peer.id,{label:'disaster-v1',serialization:'raw',reliable:true,metadata:{recovery}})
+    const c=new Channel(guest.peer.id,{label:'disaster-v2',serialization:'raw',reliable:true,metadata:{recovery}})
     host.peer.emit('connection',c)
     return c
   }

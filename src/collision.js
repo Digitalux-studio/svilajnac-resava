@@ -1,3 +1,5 @@
+import {parkedKey,pumpOwner,bust27,stands27,tractor27} from './cityIndex27.js'
+import {terraceBlocks27} from './maraTerrace27.js'
 import {frontBlocks18} from './front18.js'
 import {nisBlocks18} from './nis18.js'
 import {roadBlocks18} from './petra18.js'
@@ -28,11 +30,12 @@ function rectangle(f,x,z){
 }
 export function blocks(){
  const grid=new Map()
+ let owner
  function add(x,z,w,d,h,a=0){
    if(!Number.isFinite(x+z+w+d+h+a)||w<.01||d<.01)return
    const k=keyAt(x,z)
    if(!grid.has(k))grid.set(k,[])
-   grid.get(k).push({x,z,w,d,h,a})
+   grid.get(k).push({x,z,w,d,h,a,owner})
  }
  function line(x,z,u,v,w=.21,h=10){
    const l=hypot(u-x,v-z),q=Math.max(1,Math.ceil(l/100)),a=atan2(z-v,u-x)
@@ -43,6 +46,7 @@ export function blocks(){
  }
  for(let [id,x,z,f,k,levels] of data.buildings){
   if(id===1082292215||pumpLots.includes(id)||id===398033592)continue
+  owner=id
   const h=id===397300819?8.0:id===397313711?7.16:id===397300820?10.47:id===397316542?12.75:k==='industrial'?6.1:3.1*levels+.8
   if(f.length===8&&!byBuilding.has(id)&&rectangle(f,x,z)){
    let [a,b,c,d,e,g]=f
@@ -52,32 +56,41 @@ export function blocks(){
    line(f.at(-2),f.at(-1),f[0],f[1],.16,h)
   }
  }
+ owner=undefined
  add(625.08,1393.82,32.8,.22,1.39,-.5216)
  for(const b of bridgeBlocks14)add(...b)
  for(const b of [...quayBlocks17,...quayBridgeBlocks17])add(...b)
- for(const b of parkBlocks15)add(...b)
- for(const b of topParkBlocks15)add(...b)
- for(const b of [...courtBlocks16,...fenceBlocks16,...campusBlocks16])add(...b)
- for(const b of postBarriers14)add(...b)
- for(const o of dinoSolids13)add(...o)
+ function owned(key,b){owner=key;add(...b);owner=undefined}
+ for(const [i,b] of parkBlocks15.entries())owned(i===0?'kolo':undefined,b)
+ for(const [i,b] of topParkBlocks15.entries())owned(i<3?'memorial':undefined,b)
+ for(const b of [...courtBlocks16,...fenceBlocks16,...campusBlocks16])owned(b===bust27?'bust':undefined,b)
+ for(const [i,b] of postBarriers14.entries())owned(i<2?'kiosk':i>=4?397300819:undefined,b)
+ for(const [i,o] of dinoSolids13.entries())owned(i<5?'dinoGate':undefined,o)
  for(const b of fittings)add(...b)
- for(const b of pumpBarriers)add(...b)
- for(const b of stationBlocks)add(...b)
+ for(const [i,b] of pumpBarriers.entries())owned(pumpOwner(i),b)
+ for(const [i,b] of stationBlocks.entries())owned(i<2?'coach'+i:397304220,b)
  for(const [x,z,w,d,a] of [[-333.51,204.92,49.22,25.48,-.7452],[-339.245,238.25,21.44,11.94,-.708],[-367.45,210.98,9.32,9.07,-.772]])add(x,z,w,d,1.55,a)
  const lm=data.landmarks
  for(const [k,p] of Object.entries(lm)){
   if(k==='fuel'){
-    for(const b of [...nisBlocks18,...frontBlocks18,...roadBlocks18])add(...b)
+    for(const b of nisBlocks18)owned(1082292215,b)
+    for(const b of frontBlocks18)owned(398398977,b)
+    for(const b of roadBlocks18)add(...b)
   }else if(k!=='fountain'){
+    owner=k
     local(p,0,0,p[2],p[3],({church:13,stevan:4,mary:6,prestige:20,dome:19,town:12,museum:8})[k])
     if(k==='museum'){local(p,-10.7,22,24,7,5);local(p,21,20,11,4,1.45)}
     if(k==='town')local(p,0,10.57,8.7,1.4,8)
+    if(k==='prestige')for(const b of terraceBlocks27(p))local(p,...b)
+    owner=undefined
   }
  }
  gateSolids(add)
- add(84.86,449.96,4,4,.64)
+ owned('jet',[84.86,449.96,4,4,.64])
  const stadium=data.soccer[0]
- for(let a of [[-57.45,-10.5,9.85,51.6,5.8],[-63.5,-28,2.45,16.6,4.9],[-49.86,-10.5,5.3,47.6,1.7],[-37.2,-7,.7,6.4,.66],[-37.2,7,.7,6.4,.66],[0,52.68,7.48,2.04,2.44],[0,-52.68,7.48,2.04,2.44]])local(stadium,...a)
+ owner=398033592
+ for(const b of stands27)local(stadium,...b)
+ owner=undefined
  for(const f of data.waterblock)along(f,(x,z,u,v)=>line(x,z,u,v,.31,3.4))
  const [x,z,u,v]=data.bounds
  line(x,z,u,z,.84,40);line(x,z,x,v,.84,40);line(x,v,u,v,.84,40);line(u,z,u,v,.84,40)
@@ -96,13 +109,95 @@ export function blocks(){
  add(...flowers(8.44,6.37),9.94,3.26,1.08,flowers.yaw)
  add(...market(1.331,7.99),.137,.137,2.98,market.yaw)
  add(...market(35.06,6.48),2.37,1.21,.81,market.yaw)
- for(const [x,z,a] of data.parked)add(x,z,1.78,4.1,1.41,a)
+ for(const [i,[x,z,a]] of data.parked.entries())owned(parkedKey(i),[x,z,1.78,4.1,1.41,a])
+ owned('tractor',tractor27)
  return grid
 }
 // Maintain physics within a moving window. The strips overlap the visible play area beyond any query length.
 export class NearbySolids{
  constructor(grid,add,remove){
   this.grid=grid;this.add=add;this.remove=remove;this.active=new Map()
+  this.owners=new Map();this.handles=new Map();this.damage=null;this.fallen=0
+  this.cuts=new Map();this.stamp=0;this.bounds=new WeakMap()
+ }
+ releaseCut(key){
+   const old=this.cuts.get(key)
+   if(!old)return
+   for(const c of old.pieces){
+     this.handles.delete(c.handle);this.remove(c)
+   }
+   this.cuts.delete(key)
+ }
+ section(plan){
+   const {item:a}=plan,key=a.key
+   const owners=this.owners.get(key)
+   if(!owners?.size||this.cuts.get(key)?.plan===plan||plan.rooms.profile.open)return
+   this.releaseCut(key)
+   const pieces=[]
+   this.cuts.set(key,{plan,pieces})
+   for(const body of owners)this.open(body,a)
+   for(const w of [...plan.walls,...plan.rooms.solids]){
+     const c=this.add(w.x,w.z,w.w,w.d,w.h,w.a,w.base)
+     this.handles.set(c.handle,key);pieces.push(c)
+   }
+ }
+ open(body,a){
+   // An adjoining terrace, pump or canopy has its own bounds. Keep those
+   // solid instead of deleting the entire parcel on the first wall hit.
+   const b=this.bounds.get(body)
+   if(a.annexes?.some(o=>Math.abs(b.x-o.x)<.14&&Math.abs(b.z-o.z)<.14))return
+   body.setEnabled(false)
+ }
+ setDamage(next){
+  if(this.damage!==next){
+    if(this.fallen||this.cuts.size)for(const bodies of this.owners.values())for(const c of bodies)c.setEnabled(true)
+    for(const key of this.cuts.keys())this.releaseCut(key)
+    this.damage=next;this.fallen=this.stamp=0
+  }
+  if(!next)return
+  if(next.holes?.size)this.stamp=next.changesAfter(this.stamp,id=>{
+    const plan=next.holes.get(id)
+    if(plan)this.section(plan)
+  })
+  while(this.fallen<next.fallen.length){
+    const {key,kind}=next.fallen[this.fallen++]
+    this.releaseCut(key)
+    // A burnt shell keeps the same fixed footprint as a disabled
+    // driveable car. Only cleared non-vehicle lots become passable.
+    if(kind===2)continue
+    const active=this.owners.get(key)
+    if(active)for(const c of active)c.setEnabled(false)
+  }
+ }
+ track(b){
+   const body=this.add(b.x,b.z,b.w,b.d,b.h,b.a)
+   if(b.owner!==undefined){
+     let owners=this.owners.get(b.owner)
+     if(!owners)this.owners.set(b.owner,owners=new Set())
+     owners.add(body);this.handles.set(body.handle,b.owner)
+     this.bounds.set(body,b)
+     if(this.damage&&!this.damage.intact(b.owner)){
+       const lot=this.damage.items[this.damage.lookup.get(b.owner)]
+       if(lot.kind!==2)body.setEnabled(false)
+     }else if(this.damage?.holes?.size){
+       const plan=this.damage.holes.get(this.damage.lookup.get(b.owner))
+       if(plan){
+         if(this.cuts.has(b.owner))this.open(body,plan.item)
+         else this.section(plan)
+       }
+     }
+   }
+   return body
+ }
+ forget(body){
+   const owner=this.handles.get(body.handle)
+   if(owner!==undefined){
+     const s=this.owners.get(owner)
+     s.delete(body)
+     if(!s.size){this.owners.delete(owner);this.releaseCut(owner)}
+     this.handles.delete(body.handle)
+   }
+   this.remove(body)
  }
  sync(x,z){
   const i=floor(x/size),j=floor(z/size)
@@ -111,11 +206,11 @@ export class NearbySolids{
   const want=new Set()
   for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++)want.add(a+','+b)
   for(let [key,bag] of this.active)if(!want.has(key)){
-    for(let body of bag)this.remove(body)
+    for(let body of bag)this.forget(body)
     this.active.delete(key)
   }
   for(let key of want)if(!this.active.has(key)){
-    this.active.set(key,(this.grid.get(key)||[]).map(b=>this.add(b.x,b.z,b.w,b.d,b.h,b.a)))
+    this.active.set(key,(this.grid.get(key)||[]).map(b=>this.track(b)))
   }
   return true
  }

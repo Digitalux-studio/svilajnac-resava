@@ -6,9 +6,10 @@ import {shared} from './graphics.js'
 export const shadowColumns=13
 const {min,max,hypot}=Math
 const point=new T.Vector3(),world=new T.Matrix4()
+const ceilingLight=new T.Vector3(-.08,.98,.17).normalize()
 const axis=new Float32Array(44)
 const soleOpacity=new Float32Array(4)
-export function softShadows(scene,texture,columns,hero){
+export function softShadows(scene,texture,columns,hero,indoors=false){
   const tex=texture.image.data
   const index=new T.InstancedBufferAttribute(new Float32Array(texture.image.height*2),2)
   index.setUsage(T.DynamicDrawUsage)
@@ -77,9 +78,13 @@ export function softShadows(scene,texture,columns,hero){
   mesh.count=0;mesh.visible=false;mesh.frustumCulled=false
   scene.add(mesh)
   return {
+    dispose(){
+      mesh.removeFromParent()
+      mesh.dispose();geometry.dispose();material.dispose()
+    },
     start(){mesh.count=0;mesh.visible=false},
     emit(rig,pose,matrix,slot,row,quality){
-      const sun=shared.sun.value
+      const sun=indoors?ceilingLight:shared.sun.value
       const range=quality===0?6:quality===1?11:17
       if(slot.d>=range||slot.alpha<.04||slot.seated||slot.board>.57)return
       const horizon=hypot(sun.x,sun.z)
@@ -87,7 +92,7 @@ export function softShadows(scene,texture,columns,hero){
       const dx=cast?-sun.x/horizon:0,dz=cast?-sun.z/horizon:1
       const slope=cast?min(1,max(.33,sun.y)):1,sunWeight=Math.sqrt(1-slope*slope)
       const {x,z}=slot
-      const y=matrix.elements[13]-(slot.altitude||0)+(hero?.042:.021)
+      const y=matrix.elements[13]-(slot.altitude||0)+(indoors?.004:hero?.042:.021)
       const p=rig.p
       // Coordinates on the plane normal to the incident light. Projecting
       // this plane onto the terrain gives longer shadows at sunset.
@@ -121,13 +126,13 @@ export function softShadows(scene,texture,columns,hero){
         (1-T.MathUtils.smoothstep(slot.d,.67*range,range))
       for(let k=0;k<4;k++)tex[at+44+k]=soleOpacity[k]*fade
       tex[at+48]=w;tex[at+49]=h
-      tex[at+50]=cast?fade*(.17+.168*T.MathUtils.smoothstep(sun.y,.11,.68)):0
+      tex[at+50]=indoors?.154:cast?fade*(.17+.168*T.MathUtils.smoothstep(sun.y,.11,.68)):0
       tex[at+51]=1/slope
       const tx=x+cx*dz+cz*dx/slope,tz=z-cx*dx+cz*dz/slope
       const a=w*dz,b=h*dx/slope,c=-w*dx,d=h*dz/slope
-      const ty=y+ground(tx,tz)-ground(x,z)
-      const sx=ground(tx+a*.5,tz+c*.5)-ground(tx-a*.5,tz-c*.5)
-      const sz=ground(tx+b*.5,tz+d*.5)-ground(tx-b*.5,tz-d*.5)
+      const ty=indoors?y:y+ground(tx,tz)-ground(x,z)
+      const sx=indoors?0:ground(tx+a*.5,tz+c*.5)-ground(tx-a*.5,tz-c*.5)
+      const sz=indoors?0:ground(tx+b*.5,tz+d*.5)-ground(tx-b*.5,tz-d*.5)
       world.set(a,b,0,tx,sx,sz,1,ty,c,d,0,tz,0,0,0,1)
       const n=mesh.count++
       mesh.setMatrixAt(n,world)

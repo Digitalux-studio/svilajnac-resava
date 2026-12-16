@@ -209,21 +209,21 @@ test('only the sender moves, impossible or stale updates and client results are 
   assert(u.x-start<=2)
 })
 
-test('all six kits are available only in a friendly, operating, uncontested zone',()=>{
+test('all seven kits are available only in a friendly, operating, uncontested zone',()=>{
   const m=match(),u=m.people.get(0),home=m.zones[0]
   at(u,home)
-  assert.equal(kits.length,6)
+  assert.equal(kits.length,7)
   for(let k=0;k<kits.length;k++){send(m,u,{k});assert.equal(u.kit,k)}
   send(m,u,{k:999})
-  assert.equal(u.kit,5)
+  assert.equal(u.kit,kits.length-1)
   for(const block of [{hp:0},{contested:true},{owner:1}]){
     Object.assign(home,{hp:100,contested:false,owner:0},block)
     send(m,u,{k:0})
-    assert.equal(u.kit,5)
+    assert.equal(u.kit,kits.length-1)
   }
   at(u,{x:1300,z:1300})
   send(m,u,{k:0})
-  assert.equal(u.kit,5)
+  assert.equal(u.kit,kits.length-1)
 })
 
 // Isolate the energy and collision rules on an empty test surface.
@@ -418,6 +418,7 @@ test('bot pulses deplete a human shield and health, then respect the 20 s return
 
 test('bot teams independently traverse the city and contest objectives',()=>{
   const m=match({fill:true,players:players.slice(0,1)})
+  const active=air.withDamage(m.structures)
   const crossed=new Set(),original=m.zones.map(z=>z.owner)
   let changed=false
   for(let i=0;i<1200;i++){
@@ -425,7 +426,7 @@ test('bot teams independently traverse the city and contest objectives',()=>{
     if(i%10)continue
     changed||=m.zones.some((z,j)=>z.owner!==original[j])
     for(const u of m.people.values())if(u.bot){
-      assert(air.clear(u.x,u.z))
+      assert(active.clear(u.x,u.z)&&!m.structures.blocked(u.x,u.z))
       if(m.zones.some((z,j)=>original[j]!==u.team&&Math.hypot(z.x-u.x,z.z-u.z)<=z.radius))crossed.add(u.team)
     }
   }

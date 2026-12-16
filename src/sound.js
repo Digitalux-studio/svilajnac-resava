@@ -1,5 +1,7 @@
 // Procedural city ambience, vehicle sound, effects and an original 7/8 score.
 // No audio requests. The first menu gesture unlocks one context for the session.
+import {collapseAudio27} from './collapseAudio27.js'
+import {patrolSound27} from './patrolSound27.js'
 const clamp=x=>Math.max(0,Math.min(1,x))
 const pitch=n=>440*Math.pow(2,(n-69)/12)
 const vary=()=>.93+.14*Math.random()
@@ -24,10 +26,13 @@ export class Sound {
   stepIndex=0
   at=0
   birdAt=0
+  emberAt=0
   gear=0
   rpm=900
   last=Object.create(null)
   targets=new WeakMap()
+  debris=collapseAudio27()
+  patrol=patrolSound27()
 
   start(){
     try {
@@ -64,6 +69,7 @@ export class Sound {
     }
     // A quiet, band-limited breeze and a separate tyre layer.
     const bed=c.createBufferSource()
+    this.bed=bed
     bed.buffer=this.noise
     bed.loop=true
     bed.connect(filter(c,filter(c,this.air,'lowpass',730),'highpass',115))
@@ -107,6 +113,10 @@ export class Sound {
   }
   mute(on) {
     this.muted=!!on
+    if(this.muted){
+      this.debris.silence(this.ctx)
+      this.patrol.silence()
+    }
     if(this.ctx&&this.master) this.master.gain.setTargetAtTime(this.muted?0:.74,this.ctx.currentTime,.015)
   }
   // A short envelope for both filtered noise and pitched oscillators.
@@ -152,6 +162,7 @@ export class Sound {
   }
   play(name){
     if(!this.ctx||this.muted)return
+    if(name==='collapse27'||name==='stone27'||name==='wreck27')return this.debris.play(name,this.ctx,this.master)
     const t=this.ctx.currentTime
     const interval=name==='crash' ? .29 : name==='step' ? .112 : name==='hurt' ? .17 : .034
     if(t-(this.last[name]??-1)<interval)return
@@ -252,8 +263,14 @@ export class Sound {
       if(m===3&&danger>.37) note('triangle',freq*1.5,freq*1.5,.236,.094)
     }
   }
-  tick(dt,{active=false,driving=false,speed=0,car=null,wet=0,danger=0,p,inside=false}={}) {
+  tick(dt,{active=false,driving=false,speed=0,car=null,wet=0,danger=0,p,inside=false,fire,pursuit,listenerYaw}={}) {
     const c=this.ctx
+    if(!active&&this.active)this.debris.silence(c)
+    if(!active||this.muted)this.patrol.silence()
+    else this.patrol.tick(c,this.master,pursuit,p,listenerYaw,inside,driving)
+    // The menu ticks at 6–15 fps. Prepare PCM before the first gesture
+    // without opening a context, scheduling a timer or playing any sound.
+    if(!this.muted&&(!c||c.state==='running'))this.debris.prepare(active?1:3)
     if(!c||c.state==='suspended'||c.state==='closed')return
     const now=c.currentTime,v=Math.hypot(speed,car?.side||0),risk=clamp(danger)
     const adjust=(param,x,tau=.105)=>{
@@ -263,6 +280,7 @@ export class Sound {
     }
     if(!active) {
       if(this.active) {
+        if(this.fireBed)adjust(this.fireBed.gain,0,.04)
         for(const bus of [this.air,this.music,this.motor,this.road,this.splash,this.tyres,this.intake])adjust(bus.gain,0,.04)
       }
       this.active=false
@@ -303,6 +321,25 @@ export class Sound {
       adjust(this.splash.gain,inside?0:water*water*(.088+.009*Math.sin(now*1.78))*(driving?.41:1),.21)
       if(this.fountainPan&&water>0)adjust(this.fountainPan.pan,.74*(x*Math.cos(p.angle)-z*Math.sin(p.angle))/Math.max(5,distance),.09)
     }
+    // One shared spatial bed follows the closest loud fire. A large
+    // pile-up costs no more audio nodes than one isolated wreck.
+    if(fire?.power&&p&&!inside&&!this.muted){
+      if(!this.fireBed){
+        this.fireBed=gain(c,this.master)
+        this.firePan=c.createStereoPanner?.()
+        if(this.firePan)this.firePan.connect(this.fireBed)
+        this.bed.connect(filter(c,filter(c,this.firePan||this.fireBed,'lowpass',392,.83),'highpass',52))
+      }
+      const x=fire.x-p.x,z=fire.z-p.z,a=p.angle||0
+      const pan=.86*(x*Math.cos(a)-z*Math.sin(a))/Math.max(1,Math.hypot(x,z))
+      const level=clamp(fire.power)*(driving?.66:1)
+      if(this.firePan)adjust(this.firePan.pan,pan,.093)
+      adjust(this.fireBed.gain,level*(.21+.026*Math.sin(now*9.6)+.019*Math.sin(now*15.3)),.07)
+      if(now>=this.emberAt){
+        this.fx('noise',2146+Math.random()*1710,487,.038+.079*Math.random(),level*.058,0,pan)
+        this.emberAt=now+.072+Math.random()*.33
+      }
+    }else if(this.fireBed)adjust(this.fireBed.gain,0,.12)
     adjust(this.air.gain, inside ? .012 : driving ? .019 : .061,.45)
     adjust(this.music.gain,inside?.21:.35+(driving ? .21 : 0)+risk*.34,.38)
     if(this.muted) { this.at=now; return }

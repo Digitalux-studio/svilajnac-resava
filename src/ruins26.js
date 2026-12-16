@@ -1,295 +1,36 @@
-// Temporary, fictional set pieces. Health and collisions are shared with
-// the simulation. Everything in this file is local, cosmetic and bounded.
+// A parcel keeps its ID and a compact contact point for the whole round.
+// Only a bounded view of the closest remains is materialized on the GPU.
 import * as T from 'three'
-import {ground} from './layout.js'
+import {ground,data} from './layout.js'
 import {rise} from './promenade.js'
+import {inside27} from './cityIndex27.js'
+import {fire27,flow27,rubbleMaterial27} from './fire27.js'
+import {debris27,select27,drop27,heaps27} from './masonry27.js'
+import {statueRuins27} from './statueRuins27.js'
+import {shards27} from './shards27.js'
+import {wreck27} from './wreck27.js'
+import {farRuins27} from './farRuins27.js'
 
 const {PI,sin,cos,sqrt,abs,max,min,floor}=Math
-const tau=2*PI
 const noise=n=>{const v=sin(73.119*n+11.92)*6712.531;return v-floor(v)}
-const stone=0xd6c5a8,ivory=0xf1e1c4,bronze=0xb77d43,slate=0x383b3c
-const teal=0x285356,glass=0x36526a,ebony=0x1c2025,silver=0x9eacb2
 const ramp=T.MathUtils.smoothstep
-const surface=(x,z)=>ground(x,z)+rise(x,z)+.08
-
-// One vertex stream per silhouette, shared by all copies around town.
-// Local +Z on each face always points out from the corresponding wall.
-function sculpt(draw){
- const cube=new T.BoxGeometry(),wheel=new T.CylinderGeometry(.5,.5,1,14)
- const ring=new T.TorusGeometry(.5,.047,5,20)
- const gem=new T.IcosahedronGeometry(.5,0)
- const frame=new T.Matrix4(),matrix=new T.Matrix4(),pose=new T.Euler(),size=new T.Vector3()
- const tint=new T.Color(),p=new T.Vector3(),n=new T.Vector3(),normal=new T.Matrix3()
- const xyz=[],normals=[],rgb=[],indices=[],threshold=[]
- function part(geo,x,y,z,w,h,d,color,rx=0,ry=0,rz=0,scar=0){
-   matrix.makeRotationFromEuler(pose.set(rx,ry,rz)).scale(size.set(w,h,d))
-     .setPosition(x,y,z).premultiply(frame)
-   normal.getNormalMatrix(matrix)
-   const {position,normal:direction}=geo.attributes,base=threshold.length
-   tint.setHex(color)
-   for(let i=0;i<position.count;i++){
-     p.fromBufferAttribute(position,i).applyMatrix4(matrix)
-     n.fromBufferAttribute(direction,i).applyNormalMatrix(normal)
-     const light=.87+.105*noise(x*13+y*7+z*29)+.065*Math.min(p.y/3,1)
-     xyz.push(p.x,p.y,p.z);normals.push(n.x,n.y,n.z)
-     rgb.push(tint.r*light,tint.g*light,tint.b*light)
-     threshold.push(scar)
-   }
-   const index=geo.index
-   for(let i=0;i<(index?.count??position.count);i++)indices.push(base+(index?index.getX(i):i))
+const surface=(x,z)=>ground(x,z)+rise(x,z)+.066
+// The distant ring shares the same buffers. The maximum density of
+// static sites in a 240 m circle is below 470 even at total destruction.
+const maxLots=42,farBudget=1440,chunkLimit=5720+farBudget
+const vehicleY=a=>typeof a.key==='string'&&a.key.startsWith('parked')?
+ ground(a.x,a.z)+.068+(data.parked[+a.key.slice(6)]?.[3]||0):surface(a.x,a.z)
+// Distort the eight corners once and retain flat normals. Turning and
+// rescaling the same fractured block costs no additional batch per stone.
+function chipped(){
+ const g=new T.BoxGeometry(),p=g.attributes.position
+ for(let i=0;i<p.count;i++){
+   const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
+   const n=+(x>0)+2*(y>0)+4*(z>0)
+   p.setXYZ(i,x*(.82+noise(n+21)*.24),y*(.84+noise(n+41)*.25),z*(.85+noise(n+61)*.2))
  }
- function face(side,dist){
-   const a=side*PI*.5
-   frame.makeRotationY(a).setPosition(sin(a)*dist,0,cos(a)*dist)
- }
- const box=(...a)=>part(cube,...a)
- // Branched fractures are stamped slightly above the base finish.
- // The vertex shader unmasks successive twigs as the damage accumulates.
- function crack(x,y,z,length,seed,cost){
-   function fracture(x,y,d,a,w,t){
-     const X=sin(a)*d,Y=-cos(a)*d
-     box(x+X*.5,y+Y*.5,z,w,d+.012,.007,0x28221f,0,0,a,t)
-     return [x+X,y+Y]
-   }
-   for(let i=0;i<6;i++){
-     const angle=.52*(i%2?-1:1)+(noise(seed+i*9)-.5)*.71
-     const costNow=cost+i*.036
-     ;[x,y]=fracture(x,y,length/6,angle,.031-i*.003,costNow)
-     if(i===2||i===4)fracture(x,y,length*.17,-1.34*angle,.013,costNow+.13)
-   }
- }
- draw({face,box,crack,disc:(...a)=>part(wheel,...a),ring:(...a)=>part(ring,...a),gem:(...a)=>part(gem,...a)})
- for(const g of [cube,wheel,ring,gem])g.dispose()
- const result=new T.BufferGeometry()
- result.setIndex(indices)
- result.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
- result.setAttribute('normal',new T.Float32BufferAttribute(normals,3))
- result.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
- result.setAttribute('scar',new T.Float32BufferAttribute(threshold,1))
- return result
-}
-
-function pavilion({box,face,crack}){
- box(0,2.72,0,4.64,5.4,3.64,stone)
- box(0,.186,0,4.77,.366,3.77,0x857563)
- box(0,.36,0,4.8,.074,3.8,ivory)
- for(const y of [2.76,5.19]){
-   box(0,y,0,4.76,.142,3.76,ivory)
-   box(0,y+.11,0,4.79,.08,3.79,0x8f7b61)
- }
- box(0,5.427,0,4.82,.17,3.82,ivory)
- box(0,5.577,0,4.79,.126,3.79,0xa64e35)
- box(0,5.683,0,4.68,.091,3.68,0xb86a40)
- box(0,5.737,0,4.41,.072,3.41,slate)
- box(-1.27,5.81,-.86,1.17,.121,.7,silver)
- for(let i=0;i<4;i++){
-   const w=i%2?3.8:4.8
-   face(i,i%2?2.32:1.82)
-   for(const side of [-1,1]){
-     // Limestone quoins, narrow downpipes and rainwater clips.
-     const x=side*(w/2-.189)
-     box(x,2.829,.026,.191,4.917,.078,ivory)
-     for(const y of [.49,2.59,3.032,5.037])box(x,y,.068,.234,.11,.055,0xb6a78c)
-     if(side<0){
-       box(x+.162,2.8,.093,.067,5.15,.07,0x61594a)
-       for(const y of [.66,2.33,4.45])box(x+.162,y,.129,.093,.056,.029,slate)
-     }
-   }
-   const pairs=i%2?2:3,step=(w-.99)/pairs
-   for(let col=0;col<pairs;col++){
-     const x=(col+.5-pairs/2)*step,sx=step-.182
-     for(const floor of [0,1]){
-       const entry=i%2===0&&col===1&&!floor
-       const y=entry?1.127:floor?4.021:1.37,h=entry?2.12:floor?1.438:1.472
-       box(x,y,.026,sx+.075,h+.119,.056,ivory)
-       box(x,y,.057,sx,h,.019,ebony)
-       box(x,y,.069,sx-.075,h-.073,.008,glass)
-       box(x,y+h*.33,.075,sx-.076,h*.269,.006,0x6688a1)
-       box(x,y,.082,.047,h,.04,teal)
-       box(x,y+h*.208,.082,sx,.045,.039,teal)
-       if(entry){
-         box(x-.073,y,.119,.034,.33,.031,bronze)
-         box(x,.103,.068,sx+.227,.198,.237,0x9a9286)
-       }else{
-         box(x,y-h*.5-.049,.078,sx+.12,.083,.155,ivory)
-         if(col===0||i===1)box(x,y+.25,.078,sx-.11,.032,.012,0x9ca6a4,.0,0,.1)
-       }
-       if(col===0)crack(x+.042,y+h*.42,.107,h*.79,31*i+floor, floor?.41:.081)
-     }
-   }
-   if(i%2===0){
-     // Striped enamel canopy and the shallow balcony directly above.
-     const section=(w-.87)/11
-     for(let n=0;n<11;n++){
-       const x=(n-5)*section,color=n%2?ivory:teal
-       box(x,2.408,.085,section,.056,.195,color,.52)
-       box(x,2.297,.172,section,.139,.027,color)
-     }
-     box(0,3.113,.087,2.287,.109,.204,ivory)
-     for(const y of [3.25,3.755])box(0,y,.164,2.23,.043,.04,slate)
-     for(let r=-6;r<=6;r++)box(.178*r,3.489,.16,.023,.52,.023,slate)
-     box(-.603,3.269,.112,.61,.19,.119,0x985434)
-     for(let n=0;n<6;n++)box(-.854+n*.102,3.397,.116,.103,.113,.116,n%2?0x557047:0x6d884b,0,0,sin(n)*.4)
-   }
-   crack(-w/2+.553,5.199,.106,2.18,i,.179)
-   crack(w/2-.498,2.68,.115,2.37,9+i,.524)
- }
-}
-
-function sculpture({box,face,ring,gem,crack}){
- // An original stone relief with a rising bronze sun on all four sides.
- for(const [y,w,h,c] of [[.095,2.31,.19,slate],[.257,2.24,.144,0x80776b],
-   [.46,2.17,.257,ivory],[.621,2.226,.079,bronze],[2.221,2.058,3.142,stone],
-   [3.828,2.166,.079,bronze],[3.936,2.245,.146,ivory],[4.069,2.08,.122,stone]]){
-   box(0,y,0,w,h,w,c)
- }
- for(let i=0;i<4;i++){
-   face(i,1.03)
-   box(0,2.196,.022,1.84,2.918,.061,0xc2b49b)
-   for(const d of [-1,1]){
-     box(.895*d,2.18,.055,.069,2.94,.076,ivory)
-     box(.809*d,2.193,.053,.019,2.83,.041,bronze)
-     for(let j=0;j<3;j++){
-       const shift=(j-1)*.141
-       box(d*(.326+shift),1.81-.053*j,.071,.088,1.52-.252*j,.104,j===1?0x36605c:0x9a6236,0,0,-d*.423)
-     }
-   }
-   ring(0,2.853,.087,1.16,1.16,.976,0x805335)
-   ring(0,2.853,.103,.995,.995,.866,0xc9914a)
-   gem(0,2.854,.098,.804,.804,.239,0xa56b32)
-   for(let n=0;n<12;n++){
-     const a=tau*n/12
-     box(sin(a)*.692,2.853+cos(a)*.692,.079,.051,n%3?.094:.153,.071,0xd6a663,0,0,-a)
-   }
-   box(0,1.012,.089,1.17,.441,.082,slate)
-   for(const [y,w] of [[1.115,.836],[1.024,.631],[.941,.706]])box(0,y,.135,w,.024,.022,bronze)
-   crack(-.503,3.727,.146,2.403,16+i,.103)
-   crack(.183,3.284,.157,2.373,36+i,.429)
-   crack(-.137,1.385,.142,.703,3+i,.606)
- }
-}
-
-function coupe({box,disc,face,crack}){
- const pale=0x9fada9,paint=0x386576,signal=0xeb9a31
- box(0,.467,0,4.41,.406,1.87,slate)
- box(0,.727,0,4.507,.386,1.93,paint)
- box(-1.683,.936,0,1.12,.108,1.81,pale,0,0,.04)
- box(.272,1.138,0,2.17,.597,1.76,0x294450)
- box(.28,1.473,0,2.166,.16,1.743,pale)
- box(.28,1.56,0,1.928,.091,1.532,paint)
- box(-1.062,1.191,0,.084,.731,1.772,glass,0,0,-.676)
- box(1.598,1.195,0,.109,.663,1.753,glass,0,0,.645)
- for(const end of [-1,1]){
-   box(end*2.242,.455,0,.102,.19,1.966,ebony)
-   box(end*2.264,.523,0,.075,.045,1.902,silver)
-   box(end*2.263,.752,0,.039,.198,1.022,ebony)
-   for(let j=0;j<3;j++)box(end*2.287,.692+.052*j,0,.013,.021,.931,steelColor)
-   box(end*2.301,.514,0,.014,.104,.444,ivory)
-   box(end*2.312,.514,-.183,.011,.104,.056,0x3151ad)
-   for(const side of [-1,1]){
-     box(end*2.252,.757,side*.703,.072,.163,.341,end===1?0xba3016:0xfce6ae)
-     box(end*2.263,.75,side*.913,.051,.149,.088,signal)
-   }
- }
- for(const side of [-1,1]){
-   face(side<0?2:0,.92)
-   box(0,.658,0,4.311,.087,.121,signal)
-   box(0,.962,-.021,3.762,.053,.08,pale)
-   box(-side*1.08,1.218,-.049,.091,.813,.049,paint,0,0,-side*.666)
-   box(side*1.596,1.207,-.054,.123,.76,.046,paint,0,0,side*.633)
-   box(side*.29,1.209,-.04,.114,.496,.084,ebony)
-   box(-side*.788,1.124,.057,.171,.118,.134,paint)
-   for(const j of [-1,1]){
-     box(side*(.374+j*.381),1.263,-.031,.283,.026,.016,0x628da1,0,0,.661)
-     box(side*(.381+j*.54),.843,.056,.167,.041,.033,silver)
-     box(side*(.286+j*.538),.494,.051,1.044,.046,.019,slate)
-     const x=j*1.428
-     box(x,.693,.045,.828,.092,.096,ebony)
-     disc(x,.359,.005,.715,.185,.715,ebony,PI/2)
-     disc(x,.359,.106,.488,.041,.488,slate,PI/2)
-     disc(x,.359,.127,.383,.022,.383,silver,PI/2)
-     for(let n=0;n<5;n++){
-       const a=tau*n/5
-       box(x+.124*sin(a),.359+.124*cos(a),.144,.042,.091,.01,slate,0,0,-a)
-     }
-   }
-   crack(.56,1.43,-.025,.375,7,.104)
-   crack(-.14,1.398,-.021,.386,11,.51)
- }
-}
-const steelColor=0x737e81
-
-function finish(){
- const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.77,metalness:.093})
- material.onBeforeCompile=shader=>{
-   shader.vertexShader='attribute float scar; attribute vec3 wear26; varying vec4 ruinPoint;\n'+
-     shader.vertexShader.replace('#include <begin_vertex>',`
-       #include <begin_vertex>
-       ruinPoint=vec4(position.xyz,wear26.x);
-       float crush=wear26.y;
-       float damage=wear26.x*wear26.x;
-       // The top and base settle at different speeds. Keep the original
-       // contact point while lower storeys progressively disappear.
-       transformed.y*=1.-crush;
-       transformed.x+=wear26.z*position.y+.11*crush*sin(position.y*5.);
-       float fold=sin(position.x*1.94+position.y*2.11+position.z*3.46);
-       transformed.y*=1.-.034*damage*(.52+.48*fold);
-       transformed.z+=.038*damage*fold;
-       if(scar>wear26.x)transformed=vec3(0.);
-     `)
-   shader.fragmentShader='varying vec4 ruinPoint;\n'+
-     shader.fragmentShader.replace('#include <color_fragment>',`
-       #include <color_fragment>
-       vec3 pos26=ruinPoint.xyz;
-       float dmg=ruinPoint.w;
-       if(dmg>.001){
-         float field=sin(4.1*pos26.y-2.1*pos26.z)*cos(3.7*pos26.x+1.37*pos26.y);
-         float pits=fract(17.82*fract(dot(floor(pos26*39.),vec3(.06711,.00583,.03961))));
-         float soot=smoothstep(.82,1.37,.57*field+.31*pits+1.26*dmg);
-         diffuseColor.rgb=mix(diffuseColor.rgb*(1.-.41*dmg),vec3(.031,.024,.021)*(.36+pits),soot*.91);
-       }
-     `)
- }
- return material
-}
-
-// A soft-edged cloud sprite with a broken outline. Shared between dust
-// kicked off masonry and lingering smoke from the disabled fleet.
-function mistMaterial(){
- const n=48,rgba=new Uint8Array(n*n*4)
- for(let i=0;i<n*n;i++){
-   const u=(i%n+.5)/n-.5,v=(floor(i/n)+.5)/n-.5
-   const f=sin(24*u+sin(v*12))*cos(18*v+.56*sin(29*u))
-   const density=(1-ramp(sqrt(u*u+v*v)+.061*f,.04,.435))*(.89+.084*f+.02*noise(i))
-   rgba[i*4]=rgba[i*4+1]=rgba[i*4+2]=255;rgba[i*4+3]=density*255
- }
- const map=new T.DataTexture(rgba,n,n)
- map.magFilter=map.minFilter=T.LinearFilter;map.needsUpdate=true
- return new T.ShaderMaterial({
-   uniforms:{mist:{value:map}},
-   depthWrite:false,transparent:true,
-   vertexShader:`
-     varying vec4 cloud;
-     varying vec2 vUV;
-     void main(){
-       vec4 eye=modelViewMatrix*vec4(instanceMatrix[3].xyz,1.);
-       eye.xy+=mat2(instanceMatrix)*position.xy;
-       gl_Position=projectionMatrix*eye;
-       vUV=uv;
-       cloud=vec4(instanceColor,instanceMatrix[2].z);
-     }
-   `,
-   fragmentShader:`
-     uniform sampler2D mist;
-     varying vec4 cloud;
-     varying vec2 vUV;
-     void main(){
-       gl_FragColor=vec4(cloud.rgb,texture2D(mist,vUV).a*cloud.a);
-       #include <tonemapping_fragment>
-       #include <colorspace_fragment>
-     }
-   `
- })
+ g.computeVertexNormals()
+ return g
 }
 
 function contactMaterial(){
@@ -303,176 +44,467 @@ function contactMaterial(){
  return new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,
    polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-3})
 }
-const dust=0xc0afa2,smoke=0x3e3d42
-const rubbleColors=[[0xcfc3b3,0x995840,0x887863,0x355449],[0xb9a691,0x8f6635,0xd5cbb7,0x79706a],
- [0x354952,0x20212a,0x929490,0x6c5538]]
-const hue=[0xf5f5ff,0xffecda,0xf1e2c7,0xeeeaf1]
-const chips=22
-// One deterministic table for all falls. Animation is analytic, so late
-// joins and low frame rates end at exactly the same rubble positions.
-const fragments=Array.from({length:chips},(_,i)=>({
- wait:noise(i+6)*.36,
- xx:noise(i+49)-.5,zz:noise(i+89)-.5,
- y:.13+.72*noise(i+140),jump:.69+noise(i+260)*2.32,
- width:.18+.61*noise(i+301),height:.08+.273*noise(i+340),depth:.22+.34*noise(i+390),
- spin:noise(i+36)*8-4
-}))
 
+
+
+const worn=c=>c.damage>=1||!!c.disabled
+const isBus=a=>a.key==='coach0'||a.key==='coach1'
+const heading=a=>a.a??a.angle??a.yaw??0
 export function ruins26(scene){
- let root,solid,blocks,shade,mist,previous,revision,clock=0
- const groups=[],rows=[]
- const world=new T.Matrix4(),euler=new T.Euler(),scale=new T.Vector3(),paint=new T.Color()
- const frustum=new T.Frustum(),sphere=new T.Sphere()
+ const shards=shards27(surface),started=new WeakSet()
+ let nextRestore=0
+ let root,blocks,shade,wheels,chips,contacts,fx,heaps,previous,stamp=0,clock=0,oldX,oldZ,count,dirty,previousCars
+ const kick=new T.Matrix4(),axle=new T.Vector3(),pivot=new T.Vector3()
+ let movingBody=false
+ const elapsed={value:0},fire={power:0,x:0,z:0}
+ const light=new T.Vector4(0,0,0,0)
+ let lightScore=0,px,pz
+ function glow(x,z,strength,radius){
+   const d=(x-px)**2+(z-pz)**2,score=strength/(8+d)
+   if(d<48**2&&score>lightScore){
+     light.set(x,z,strength,1/(radius*radius))
+     lightScore=score
+   }
+ }
+ function flash(p,t){
+   if(t<.93)glow(p.x,p.z,2.74*(1-ramp(t,.04,.93))/(1+.13*p.y*p.y),6.8)
+ }
+ function audible(c,d,age){
+   if(d>24*24)return
+   const power=(1-sqrt(d)/24)*(1-.36*ramp(age,.87,6.4))
+   if(power>fire.power){fire.power=power;fire.x=c.x;fire.z=c.z}
+ }
+ let hotX,hotY,hotZ,hot=0
+ const outskirts=new Map(),sectors=new Map()
+ let grouped=0
+ const near=[],far=[],times=new Map(),piecesById=new Map(),carTimes=[],carsAt=[],strikes=new Map()
+ const frame=new T.Matrix4(),euler=new T.Euler(),scale=new T.Vector3(),paint=new T.Color()
  function batch(name,geometry,material,capacity,colors=true){
    const mesh=new T.InstancedMesh(geometry,material,capacity)
-   mesh.name=name
-   mesh.count=0
-   mesh.frustumCulled=false
+   mesh.name=name;mesh.count=0;mesh.frustumCulled=false
    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
    if(colors){
      mesh.setColorAt(0,paint)
      mesh.instanceColor.setUsage(T.DynamicDrawUsage)
    }
-   groups.push(mesh);root.add(mesh)
+   root.add(mesh)
    return mesh
  }
- function init(capacity){
-   root=new T.Group();root.name='Disaster · gradske kulise';scene.add(root)
-   const material=finish()
-   solid=[pavilion,sculpture,coupe].map((build,k)=>{
-     const geo=sculpt(build),name=['Paviljon','Sunčani reljef','Kupe'][k]
-     geo.setAttribute('wear26',new T.InstancedBufferAttribute(new Float32Array(capacity*3),3).setUsage(T.DynamicDrawUsage))
-     const m=batch(name,geo,material,capacity)
+ function init(){
+   root=new T.Group();root.name='Disaster · tragovi rušenja';scene.add(root)
+   const flow=flow27(),finish=rubbleMaterial27(flow,elapsed)
+   blocks=batch('Šut i školjke vozila',chipped(),finish,chunkLimit)
+   wheels=batch('Felne',new T.CylinderGeometry(.5,.5,1,12),finish,(maxLots+24)*12)
+   chips=batch('Komadi fasade · dinamika',chipped(),finish,2270)
+   contacts=batch('Dodir krhotina sa tlom',new T.PlaneGeometry(1,1).rotateX(-PI/2),contactMaterial(),664,false)
+   for(const m of [blocks,wheels,chips]){
+     const energy=new T.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count),1)
+     m.geometry.setAttribute('break27',energy.setUsage(T.DynamicDrawUsage))
      m.receiveShadow=true
-     return m
-   })
-   blocks=batch('Krhotine',new T.BoxGeometry(),new T.MeshStandardMaterial({roughness:.96}),capacity*chips)
-   shade=batch('Sena',new T.PlaneGeometry(1,1).rotateX(-PI/2),contactMaterial(),capacity,false)
-   mist=batch('Prašina i dim',new T.PlaneGeometry(),mistMaterial(),capacity*15+80)
-   mist.renderOrder=1
+   }
+   shade=batch('Sena',new T.PlaneGeometry(1,1).rotateX(-PI/2),contactMaterial(),maxLots+24,false)
+   fx=fire27(flow,batch);heaps=heaps27(root,flow,surface)
  }
- function puff(x,y,z,r,alpha,angle,tint){
-   if(alpha<.003||mist.count>=mist.instanceMatrix.count)return
-   world.makeRotationZ(angle).scale(scale.set(r,r*.91,alpha)).setPosition(x,y,z)
-   mist.setColorAt(mist.count,paint.setHex(tint))
-   mist.setMatrixAt(mist.count++,world)
+ function footprint(x,y,z,w,d,height,q){
+   if(contacts.count>=contacts.instanceMatrix.count||height>.405)return
+   const span=max(.06,1.33-height*2.71)
+   frame.makeRotationFromQuaternion(q).scale(scale.set((w+.083)*span,1,(d+.077)*span))
+     .setPosition(x,y+.052,z)
+   contacts.setMatrixAt(contacts.count++,frame)
  }
- function plume(x,y,z,seed){
-   for(let j=0;j<5;j++){
-     const age=(clock*.42+seed*.071+j*.2)%1
-     puff(x+age*(.75+.231*sin(seed+j)),y+2.67*age,z+.17*sin(age*6+seed),
-       .68+1.86*age,.49*(1-age*age),age*2.54+j,smoke)
+ const clear=()=>{chips.count=contacts.count=0}
+ function splinter(mat,c,k){
+   if(chips.count>=chips.instanceMatrix.count)return
+   chips.geometry.attributes.break27.setX(chips.count,k)
+   chips.setColorAt(chips.count,paint.setHex(c))
+   chips.setMatrixAt(chips.count++,mat)
+ }
+ function temp(x,y,z){
+   if(!hot)return 0
+   const d=((x-hotX)**2+(y-hotY)**2+(z-hotZ)**2)*hot
+   return -(max(0,1-d*.32)**2)
+ }
+ function part(x,y,z,w,h,d,tint,rx=0,ry=0,rz=0,grain=0){
+   if(blocks.count>=chunkLimit)return
+   frame.makeRotationFromEuler(euler.set(rx,ry,rz,'YXZ')).scale(scale.set(w,h,d)).setPosition(x,y,z)
+   if(movingBody)frame.premultiply(kick)
+   blocks.geometry.attributes.break27.setX(blocks.count,grain||temp(x,y,z))
+   blocks.setColorAt(blocks.count,paint.setHex(tint))
+   blocks.setMatrixAt(blocks.count++,frame)
+ }
+ function wheel(x,y,z,a,w,r,lean=.056*r){
+   frame.makeRotationFromEuler(euler.set(.04,a,PI*.5+lean,'YXZ')).setPosition(x,y,z)
+   if(movingBody)frame.premultiply(kick)
+   for(let i=0;i<2;i++){
+     frame.scale(scale.set(i?.62:.56*w,i?1.11:.218*w,i?.62:.56*w))
+     wheels.setColorAt(wheels.count,paint.setHex(i?0x544943:0x18171a))
+     wheels.geometry.attributes.break27.setX(wheels.count,temp(x,y,z)*.27)
+     wheels.setMatrixAt(wheels.count++,frame)
    }
  }
- function fall(a,row,t){
-   const {x,z,h,w,d,id,kind}=a
-   const floorY=row.y,s=kind===0?1:kind===1?.79:.695
-   const bulk=h*.323+1
-   const done=t>2.23
-   for(let i=0;i<(done?12:chips);i++){
-     const f=fragments[(i+id*3)%chips],dt=min(3,t)-f.wait
-     if(dt<0)continue
-     const height=f.y*h
-     const landing=(f.jump+sqrt(f.jump*f.jump+2*11*height))/11
-     const time=min(1,dt/landing),bounce=max(0,dt-landing)
-     const altitude=time===1?max(0,bounce*(1.08-5.5*bounce)):max(0,height+dt*(f.jump-5.5*dt))
-     const air=1-ramp(bounce,0,.27)
-     const outward=.716+.394*time
-     const spread=.17*sin(id+i)*time
-     const px=x+f.xx*w*outward+spread,pz=z+f.zz*d*outward-spread
-     const fy=f.height*air+.084*(1-air)
-     const size=i<12?1:air
-     if(size<.003)continue
-     world.makeRotationFromEuler(euler.set(f.spin*dt*air,.43*id+f.spin*time,(i+time*5)*air))
-       .scale(scale.set(f.width*s,fy,f.depth*s).multiplyScalar(size))
-       .setPosition(px,floorY+altitude+fy*.44,pz)
-     blocks.setMatrixAt(blocks.count,world)
-     blocks.setColorAt(blocks.count++,paint.setHex(rubbleColors[kind][i%4]))
-   }
-   if(t>=2.65)return
-   for(let i=0;i<15;i++){
-     const f=fragments[(i+id)%chips],age=(t-f.wait*1.2)/2.17
-     if(age<=0||age>=1)continue
-     const amp=1+age*1.38
-     puff(x+f.xx*w*amp+.77*age,floorY+.28+age*bulk+.28*sin(i),z+f.zz*d*amp,
-       (1.16+age*3.32)*s,.76*(1-age)*ramp(age,0,.08),i+age*f.spin,kind===2?smoke:dust)
+ function shadeAt(x,y,z,w,d,angle){
+   frame.makeRotationY(angle).scale(scale.set(w,1,d)).setPosition(x,y+.009,z)
+   shade.setMatrixAt(shade.count++,frame)
+ }
+
+ const engine=a=>a.key==='tractor'?-.55:isBus(a)?5.04:a.vehicle?(a.team?-1.96:-1.73):-1.39
+ // Work in vehicle coordinates. All panels, glass and wheels inherit
+ // the initial pitch and the smaller rebound before the shell settles.
+ function recoil(a,y,t){
+   movingBody=false
+   if(t>=1.54)return
+   if(shards.recoil(a,y,kick)){movingBody=true;return}
+   if(t>=.74)return
+   const angle=heading(a),dx=cos(angle),dz=-sin(angle)
+   const h=t<.52?t*(.52-t)*6.4:(t-.52)*(.74-t)*5.83
+   kick.makeRotationAxis(axle.set(dx,0,dz),h*(isBus(a)?.064:.35))
+   pivot.set(a.x,y,a.z).applyMatrix4(kick)
+   kick.setPosition(a.x-pivot.x,y-pivot.y+h*(isBus(a)?.32:1),a.z-pivot.z)
+   movingBody=true
+ }
+ // A torn bonnet panel, a broken bumper strip, mirror glass and flakes
+ // of paint follow individual arcs. Their endpoints are shared by all LODs.
+ function scatter(a,y,t,id){
+   const angle=heading(a),c=cos(angle),s=sin(angle),offset=engine(a)
+   for(let i=0;i<12;i++){
+     const seed=101*i+id*17,u=noise(seed),v=noise(seed+31),side=i%2?1:-1
+     const stage=min(1,max(0,t-.041*i)/(.66+.53*u)),left=1-stage,h=4*stage*left
+     const dx=side*(.55+(1.08+v*1.58)*stage)
+     const dz=offset+(i%3?-1:1)*(1.03+u*2.07)*stage
+     const x=a.x+dx*c+dz*s,z=a.z+dz*c-dx*s
+     const w=i===0?.82:i===1?1.16:i===2?.24:.051+.27*u
+     const d=i===0?.57:i===1?.083:i===2?.175:.043+.13*v
+     const thick=i<2?.06:.026+.042*v
+     const pitch=(u-.5)*.25+left*(5.1+v*4.8)
+     const roll=(v-.5)*.14+side*left*3.35
+     const tint=i===0?0x4a3936:i===1?0x645c53:i===2?0x6e7c81:i%4===0?0x88422e:i%3?0x352f30:0x5f5551
+     const bottom=surface(x,z)+.028+thick*.4
+     const Y=bottom+(y+.84-bottom)*left*left+(.53+2.29*u)*h
+     part(x,Y,z,w,thick,d,tint,pitch,angle+u*2.79+left,roll,i<2?0:1+v)
    }
  }
- function draw(a,row){
-   const {kind,x,z,id,w,d,h}=a
-   const age=clock-row.time,wear=1-row.hp/100
-   const collapse=row.hp?0:ramp(age,.06,.948)
-   if(collapse<1){
-     const m=solid[kind],n=m.count++
-     m.setMatrixAt(n,world.makeTranslation(x,row.y,z))
-     m.setColorAt(n,paint.setHex(hue[floor(id/3)%hue.length]))
-     const shake=age<.37?.027*(1-age/.37)*sin(age*49):0
-     m.geometry.attributes.wear26.setXYZ(n,wear,collapse,shake+.094*collapse)
+ function wreck(a,base,age,id){
+   const bus=isBus(a),large=!!a.vehicle,cargo=large&&!!a.team
+   hotX=a.x+engine(a)*sin(heading(a));hotZ=a.z+engine(a)*cos(heading(a))
+   hotY=base+(bus?1.65:large?1.28:1.04);hot=bus?.49:large?.73:1
+   recoil(a,base,age)
+   wreck27(a,base,part,wheel)
+   movingBody=false;hot=0
+   scatter(a,base,age,id)
+   shadeAt(a.x,base,a.z,a.key==='tractor'?2:bus?3.45:cargo?3.0:large?2.8:2.5,a.key==='tractor'?3.7:bus?13.3:cargo?6.1:large?5.5:5.1,heading(a))
+ }
+ function burn(a,y,id,age,d){
+   audible(a,d,age)
+   const angle=heading(a),bus=isBus(a),truck=!!a.vehicle
+   const off=engine(a)
+   const x=a.x+off*sin(angle),z=a.z+off*cos(angle)
+   glow(x,z,kLight(bus,truck,age,id),bus?5.4:truck?4.4:3.83)
+   fx.burning(x,y+(a.key==='tractor'?.91:bus?1.4:truck?1.01:.79),z,(id*7.451)%19,age,bus?1.85:truck?1.33:1,d>37*37)
+ }
+ function kLight(bus,truck,t,id){
+   const common=(.54+.36*(1-ramp(t,1.1,7.8))+.08*sin(clock*7+id)+.06*cos(clock*12.87-id))
+   return (bus?1.5:truck?1.3:1)*common+2.1*(1-ramp(t,.08,.69))
+ }
+ function fall({a,base,chunks},age){
+   if(a.kind===2){
+     if(age>.105)wreck(a,base,age,a.id)
+     return
+   }else if(inside27(a.f,a.x,a.z))shadeAt(a.x,base,a.z,min(16,a.w),min(16,a.d),0)
+   drop27(chunks,age,part)
+ }
+ function landslide({a,hit,chunks},age){
+   if(age>4.28||a.kind===2)return
+   const stone=!!a.kind,N=min(stone?19:32,chunks.length)
+   for(let i=0;i<N;i++){
+     const p=chunks[floor(i*chunks.length/N)],u=(age-.17-p.delay*.56)/3.39
+     if(u<=0||u>=1)continue
+     const r=(stone?.81:min(2.76,.71+a.h*.1))*(1.6+4.92*u)
+     fx.puff(p.x+u*(2.17+p.sx),p.y+u*min(6,a.h*.48+1.49),p.z+u*p.sz,r,
+       .87*(1-u*u)*ramp(u,0,.091),i+u*1.96,i%3?0xb6a08b:0xddceba,0,u,r*.91,i*1.37)
    }
-   shade.setMatrixAt(shade.count++,world.makeScale(w+.94,1,d+.94).setPosition(x,row.y+.008,z))
-   if(!row.hp)fall(a,row,age)
-   else if(age<.72){
-     for(let i=0;i<4;i++){
-       const f=fragments[(i+id)%chips]
-       puff(x+f.xx*w*1.13,row.y+f.y*h+age,z+f.zz*d*1.13,.49+1.32*age,
-         .56*(1-age/.72),i+age*f.spin,kind===2?smoke:dust)
+   if(!stone&&age>.073&&age<2.91&&(px-a.x)**2+(pz-a.z)**2<65**2){
+     const ux=hit.x-a.x,uz=hit.z-a.z,d=max(.01,sqrt(ux*ux+uz*uz))
+     const size=min(2.2,.64+a.h*.076)
+     for(let i=0;i<10;i++){
+       const u=(age-.073-.28*noise(i+a.id))/2.58
+       if(u<0||u>1)continue
+       const k=noise(i*19+a.id),push=(.84+3*u+.91*k)*size/d
+       const side=(i-4.5)*.68*size*(.51+u*2.94)/d
+       const r=size*(1.26+5.89*u+1.19*k)
+       const x=hit.x+ux*push+uz*side,z=hit.z+uz*push-ux*side
+       fx.puff(x,surface(hit.x,hit.z)+.11+(1.17+k)*u*size,z,r,
+         .79*(1-u*u)*ramp(u,0,.066),i+u*1.31,i%2?0x887971:0xb29f8d,0,u,r*(.72+.34*k),k*6.25)
      }
    }
-   if(kind===2&&row.hp<=28&&row.hp)plume(x-1.47,row.y+.95,z,id)
+   flash(hit,age)
+   fx.blast(hit.x,hit.y+surface(hit.x,hit.z),hit.z,age,stone?1.58:2.41,a.id,true)
  }
- return (g,dt,menu,camera)=>{
-   const structures=g.disaster?.structures
-   if(!structures||menu){
+ // Store only the settled ranges of a site. Advancing to the next
+ // street is mostly copying contiguous typed arrays instead of rebuilding
+ // rotations, colors, soot values and wheel matrices for thousands of parts.
+ function stash(m,first){
+   if(first===m.count)return null
+   const copy=a=>a?.array.slice(first*a.itemSize,m.count*a.itemSize)
+   return {n:m.count-first,pose:copy(m.instanceMatrix),color:copy(m.instanceColor),grain:copy(m.geometry.attributes.break27)}
+ }
+ function paste(m,range,n=range?.n||0){
+   if(!n)return
+   const copy=(a,arr)=>a.array.set(n===range.n?arr:arr.subarray(0,n*a.itemSize),m.count*a.itemSize)
+   copy(m.instanceMatrix,range.pose)
+   if(range.color)copy(m.instanceColor,range.color)
+   if(range.grain)copy(m.geometry.attributes.break27,range.grain)
+   m.count+=n
+ }
+ function settled(row){
+   const rec=row.cached
+   if(rec.block){
+     paste(blocks,rec.block);paste(wheels,rec.tyre);paste(shade,rec.under)
+   }else{
+     const b=blocks.count,w=wheels.count,s=shade.count
+     fall(row,Infinity)
+     rec.block=stash(blocks,b);rec.tyre=stash(wheels,w);rec.under=stash(shade,s)
+   }
+ }
+ function distant(a,limit){
+   const rec=outskirts.get(a.id)
+   if(rec&&rec.n>=limit){
+     paste(blocks,rec,limit)
+     return limit
+   }
+   const b=blocks.count
+   const emitted=farRuins27(a,vehicleY(a),part,limit)
+   if(emitted)outskirts.set(a.id,stash(blocks,b))
+   return emitted
+ }
+ function updateNear(city,x,z){
+   near.length=far.length=0
+   // The journal is append-only for the round. Beyond 128 sites it is
+   // worth using the coarse index instead of revisiting every fallen ID.
+   if(city.fallen.length<=128){
+     for(const a of city.fallen){
+       const d=(x-a.x)**2+(z-a.z)**2
+       if(d<240**2)near.push({a,d})
+     }
+   }else{
+     while(grouped<city.fallen.length){
+       const a=city.fallen[grouped++],key=floor(a.x/128)*4096+floor(a.z/128)
+       let row=sectors.get(key)
+       if(!row)sectors.set(key,row=[])
+       row.push(a)
+     }
+     for(let u=floor((x-240)/128);u<=floor((x+240)/128);u++)
+     for(let v=floor((z-240)/128);v<=floor((z+240)/128);v++){
+       const row=sectors.get(u*4096+v)
+       if(row)for(const a of row){
+         const d=(x-a.x)**2+(z-a.z)**2
+         if(d<240**2)near.push({a,d})
+       }
+     }
+   }
+   near.sort((a,b)=>a.d-b.d||a.a.id-b.a.id)
+   let k=0
+   while(k<near.length&&k<maxLots&&near[k].d<153**2)k++
+   for(let i=k;i<near.length;i++)far.push(near[i])
+   near.length=k
+   // Reordering Map entries keeps the most recently seen sets. Cap the
+   // two caches even when the entire simulation has been levelled.
+   if(outskirts.size>850){
+     const current=new Set(far.map(row=>row.a.id))
+     for(const id of outskirts.keys())if(!current.has(id))outskirts.delete(id)
+   }
+   oldX=x;oldZ=z;count=city.fallen.length;dirty=true
+   if(!near.length){if(heaps)heaps.mesh.visible=false;return}
+   if(!root)init()
+   let plots=0
+   for(const row of near)if(!row.a.kind)plots++
+   heaps.begin(plots)
+   for(let i=0;i<near.length;i++){
+     const row=near[i],{a,d}=row,hit=city.point(a)
+     const tier=i<7&&d<47**2?0:i<16&&d<84**2?1:2
+     const budget=a.kind===1?min(128,tier===2?79:128):a.kind===2?12:tier===0?207:tier===1?107:49
+     let cached=piecesById.get(a.id)
+     if(!cached){
+       const full=a.kind===2?[]:debris27(a,hit,surface,statueRuins27,a.kind===1?128:207)
+       cached={full}
+     }else piecesById.delete(a.id)
+     row.cached=cached
+     piecesById.set(a.id,cached)
+     if(cached.budget!==budget){
+       cached.budget=budget;cached.block=null
+       cached.chunks=a.kind?cached.full.slice(0,budget):select27(cached.full,budget)
+     }
+     row.hit=hit;row.base=vehicleY(a);row.chunks=cached.chunks
+     heaps.add(a,tier,times.get(a.id)??-100)
+   }
+   heaps.end()
+   for(const id of piecesById.keys()){
+     if(piecesById.size<=72)break
+     piecesById.delete(id)
+   }
+ }
+ function upload(m,from=0){
+   m.visible=m.count>0
+   if(!m.visible||m.count<=from)return
+   for(const attr of [m.instanceMatrix,m.instanceColor,m.geometry.attributes.break27])if(attr){
+     // An invisible prefix may have changed while the tab was suspended.
+     const offset=attr.updateRanges.length?0:from
+     attr.clearUpdateRanges();attr.addUpdateRange(offset*attr.itemSize,(m.count-offset)*attr.itemSize);attr.needsUpdate=true
+   }
+ }
+ function impact(g,a,type){
+   const d=(g.p.x-a.x)**2+(g.p.z-a.z)**2
+   if(d>68**2)return
+   g.play?.(type===2?'wreck27':type===1?'stone27':'collapse27')
+   if(d<36**2)g.emit?.('shake',(.19+.074*(2-type))*(1-sqrt(d)/36))
+ }
+ let b0=0,w0=0,s0=0,rolling=0
+ function update(g,dt,menu,camera,rooms){
+   fire.power=lightScore=light.z=0
+   const s=g.disaster,city=s?.structures
+   const joining=previous!==city
+   if(joining){
+     previous=city;stamp=count=clock=rolling=0;oldX=oldZ=Infinity;previousCars=-1;dirty=true
+     grouped=0;sectors.clear();outskirts.clear();shards.reset();nextRestore=0
+     near.length=far.length=carTimes.length=carsAt.length=0;times.clear();piecesById.clear();strikes.clear()
+     if(root){root.visible=false;heaps.mesh.visible=false}
+     // Never replay historical explosions on a new device.
+     if(city)stamp=city.changesAfter(-1,id=>{const row=city.holes?.get(id);if(row)started.add(row)})
+   }
+   if(!city||menu){
      if(root)root.visible=false
-     if(!structures){previous=null;rows.length=0}
      return
    }
-   if(!root)init(structures.items.length)
-   root.visible=true
    clock+=max(0,dt||0)
-   if(previous!==structures){
-     previous=structures;revision=structures.revision
-     rows.length=0
-     for(const a of structures.items)rows[a.id]={hp:a.hp,y:surface(a.x,a.z),time:-Infinity}
-   }else if(revision!==structures.revision){
-     revision=structures.revision
-     for(const a of structures.items){
-       const row=rows[a.id]
-       if(row.hp!==a.hp){row.hp=a.hp;row.time=clock}
-     }
-   }
-   for(const group of groups)group.count=0
    const {x,z}=g.p
-   if(camera)frustum.setFromProjectionMatrix(world.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
-   for(const a of structures.items){
-     if((x-a.x)**2+(z-a.z)**2>205**2)continue
-     const row=rows[a.id]
-     if(camera){
-       sphere.center.set(a.x,row.y+a.h*.5,a.z)
-       sphere.radius=clock-row.time<3?8:4.7
-       if(!frustum.intersectsSphere(sphere))continue
+   px=x;pz=z
+   stamp=city.changesAfter(stamp,id=>{
+     const a=city.items[id]
+     const h=city.hp[id],plan=city.holes?.get(id)
+     const silent=city.historical?.has(id)
+     if(!h)shards.drop(id,silent?undefined:clock)
+     if(silent){if(plan)started.add(plan);return}
+     const p=plan?.point||city.point(a)
+     const d=(p.x-x)**2+(p.z-z)**2
+     if(d>=115**2)return
+     if(h){
+       if(plan){
+         if(started.has(plan))return
+         started.add(plan)
+         if(d<52**2)shards.start(a,p,plan,clock)
+         if(strikes.size<6||strikes.has(id))strikes.set(id,{at:clock,p,cut:plan.cuts.at(-1)})
+         if(d<46**2)impact(g,p,1)
+       }else if(h<=50&&strikes.size<6)strikes.set(id,{at:clock,p})
+     }else{
+       strikes.delete(id)
+       if(times.size<10&&!times.has(id)){
+         times.set(id,clock);impact(g,a,a.kind)
+         if(d<64**2)shards.start(a,p,null,clock)
+       }
      }
-     draw(a,row)
-   }
-   for(let i=0;i<g.cars.length;i++){
-     const c=g.cars[i]
-     if(c.damage>=1&&(x-c.x)**2+(z-c.z)**2<86**2){
-       plume(c.x-1.33*sin(c.angle),surface(c.x,c.z)+.966,c.z-1.33*cos(c.angle),i)
+   })
+   for(const [id,t] of times)if(clock-t>4.28){times.delete(id);dirty=true}
+   for(const [id,u] of strikes)if(clock-u.at>(u.cut?4.3:1.41))strikes.delete(id)
+   if(city.fallen.length&&(count!==city.fallen.length||(x-oldX)**2+(z-oldZ)**2>=10**2))updateNear(city,x,z)
+   const heavy=s.vehicles||[],fleet=g.cars,total=fleet.length+heavy.length
+   let cars=0,airborne=0
+   for(let i=0;i<total;i++){
+     const c=i<fleet.length?fleet[i]:heavy[i-fleet.length]
+     if(!worn(c)){
+       if(carTimes[i]!=null)shards.clearFleet(i)
+       carTimes[i]=null;continue
+     }
+     if(carTimes[i]==null){
+       carTimes[i]=joining?-100:clock
+       if(!joining){
+         impact(g,c,2)
+         if((c.x-x)**2+(c.z-z)**2<51**2)shards.start(c,{x:c.x,y:1,z:c.z},null,clock,i)
+       }
+     }
+     if((x-c.x)**2+(z-c.z)**2<166**2){
+       cars|=1<<i
+       if(clock-carTimes[i]<1.68)airborne|=1<<i
+       const k=i*3,yaw=heading(c)
+       if(carsAt[k]!==c.x||carsAt[k+1]!==c.z||carsAt[k+2]!==yaw){
+         carsAt[k]=c.x;carsAt[k+1]=c.z;carsAt[k+2]=yaw;dirty=true
+       }
      }
    }
-   for(const m of groups){
-     m.visible=!!m.count
-     if(!m.visible)continue
-     const wear=m.geometry.attributes.wear26
-     if(wear)wear.needsUpdate=true
-     m.instanceMatrix.clearUpdateRanges()
-     m.instanceMatrix.addUpdateRange(0,m.count*16)
-     m.instanceMatrix.needsUpdate=true
-     if(m.instanceColor){
-       m.instanceColor.clearUpdateRanges()
-       m.instanceColor.addUpdateRange(0,m.count*3)
-       m.instanceColor.needsUpdate=true
-     }
+   if((rooms?.size||near.length)&&clock>=nextRestore){
+     nextRestore=clock+.043
+     shards.restore(rooms,near,clock,x,z)
    }
+   if(!near.length&&!far.length&&!cars&&!strikes.size&&!shards.size){if(root)root.visible=false;previousCars=-1;return}
+   if(!root)init()
+   root.visible=true
+   elapsed.value=heaps.progress.value=clock
+   const refresh=dirty||previousCars!==cars||airborne!==rolling
+   rolling=airborne
+   previousCars=cars;dirty=false
+   fx.begin(clock,camera)
+   if(shards.frame(clock,x,z,splinter,fx,footprint,clear)){
+     upload(chips);upload(contacts)
+   }
+   if(refresh){
+     // Settled geometry never needs to be resubmitted while a new wall falls.
+     blocks.count=shade.count=wheels.count=0
+     for(let i=0;i<total;i++){
+       if(!((cars&~airborne)&(1<<i)))continue
+       const c=i<fleet.length?fleet[i]:heavy[i-fleet.length]
+       wreck(c,vehicleY(c)+city.lift(c.x,c.z),Infinity,i)
+     }
+     for(const row of near)if(!times.has(row.a.id))settled(row)
+     // Distant shells cost one to twelve instanced pieces and contribute
+     // no new draw calls. Reserve at least one silhouette for each site.
+     let remaining=farBudget,weight=0
+     for(const {a} of far)weight+=a.kind?5:3
+     for(let i=0;i<far.length;i++){
+       const {a}=far[i],cost=a.kind?5:3
+       const share=min(remaining-(far.length-i-1),floor(remaining*cost/weight))
+       remaining-=distant(a,min(a.kind?12:10,max(1,share)))
+       weight-=cost
+     }
+     b0=blocks.count;w0=wheels.count;s0=shade.count
+   }
+   blocks.count=b0;shade.count=s0;wheels.count=w0
+   for(const row of near){
+     const t=times.get(row.a.id)
+     if(t==null)continue
+     fall(row,clock-t)
+     landslide(row,clock-t)
+   }
+   if(times.size)for(const {a} of far){
+     const t=times.get(a.id)
+     if(t==null)continue
+     const hit=city.point(a),age=clock-t
+     if(a.kind===2)burn(a,vehicleY(a),a.id,age,(a.x-x)**2+(a.z-z)**2)
+     else fx.blast(hit.x,hit.y+surface(hit.x,hit.z),hit.z,age,a.kind?1.58:2.41,a.id,true)
+   }
+   for(const [id,{at,p,cut}] of strikes){
+     flash(p,clock-at)
+     if(cut)fx.breach(cut,surface(p.x,p.z),clock-at,id)
+     else fx.blast(p.x,p.y+surface(p.x,p.z),p.z,clock-at,1.36,id,true)
+   }
+   for(let i=0;i<total;i++){
+     if(!(cars&(1<<i)))continue
+     const c=i<fleet.length?fleet[i]:heavy[i-fleet.length]
+     const d=(x-c.x)**2+(z-c.z)**2
+     const base=vehicleY(c)+city.lift(c.x,c.z)
+     if(airborne&(1<<i))wreck(c,base,clock-carTimes[i],i)
+     if(d<96**2)burn(c,base,i,clock-carTimes[i],d)
+   }
+   for(const {a,d,base} of near)if(a.kind===2&&d<96**2)
+     burn(a,base,a.id,clock-(times.get(a.id)??-100),d)
+   if(refresh||times.size||airborne){
+     upload(blocks,refresh?0:b0);upload(wheels,refresh?0:w0);upload(shade,refresh?0:s0)
+   }
+   upload(fx.cloud)
  }
+ update.shards=shards
+ update.light=light
+ update.fire=fire
+ update.prime=()=>{
+   shards.prime()
+   if(!root){init();root.visible=false}
+ }
+ return update
 }

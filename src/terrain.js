@@ -1,12 +1,15 @@
 import {poles18,rings18,divider18,step18,point18} from './petra18.js'
 import {paintCrops,fieldSurface,addCrops} from './crops11.js'
+import {edgeMara27} from './trg27.js'
 import {cropUniforms12} from './crop12.js'
 import {layRail11,railSurface11} from './rail11.js'
+import {morava27} from './morava27.js'
 import {paveStreets} from './streets6.js'
 import {drapeSteps} from './drape6.js'
 import * as T from 'three'
 import {size,data,ground,keyAt,along,network,nearby,indexSegment,foot} from './layout.js'
 import {shared} from './graphics.js'
+import {road27} from './beacon27.js'
 import {gunzipSync} from 'fflate'
 import {lamps,shade} from './promenade.js'
 import shade12 from '../assets/shade12.bin'
@@ -101,13 +104,13 @@ export function createSurface(){
  const mat=new T.MeshStandardMaterial({roughness:.91,metalness:.01,side:T.DoubleSide})
  mat.onBeforeRender=grove.sync
  mat.onBeforeCompile=s=>{
-  Object.assign(s.uniforms,textures,shared,cropUniforms12)
+  Object.assign(s.uniforms,textures,shared,cropUniforms12,{beacon27:road27})
   s.vertexShader='attribute float shore14; varying float bank14; attribute float surface; attribute vec2 stamp; varying vec2 decal; varying vec3 land; varying float kind;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nbank14=shore14;land=position; kind=surface; decal=stamp;')
   s.fragmentShader=`uniform sampler2D tar,pave,nr,nr2,dirt,lawn,walk,occlusion,habitat,groveMask;
     uniform vec3 region;uniform vec2 groveOffset;
     uniform sampler2D tread12;uniform vec3 area12;
     uniform float clock,wet,twilight,stopLight;
-    uniform vec4 carLight;varying vec2 decal;
+    uniform vec4 carLight,fireLight27,beacon27[2];varying vec2 decal;
     varying float bank14; varying vec3 land; varying float kind;
     float phash(vec2 p){vec3 p3=fract(p.xyx*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
     float fieldnoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(phash(i),phash(i+vec2(1,0)),f.x),mix(phash(i+vec2(0,1)),phash(i+vec2(1)),f.x),f.y);}
@@ -237,6 +240,12 @@ export function createSurface(){
       al=vec3(.162,.161,.157)*mix(.12,slot,1.-smoothstep(.87,1.,max(q.x,q.y)));level=.54;
     }
     ${railSurface11}
+    else if(k==25.){
+      // Weathered steel and masonry use the spare decal/shore channels.
+      float grain=texture2D(tar,(uv2+land.y*vec2(.26,.94))*.53).r;
+      al=vec3(decal,bank14)*(.84+grain*1.25);
+      level=.66-.24*wet;
+    }
     else{
       vec3 color=texture2D(lawn,uv2*.249).rgb;
       float grassPatch=fieldnoise(p*.06)*.73+.23*fieldnoise(p*.43);
@@ -256,7 +265,7 @@ export function createSurface(){
       if(k==5.)al*=vec3(.5,1.15,1.25);
       if(k==8.)al*=mix(vec3(.32,.55,.52),vec3(.96,.92,.98),smoothstep(.2,.83,fieldnoise(p*.12)));
     }
-    if(bank14>.01){
+    if(bank14>.01&&k!=25.){
       if(k==7.&&bank14>.6)k=0.;
       damp*=1.-bank14;
       vec2 edge=vec2(.74*p.x+.67*p.y,.74*p.y-.67*p.x+land.y*.41);
@@ -290,6 +299,7 @@ export function createSurface(){
       float weight=smoothstep(1296.,6610.,groundD2)*(1.-smoothstep(13225.,21904.,groundD2));
       shade=max(shade,treeShade*weight);
     }
+    if(k==25.)shade=0.;
     diffuseColor.rgb=al*(1.-.86*shade);
     `).replace('#include <roughnessmap_fragment>','float roughnessFactor=level;')
      .replace('#include <metalnessmap_fragment>','float metalnessFactor=k==7.?.24:damp*.11;')
@@ -303,6 +313,44 @@ export function createSurface(){
           float beam=1.-smoothstep(.16,1.1,abs(across-.68)/max(.06,depth*.39));
           glow+=vec3(.68,.81,1.)*beam*smoothstep(1.82,4.9,depth)*(1.-smoothstep(4.,21.,depth));
           outgoingLight+=twilight*(glow*(.078+al*.81))*(1.-shade);
+        }
+        // Strongest nearby fire, including a broken streak on wet ground.
+        // The existing terrain pass uses one extra uniform, no shadow map.
+        if(fireLight27.z>.001){
+          vec2 toFire=p-fireLight27.xy;
+          float d2=dot(toFire,toFire)*fireLight27.w;
+          if(d2<2.25){
+            float spread=max(0.,1.-d2);
+            vec2 viewer=cameraPosition.xz-fireLight27.xy;
+            viewer*=inversesqrt(max(.01,dot(viewer,viewer)));
+            float along=dot(viewer,toFire);
+            float across=abs(dot(vec2(-viewer.y,viewer.x),toFire)+normalXZ.x*.65);
+            float streak=smoothstep(.21,1.58,along)*(1.-smoothstep(0.,.67+.185*along,across));
+            float shine=spread*spread*(.14+.42*al.r)+damp*.68*streak*(1.-smoothstep(.69,2.24,d2));
+            outgoingLight+=vec3(1.,.19,.019)*shine*fireLight27.z;
+          }
+        }
+        // The patrol light on the road is part of the existing wet-ground
+        // pass. No local point lights, shadow maps or extra render targets.
+        if(beacon27[0].z+beacon27[1].z>.001){
+          for(int i=0;i<2;i++){
+            vec4 bar=beacon27[i];
+            vec2 delta=p-bar.xy;
+            float d2=dot(delta,delta);
+            if(bar.z>.001&&d2<119.){
+              vec2 look=cameraPosition.xz-bar.xy;
+              float fall=dot(look,look);
+              look*=inversesqrt(max(.001,fall));
+              float t=dot(delta,look);
+              float s=abs(dot(delta,vec2(-look.y,look.x))+normalXZ.x*1.52);
+              float strip=smoothstep(1.2,2.9,t)*(1.-smoothstep(3.6,10.9,t))*
+                (1.-smoothstep(.06,.24+t*.118,s));
+              float pool=max(0.,1.-d2/37.);
+              vec3 color=mix(vec3(1.38,.026,.009),vec3(.019,.185,1.75),bar.w);
+              outgoingLight+=color*bar.z*(pool*pool*(.038+.115*al.r)+
+                damp*strip*(.19+.24*(1.-smoothstep(4.,15.,cameraPosition.y-land.y))));
+            }
+          }
         }
         vec2 tail=p-carLight.xy;
         float back=-dot(tail,carLight.zw);
@@ -430,6 +478,7 @@ for(const [a,b]of divider18){
  }
 }
 for(const f of data.curb)along(f,(x,z,u,v)=>stroke(x,z,u,v,.16,11,.092))
+edgeMara27(data,size,stroke)
 for(const [x,z,a,w] of data.zebra){
  let n=floor((w-1)/.87)
  for(let i=0;i<=n;i++)line(x,z,a,.87*(i-n*.5),-1.55,1.55,.405,10,.027)
@@ -527,7 +576,9 @@ export function* terrainTileSteps(i,j,mat,detail){
  paveStreets(i,j,quad)
  layRail11(key,detail,pos,attr,idx,stamps)
  yield
- const {faces,decal,shore}=yield* drapeSteps(pos,attr,idx,stamps)
+ const draped=yield* drapeSteps(pos,attr,idx,stamps)
+ if(j===8&&(i===-28||i===-27))yield* morava27(i,detail,ground,pos,attr,draped)
+ const {faces,decal,shore}=draped
  yield
  geo.setAttribute('shore14',new T.BufferAttribute(shore,1,true))
  geo.setAttribute('stamp',new T.BufferAttribute(decal,2,true))

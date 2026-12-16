@@ -1,6 +1,7 @@
 // Svilajnac. All statuary and architecture are original hand-shaped game geometry.
 // Local axes: Y up, front facing +Z. No network, external textures or font dependencies.
 import * as THREE from 'three';
+import {maraTerrace27} from './maraTerrace27.js';
 
 const PI = Math.PI, TAU = PI * 2;
 const V = (...p) => new THREE.Vector3(...p);
@@ -332,6 +333,9 @@ function assemble(root){
     const idx=new (b.vertices>65535?Uint32Array:Uint16Array)(b.indices);
     let v=0,t=0;
     const runs=[];
+    // One boundary per original architectural fitting, shared by all LODs.
+    // Damage needs these contiguous vertex ranges only while the facade falls.
+    const joints27=new Uint32Array(b.nodes.length)
     const span={wall:5.7,roof:3.46,granite:1.39,metal:2.641,bronze:.986,roller:.104,clinker:3.64,scales:1.53}[kind]??1;
     for(const node of b.nodes){
       const geom=node.geometry,a=geom.attributes,color=node.material.color,base=v,m=node.matrixWorld;
@@ -370,11 +374,13 @@ function assemble(root){
       // profiles and the body together. The same buffers serve all views.
       const spanMax=Math.max(x1-x0,y1-y0,z1-z0)
       const code=spanMax>.33?0:spanMax>.17?1:2
+      joints27[runs.length]=v*3
       runs.push([t,geom.index?.count??a.position.count,code])
       if(geom.index)for(let i=0;i<geom.index.count;i++)idx[t++]=base+geom.index.array[i];
       else for(let i=0;i<a.position.count;i++)idx[t++]=base+i;
     }
     const geometry=new THREE.BufferGeometry();
+    geometry.userData.joints27=joints27
     geometry.setAttribute('position',new THREE.BufferAttribute(positions,3));
     geometry.setAttribute('normal',new THREE.BufferAttribute(normals,3));
     geometry.setAttribute('color',new THREE.BufferAttribute(tint,3,true));
@@ -1376,7 +1382,10 @@ export function createPrestige(width=31,depth=13){
   box(g,0x594b3f,0,hip/2,0,w-thick*2,hip,d-thick*2);
   for(const [p,span] of [[front,w],[left,d],[right,d],[rear,w]]){
     const side=p===left||p===right,r=span*.5-(side?.196:0);
-    shopfront(p,-r,r,h0,'clad',side?5:11,p===front?0:1);
+    // Recess the displays by 6 cm on the narrow side and rear pavements.
+    // The terrace and the main entrance retain their original local frame.
+    const shop=p===left||p===rear?group(p,0,0,-.06):p;
+    shopfront(shop,-r,r,h0,'clad',side?5:11,p===front?0:1);
     for(let i=0;i<4;i++){
       const y=h0+i*h,base=i<2?yellow:ochre;
       let openings=[];
@@ -1412,7 +1421,8 @@ export function createPrestige(width=31,depth=13){
       atticArch(p,x,eaves+.341,2.39,1.048,false);
     }
     box(p,iron,0,hip-.05,.107,r*2+.571,.124,.444);
-    for(const x of side?[-3.068,2.482]:[-11.912,1.141,8.649,14.888])downpipe(p,x,eaves-.34);
+    // The last rear drain follows a mullion beyond the sidewalk bend.
+    for(const x of side?[-3.068,2.482]:[-11.912,1.141,8.649,p===rear?3.5*w/11:14.888])downpipe(p,x,eaves-.34);
   }
   const curvedStart=-PI*.513,curvedEnd=.124;
   const cornerX=-13.11,cornerZ=-2.324,cornerR=3.56;
@@ -1442,14 +1452,19 @@ export function createPrestige(width=31,depth=13){
   for(const [x,y] of [[-6.733,4.31],[-1.178,3.262],[5.971,8.153],[13.357,13.82],[13.536,4.909],[-1.483,11.337]])serviceUnit(front,x,y);
   serviceUnit(left,-1.586,4.577,-1);
   for(const x of [-10.044,-6.889,-.348,2.692,5.844,10.916,13.938])shrubs(front,x,.688,x);
-  for(const x of [-5.186,-2.539,2.316,4.131])shrubs(left,x,.611,x);
+  // The rear corner borders the sidewalk. Keep the shop door at -2.52
+  // clear and distribute the same four planters along the wider section.
+  for(const x of [-1.012,.595,2.316,4.131])shrubs(left,x,.611,x);
+  maraTerrace27(front,{group,mesh,box,col,link,finish,castMetal,decal,T:THREE});
   const awning=group(left,-.361,3.505,.265);awning.rotation.x=.174;
   box(awning,0xd8c9b8,0,-.041,.479,11.917,.085,1.018);
   box(awning,0xb49c83,0,-.119,.982,11.926,.171,.036);
   for(let i=-2;i<=2;i++)box(awning,nickel,2.815*i,-.114,.482,.049,.046,.979);
   rooftop(g,w,d,hip,1.742);
+  // The rounded corner projects from the shop cornice. Retain the whole
+  // roof silhouette without a cylinder through the storefront and walkway.
   const tower=group(g,-w/2+1.832,0,-d/2+2.194);
-  col(tower,warm,0,eaves/2,0,2.293,eaves,2.293,28);
+  col(tower,warm,0,(eaves+h0)/2,0,2.293,eaves-h0,2.293,28);
   col(tower,ashlar,0,eaves+.032,0,2.582,.281,2.582,28);
   col(tower,ochre,0,eaves+.844,0,2.161,1.568,2.224,28);
   col(tower,ivory,0,hip+.231,0,2.294,.644,2.294,28);
@@ -2457,8 +2472,11 @@ export function createRail(){
   }
   return a
  }
- for(let [x,z,w] of [[-19.3,-.4,15.3],[20.52,1.65,34.3]]){
+ // The long wing fits between the two surveyed edges at -4.1 and +6.66.
+ // Scale the complete wing, including window sills and metal downpipes.
+ for(let [x,z,w] of [[-19.3,-.4,15.3],[20.52,1.24,34.3]]){
   let low=wing(x,z,w,10.8,4.63,2.03)
+  if(x>0)low.scale.z=.95
   for(let i=0;i<Math.floor(w/3.35);i++){
    const xx=(i-(Math.floor(w/3.35)-1)/2)*3.35
    if(i%3===0)arch(low,xx,1.04,5.41,1.89,2.66)

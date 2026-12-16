@@ -561,6 +561,7 @@ export function createPools(){
     for(let i=0;i<3;i++)box(0xc4c3b8,x,.044+i*.029,z+.715-i*.192,7.92-i*.275,.114,1.95-i*.384)
     slab(stone,0xeaeae7,x,z+4.23,8.1,5.5,.067)
   }
+  for(const b of batches)b.lots27=[null,b.p.length]
   // The small synthetic house -10634 ran into the deck. Keep its original
   // footprint and turn its pool-facing side into a shaded service counter.
   local(poolSites[0][0],poolSites[0][1],poolSites[0][4],()=>{
@@ -604,6 +605,7 @@ export function createPools(){
     cafeTable(-35,15.05,3)
   })
 
+  for(const b of batches)b.lots27.push(-10634,b.p.length)
   // Sports hall 397316542, near-flat metal roof with the 160 m² roof light.
   local(-393.45,248.93,-.712,()=>{
     const render=0xc8c6be,top=0xf1efe6,terracotta=0xb26a4e
@@ -695,6 +697,7 @@ export function createPools(){
     geo.setAttribute('position',new T.Float32BufferAttribute(b.p,3))
     geo.setAttribute('color',new T.Float32BufferAttribute(b.color,3))
     if(b.uv.length)geo.setAttribute('uv',new T.Float32BufferAttribute(b.uv,2))
+    b.lots27.push(397316542,b.p.length);geo.userData.lots27=b.lots27
     geo.setIndex(b.ind)
     geo.computeVertexNormals()
     geo.computeBoundingSphere()

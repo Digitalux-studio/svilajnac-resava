@@ -1,0 +1,184 @@
+/* Conversations share the phone input trap. Park the dialogue by the edge so
+   the employee is still in view. On a small screen use a bottom sheet. */
+#phone26{
+ --paper27:#f9faf4;--quiet27:#bdd2df;--accent27:#ffcb7c;--mint27:#91f4ce;
+ --danger27:#ffb394;--line27:#91b6d642
+}
+#phone26 .body26 [data-do=cases]{
+ display:flex;align-items:center;justify-content:space-between;gap:6px;text-align:left;
+ color:var(--accent27);background:#0c1b2b;border-color:#eebb7187;width:100%;margin-top:8px;padding:10px 12px
+}
+#phone26 [data-do=cases] small{color:var(--quiet27);font-size:13px;font-weight:600}
+#phone26.journal27{width:min(565px,94vw);padding:clamp(12px,2.3vmin,20px)}
+#phone26.counter27{
+ position:fixed;inset:auto max(3vw,env(safe-area-inset-right)) max(4vh,env(safe-area-inset-bottom)) auto;
+ margin:0;width:min(442px,44vw);max-width:94vw;padding:clamp(14px,2.1vmin,23px);border-left:3px solid var(--accent27);
+ background:linear-gradient(125deg,#123041f7,#091825fa 83%);border-radius:10px;box-shadow:0 12px 72px #04102177
+}
+#phone26.counter27::backdrop{background:linear-gradient(90deg,transparent 40%,#03121e50)}
+body:has(#phone26.counter27[open]) #overlay{background:transparent;backdrop-filter:none}
+#phone26:is(.journal27,.counter27) header{margin-bottom:10px}
+#phone26.counter27 header small{letter-spacing:.11em;line-height:1.3}
+#phone26.counter27 header h2{font-size:clamp(29px,4.3vh,42px)}
+#phone26 [data-do=close]{flex:none}
+#shift27{font-size:clamp(15px,1.75vh,18px);color:var(--paper27)}
+#shift27 button{width:100%;text-align:left;padding:10px 12px;line-height:1.23}
+#shift27 button:focus-visible{outline-offset:1px}
+#shift27 button small{
+ display:block;font:600 13px/1.25 Barlow,sans-serif;color:var(--quiet27);margin-top:4px;letter-spacing:.01em
+}
+#shift27 button.gold27{background:var(--accent27);color:#101f2f;margin:3px 0 8px}
+#shift27 button.gold27 small{color:#2a3544}
+#shift27 button.danger27{background:#482f30;border-color:#dc786969}
+#shift27 button.danger27 small,#shift27 .risk27{color:var(--danger27)}
+#shift27 button:is(:hover,:focus-visible):enabled{border-color:var(--accent27);filter:brightness(1.14)}
+#shift27 .speaker27,#shift27 .balance27{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#shift27 .speaker27{border-top:1px solid var(--line27);padding-top:10px;font-size:14px}
+#shift27 .speaker27 span,#shift27 .reward27{color:var(--mint27)}
+#shift27 .dialogue27{font-size:1.07em;line-height:1.37;color:var(--paper27);margin:7px 0 15px}
+#shift27 .answers27,#shift27 .leads27{display:grid;gap:7px}
+#shift27 .hint27{color:var(--quiet27);font-size:14px}
+#shift27 .buttons27{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+#shift27 .buttons27:empty{display:none}
+#shift27 .buttons27 button{background:#091a29a8;flex:1 1 auto;width:auto;text-align:center;padding:7px 9px;font-size:14px}
+#shift27 .status27{margin-top:10px;color:var(--quiet27);font-size:13px;line-height:1.3}
+#shift27 .balance27{background:#091a29b8;border-radius:8px;font-size:14px;padding:9px 12px;margin-bottom:12px}
+#shift27 .balance27 b{color:var(--mint27)}
+#shift27 .leads27 button{position:relative;padding:8px 100px 8px 12px}
+#shift27 .leads27 button b{
+ position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--quiet27);font-size:13px
+}
+#shift27 .leads27 button.selected27{border-color:var(--accent27);background:#182c3d}
+#shift27 .leads27 button.selected27 b{color:var(--accent27)}
+#shift27 .history27{border-left:2px solid var(--line27);padding-left:12px;font-size:15px}
+#shift27 .history27 b{color:var(--accent27);font-size:14px}
+#shift27 .history27 p{margin-top:3px}
+
+/* The same modal and focus trap handle the handwritten bill, tape,
+   night bus ticket and final call. They are CSS, with no image requests. */
+#phone26.night27{
+ width:min(730px,94vw);max-height:94dvh;overflow:auto;
+ padding:clamp(13px,2.8vmin,24px);border-radius:12px;border-color:#be917662;
+ background:radial-gradient(ellipse at 0 0,#4a2e2a,transparent 63%),linear-gradient(130deg,#1c2027,#0c141c 85%)
+}
+#phone26.night27::backdrop{background:#070912ad}
+#phone26.night27 header{border-bottom:1px solid #f3d4b73d;margin-bottom:15px;padding-bottom:12px}
+#phone26.night27 header small{letter-spacing:.12em;font-size:11px}
+#phone26.night27 h2{font-size:clamp(27px,4.5vh,38px)}
+#phone26.night27 #shift27{overflow-wrap:anywhere}
+#shift27 .fork27{
+ display:grid;grid-template-columns:minmax(0,.94fr) minmax(0,1.06fr);
+ gap:clamp(14px,2.6vw,29px);align-items:start
+}
+#shift27 .testimony27>b{font-size:15px;color:var(--accent27)}
+#shift27 .wallet27{font-size:14px;color:var(--mint27);line-height:1.25}
+#shift27 .fork27 button{border-radius:7px}
+#shift27 .fork27 button:disabled{background:#161e29;border-style:dashed;opacity:.86}
+#shift27 .fork27 button:not(:disabled) small:last-child{color:var(--paper27);font-weight:500}
+#shift27 .fork27 button:enabled small.reward27{color:var(--mint27)}
+#shift27 .evidence27{
+ position:relative;display:flex;align-items:center;justify-content:space-between;gap:4px;
+ font:700 13px/1.12 Consolas,monospace;letter-spacing:.035em;margin:2px 0 19px;
+ min-height:61px;padding:11px 14px;color:#392921;background:#ead9b9;
+ box-shadow:2px 6px 11px #0004;border-radius:2px
+}
+#shift27 .evidence27 span{border:2px solid;padding:4px 6px;color:#9a3126;transform:rotate(-6deg);white-space:nowrap}
+#shift27 .bill27{
+ background:repeating-linear-gradient(#f0e2c7 0 14px,#d4c4a8 14px 15px);
+ border-left:5px double #97382f;transform:rotate(-1deg)
+}
+#shift27 .ticket27{border-block:4px double #e0b479;background:#f3d3a1;transform:rotate(1deg)}
+#shift27 .ticket27 span{border:none;border-left:2px dashed #8d5949;padding:4px 8px;transform:none}
+#shift27 .tape27{
+ background:linear-gradient(#d5cfb8 0 46%,#b63e32 46% 57%,#191e20 57%);
+ align-items:start;padding:6px 11px;color:#242526;border:5px solid #11171a;border-radius:6px
+}
+#shift27 .tape27 span,#shift27 .line27 span{padding:0;transform:none;border:0;color:inherit}
+#shift27 .tape27::after{
+ content:'';position:absolute;inset:auto 28% 2px;height:16px;border-radius:10px;
+ background:radial-gradient(circle at 11px,#0b1014 3px,#ebd8b2 4px 6px,transparent 7px),
+ radial-gradient(circle at calc(100% - 11px),#0b1014 3px,#ebd8b2 4px 6px,transparent 7px),#744c34
+}
+#shift27 .line27{
+ background:repeating-linear-gradient(#1c2824 0 2px,#1f3029 2px 3px);
+ color:#b3fad6;border:1px solid #87cda454;border-radius:7px
+}
+#shift27 .line27 b::before{content:'';display:inline-block;width:8px;height:8px;background:#f67765;border-radius:50%;margin-right:6px}
+#phone26 .body26 [data-do=decision]{background:#ffd08b;color:#1b1822}
+#phone26 .body26 [data-do=file]{background:#2e2426;color:#ffd08b;border-color:#be91766b}
+@media(max-width:540px),(max-width:650px) and (orientation:portrait){
+ #shift27 .fork27{grid-template-columns:minmax(0,1fr);gap:12px}
+ #shift27 .evidence27{min-height:53px;margin-bottom:11px}
+ #shift27 .fork27 .dialogue27{margin:4px 0 7px}
+ #phone26.night27 header{margin-bottom:10px;padding-bottom:8px}
+ #shift27 .fork27 button{padding:8px 10px}
+}
+@media(max-height:520px) and (orientation:landscape){
+ #phone26.night27{width:min(765px,96vw);max-height:96dvh;padding:8px 13px}
+ #phone26.night27 header{margin-bottom:8px;padding-bottom:6px}
+ #phone26.night27 header h2{font-size:23px}
+ #shift27 .fork27{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:14px}
+ #shift27 .evidence27{min-height:50px;margin:1px 0 8px;font-size:12px;padding:6px 9px}
+ #shift27 .tape27{padding-top:3px}
+ #shift27 .tape27::after{bottom:0}
+ #shift27 .fork27 button small{margin-top:2px}
+ #shift27 .fork27 .dialogue27{line-height:1.25}
+}
+@media(max-height:365px) and (orientation:landscape){
+ #phone26.night27 header small{display:none}
+ #phone26.night27 header{margin-bottom:5px;padding-bottom:4px}
+ #phone26.night27 #shift27 .fork27 button{padding:5px 9px}
+ #shift27 .fork27 button small{line-height:1.15}
+}
+@media(max-height:620px) and (orientation:portrait){
+ #shift27 .fork27 .evidence27{display:none}
+ #phone26.night27 #shift27 .fork27 button{padding:7px 10px}
+ #shift27 .fork27 .dialogue27{font-size:15px;line-height:1.29}
+}
+@media(max-width:770px) and (orientation:portrait){
+ #phone26.counter27{inset:auto 3vw max(10px,env(safe-area-inset-bottom)) 3vw;width:94vw;max-height:73dvh}
+ #phone26.counter27::backdrop{background:linear-gradient(0deg,#04111e80,transparent 86%)}
+}
+@media(max-height:520px) and (orientation:landscape){
+ #phone26.counter27{width:min(465px,58vw);padding:10px 13px;inset:auto max(10px,env(safe-area-inset-right)) 3dvh auto;max-height:94dvh}
+ #phone26.counter27 header{margin-bottom:4px}
+ #phone26.counter27 header h2{font-size:24px}
+ #shift27 .dialogue27{font-size:15px;margin:4px 0 8px}
+ #shift27 .speaker27{padding-top:4px}
+ #shift27 button{min-height:38px;padding:7px 10px}
+ #shift27 .buttons27,#shift27 .status27{margin-top:6px}
+ #shift27 .answers27,#shift27 .leads27{gap:5px}
+}
+
+/* The featured stops share the tour's native scrolling and back button. */
+@media(max-width:775px){#home #sceneLabel{display:none}}
+@media(orientation:landscape) and (max-width:524px){#home #stamp{display:none}}
+@media(orientation:landscape) and (max-height:600px){#bottom .link{min-height:32px}}
+#features27{display:flex;gap:clamp(6px,1vw,14px)}
+#features27 button{min-width:0;flex:1;position:relative;isolation:isolate;overflow:hidden;min-height:clamp(108px,22vh,228px);padding:clamp(10px,1.36vw,23px);display:flex;align-items:flex-end;justify-content:space-between;gap:6px;background:#0a1828;text-align:left;text-transform:uppercase;font:900 clamp(21px,2.24vw,35px)/1 var(--cond)}
+#features27 img,#features27 button:after{position:absolute;inset:0;width:100%;height:100%;z-index:-2;object-fit:cover}
+#features27 button:after{content:"";z-index:-1;background:linear-gradient(180deg,transparent 12%,#06101c37 41%,#050e1bf7)}
+#features27 button:is(:hover,:focus-visible){box-shadow:inset 0 -3px var(--gold);color:var(--gold)}
+#features27 small{display:block;font:500 clamp(10px,.85vw,14px)/1.1 var(--mono);color:#ffd47d;letter-spacing:.09em;margin-bottom:.49em}
+#features27 svg{display:block;flex:none;width:25px;height:25px}
+#features27 #playFilm27 svg{background:var(--gold);color:#10233a;border-radius:50%;padding:7px;width:34px;height:34px}
+#edition27>.kicker{margin:clamp(18px,2.84vh,30px) 0 10px}
+#theater27{background:#02070e;color:white;padding:0;border:none;max-width:100vw;max-height:100dvh;overflow:hidden}
+#theater27::backdrop{background:#02070ef7}
+#theater27 video{display:block;width:min(100vw,177.77dvh);aspect-ratio:16/9;max-height:100dvh;touch-action:manipulation}
+#filmInfo27{padding:72px 32px;width:min(100vw,30rem);line-height:1.45}
+#stopFilm27{display:grid;place-content:center;position:absolute;right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));width:44px;height:44px;border-radius:50%;background:#031321dc;border:1px solid #fff8;font:600 32px/1 Barlow}
+@media(max-width:610px){
+ #features27{display:grid;grid-template-columns:repeat(2,1fr)}
+ #features27 #playFilm27{grid-column:span 2;min-height:clamp(92px,19vh,172px)}
+ #features27 button{min-height:clamp(93px,15vh,150px)}
+ #features27 button:not(#playFilm27) svg{display:none}
+ #features27 small{letter-spacing:.02em}
+}
+@media(max-height:420px) and (orientation:landscape){
+ #features27{display:flex}
+ #features27 button{font-size:18px}
+ #features27 button:not(#playFilm27) svg{display:none}
+ #features27 #playFilm27 svg{width:26px;height:26px;padding:5px}
+ #features27 small{letter-spacing:.01em}
+}

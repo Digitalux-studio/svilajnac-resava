@@ -2,10 +2,14 @@ import {Peer} from 'peerjs'
 
 // PeerJS Cloud brokers the connection. Player names, game state and inputs
 // only go over the encrypted data channel, never in the peer ID or metadata.
-const PREFIX='resava-d1-', LABEL='disaster-v1'
+// Keep the room code reachable by cached clients, but never allocate them
+// a seat. Only v2 understands two independent openings on the same lot.
+const PREFIX='resava-d1-', LABEL='disaster-v2'
+const incompatible=JSON.stringify({t:'room',version:LABEL,error:'Različite verzije igre. Osvežite igru na oba uređaja.'})
 const SYMBOLS='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const random=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>SYMBOLS[b&31]).join('')
-const MAX_PLAYERS=30, STATE_LIMIT=65536, INPUT_LIMIT=4096, HOLD=24000
+// The largest recovery frame can include two breaches on every standing lot.
+const MAX_PLAYERS=30, STATE_LIMIT=131072, INPUT_LIMIT=4096, HOLD=24000
 const timeout='Nema odgovora servisa za sobe. Proveri vezu pa pokušaj ponovo.'
 const missing='Soba nije dostupna. Proverite kod i vratite igru u prvi plan na oba telefona.'
 const encoder=new TextEncoder()
@@ -28,6 +32,24 @@ async function proofs(key,guest,host){
 function control(c,raw){
  if(!c?.open||c.dataChannel?.readyState!=='open')return false
  try{c.send(raw);return true}catch{return false}
+}
+
+// PeerJS raw forwards a single string unchanged. Some negotiated SCTP
+// ceilings are smaller than a dense city frame. Only split host state,
+// and only over the ordered reliable channel verified in track().
+function state(c,raw){
+ const limit=c.peerConnection?.sctp?.maxMessageSize||16384
+ if(fits(raw,limit))return control(c,raw)
+ const stride=Math.floor((limit-6)/(/[^\x00-\x7f]/.test(raw)?3:1))
+ if(stride<2||Math.ceil(raw.length/(stride-1))>64)return false
+ for(let i=0;i<raw.length;){
+   let end=Math.min(i+stride,raw.length)
+   if(end<raw.length&&/[\uD800-\uDBFF]/.test(raw[end-1]))end--
+   const tag=end===raw.length?'!last:':'!part:'
+   if(!control(c,tag+raw.slice(i,end)))return false
+   i=end
+ }
+ return true
 }
 
 export function arenaNet({event}){
@@ -125,7 +147,7 @@ export function arenaNet({event}){
      const online=links.get(slot)
      return online?.open?online.seat:null
    }
-   let stage='new',nonce,expected,target
+   let stage='new',nonce,expected,target,partial='',parts=0
    async function authenticate(raw){
      if(typeof raw!=='string'||raw.length>110)return lost()
      if(hosting&&stage==='new'){
@@ -206,6 +228,14 @@ export function arenaNet({event}){
      if(raw==='!bye')return drop(id,false)
      if(!hosting&&raw==='!full')return fail('Lobi je pun. Pokušaj kada se oslobodi mesto.')
      if(!fits(raw,hosting?INPUT_LIMIT:STATE_LIMIT))return drop(id)
+     if(!hosting&&(raw.startsWith('!part:')||raw.startsWith('!last:'))){
+       const last=raw.startsWith('!last:')
+       if((last&&!parts)||raw.length===6||++parts>64||partial.length+raw.length-6>STATE_LIMIT)return drop(id)
+       partial+=raw.slice(6)
+       if(!last)return
+       raw=partial;partial='';parts=0
+       if(!fits(raw,STATE_LIMIT))return drop(id)
+     }else if(parts)return drop(id)
      if(!hosting&&!link.seat&&crypto.subtle){
        const m=/^!seat:([1-9]|[12][0-9]):([A-HJ-NP-Z2-9]{32})$/.exec(raw)
        if(m){link.seat={slot:Number(m[1]),key:m[2]};return}
@@ -217,14 +247,21 @@ export function arenaNet({event}){
    })
  }
  function accept(c){
-   if(!hosting||c.label!==LABEL||!c.reliable||c.serialization!=='raw'||typeof c.peer!=='string'||!c.peer.startsWith(PREFIX+'g-')){
+   if(!hosting||!c.reliable||c.serialization!=='raw'||typeof c.peer!=='string'||!c.peer.startsWith(PREFIX+'g-')){
      c.close();return
    }
    if(offers.size>=MAX_PLAYERS){c.close();return}
+   // V26's room validator displays its built-in version warning if the
+   // reply contains no roster. Do this before both hello and recovery.
+   if(c.label==='disaster-v1')return refuse(c,incompatible)
+   if(c.label!==LABEL){c.close();return}
    if(c.metadata?.recovery===2)return track(null,c,true)
    let id=1
    while(links.has(id)||held.has(id))id++
    if(id<MAX_PLAYERS)return track(id,c)
+   refuse(c,'!full')
+ }
+ function refuse(c,raw){
    // A pending connection also occupies a slot. Don't leak over-capacity
    // offers that never actually open.
    const offer={c}
@@ -237,7 +274,7 @@ export function arenaNet({event}){
    offer.timer=setTimeout(finish,5000)
    c.on('close',finish)
    c.on('error',finish)
-   c.on('open',()=>{if(offers.has(offer)){control(c,'!full');setTimeout(finish,300)}})
+   c.on('open',()=>{if(offers.has(offer)){control(c,raw);setTimeout(finish,300)}})
  }
  function begin(host,code){
    close()
@@ -284,7 +321,7 @@ export function arenaNet({event}){
      }
      if((attempts>=2&&!notFound)||attempts>=3){
        if(notFound)return fail(missing)
-       return fail('Direktna veza nije prošla. Otvorite igru u Chrome-u ili Safariju na oba telefona. Ako koristite Wi-Fi za goste, probajte glavnu mrežu.')
+       return fail('Direktna veza nije prošla. Osvežite igru na oba uređaja i proverite da imate istu verziju. Ako koristite Wi-Fi za goste, probajte glavnu mrežu.')
      }
      event('warn',0,notFound?'Čekam da se domaćin vrati u sobu…':'Ponavljam povezivanje. Ostavite igru otvorenu na oba telefona.')
      redial=setTimeout(dial,notFound?attempts*2400:850)
@@ -354,8 +391,7 @@ export function arenaNet({event}){
    // making other players wait. Keep capacity for reliable lobby messages.
    if(dc.bufferedAmount>262144||link.c.bufferSize>0)return false
    if(snapshot&&dc.bufferedAmount>32768)return false
-   link.c.send(raw)
-   return true
+   return hosting?state(link.c,raw):control(link.c,raw)
  }
  return {
    host:()=>begin(true),

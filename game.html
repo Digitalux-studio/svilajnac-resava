@@ -10,7 +10,8 @@
 <meta name="apple-mobile-web-app-title" content="Svilajnac">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!--/WEB-->
-<title>Svilajnac V26 · Tuđi dug i Disaster</title>
+<meta name="kanal27" content="__KANAL27__">
+<title>Svilajnac V27 · Tuđi dug i Disaster</title>
 <style>/*FONTS*/
 /*CSS*/</style></head>
 <body>
@@ -32,19 +33,20 @@
 <canvas id="screen"></canvas>
 <div id="shade"></div>
 <div id="home" hidden>
-  <div id="stamp"><i></i> SVILAJNAC <em></em> SRBIJA <b>1:1</b> <strong id="stamp21">V26</strong></div>
+  <div id="stamp"><i></i> SVILAJNAC <em></em> SRBIJA <b>1:1</b> <strong id="stamp21">V27</strong></div>
   <div id="choices">
     <div class="logo"><h1><img src="__LOGO12__" width="1500" height="708" alt="Svilajnac — Operacija Resava"></h1></div>
     <div id="modes">
-     <button class="mode" data-mode="story"><svg><use href="#location"/></svg><span>Tuđi dug<small id="storyTag26">Priča  ·  Dva moguća kraja</small></span><svg><use href="#arrow"/></svg></button>
+     <button class="mode" data-mode="story"><svg><use href="#location"/></svg><span>Tuđi dug<small id="storyTag26">10 poglavlja · 3 kraja</small></span><svg><use href="#arrow"/></svg></button>
+     <button class="mode" data-mode="shift"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8l4-5h10l4 5-9 13zM3 8h18M9 8l3-5 3 5-3 13z"/></svg><span>Druga smena<small id="shiftTag27">15 likova · 18 tragova</small></span></button>
      <button class="mode" data-mode="free"><svg><use href="#car"/></svg><span>Slobodna vožnja<small>6 automobila  ·  Istraži Svilajnac</small></span><svg><use href="#arrow"/></svg></button>
-     <button class="mode" data-mode="walk"><svg><use href="#walking"/></svg><span>Šetnja čaršijom<small>12 pečata  ·  15 otvorenih lokala</small></span><svg><use href="#arrow"/></svg></button>
+     <button class="mode" data-mode="walk"><svg><use href="#walking"/></svg><span>Slobodna šetnja<small>Kuće, spratovi i lokali</small></span><svg><use href="#arrow"/></svg></button>
      <button class="mode" data-mode="mission"><svg><use href="#mission"/></svg><span>Operacija Resava<small>Prekini signal u tri zone i izbegni poteru</small></span><svg><use href="#arrow"/></svg></button>
      <button class="mode" data-mode="race"><svg><use href="#flag"/></svg><span>Trka na vreme<small>Gradski krug  ·  3,27 km  ·  35 kapija</small></span><svg><use href="#arrow"/></svg></button>
      <button class="mode" data-mode="disaster"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="5" r="3"/><circle cx="5" cy="18" r="3"/><circle cx="19" cy="18" r="3"/><path d="m10 7-4 8m8-8 4 8M8 18h8"/></svg><span>Disaster<small>Multiplayer · 15 na 15 · Solo</small></span><svg><use href="#arrow"/></svg></button>
     </div>
   </div>
-  <div id="bottom"><button id="homeWalk20" class="link"><svg><use href="#location"/></svg>Kuće · 7</button><button id="detailStart" class="link"><svg><use href="#location"/></svg>45 detalja · 6</button><button id="tourStart" class="link"><svg><use href="#location"/></svg>10 lokacija</button><button class="link help"><svg><use href="#keyb"/></svg> Komande</button><button class="link atlas"><svg><use href="#mapicon"/></svg> Mapa grada</button><button id="streetStart" class="link"><svg><use href="#location"/></svg> 137 ulica · Foto-patrola</button></div>
+  <div id="bottom"><button id="homeWalk20" class="link"><svg><use href="#location"/></svg>Kuće · 7</button><button id="detailStart" class="link"><svg><use href="#location"/></svg>45 detalja · 6</button><button id="tourStart" class="link"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M6 3l15 9-15 9z"/></svg><span id="tourLabel27">Obilazak</span></button><button class="link help"><svg><use href="#keyb"/></svg> Komande</button><button class="link atlas"><svg><use href="#mapicon"/></svg> Mapa grada</button><button id="streetStart" class="link"><svg><use href="#location"/></svg> 137 ulica · Foto-patrola</button></div>
   <div id="sceneLabel"><svg><use href="#location"/></svg><span>Mara Resavkinja<small>44.23453° N &ensp;21.19660° E</small></span></div>
 </div>
 <div id="hud" hidden>
@@ -79,10 +81,27 @@
 <!--/WEB-->
 <div id="overlay" hidden>
  <section hidden id="tourPanel" aria-labelledby="tourTitle">
-   <header><div><div class="kicker">Svilajnac &nbsp; / &nbsp; Slobodna šetnja</div><h2 id="tourTitle">Deset lokacija</h2></div><button class="back" aria-label="Nazad">×</button></header>
+   <header><div><div class="kicker" id="tourKicker27">Svilajnac &nbsp; / &nbsp; Slobodna šetnja</div><h2 id="tourTitle">Deset lokacija</h2></div><button class="back" aria-label="Nazad">×</button></header>
+   <div id="edition27" hidden>
+     <div id="features27">
+       <!--WEB--><button type="button" id="playFilm27" data-src="__FILM27__" hidden>
+       <img loading="lazy" src="__FILMPOSTER27__" alt="">
+       <span><small>01:00</small>Trejler</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3l15 9-15 9z" fill="currentColor"/></svg></button><!--/WEB-->
+       <button type="button" id="explore27"><img loading="lazy" src="__ROOMPOSTER27__" alt="">
+       <span><small>Vračarska</small>Uđi u kuću</span><svg><use href="#arrow"/></svg></button>
+       <button type="button" id="breach27"><img loading="lazy" src="__CUTPOSTER27__" alt="">
+       <span><small>Disaster · Solo</small>Proboj</span><svg><use href="#arrow"/></svg></button>
+     </div>
+     <div class="kicker">Slobodna šetnja &nbsp; / &nbsp; 10 lokacija</div>
+   </div>
    <div id="tourCards"></div>
    <footer>Izaberi lokaciju za početak šetnje <span>1 – 9, 0 &nbsp; Izaberi &nbsp; · &nbsp; Esc &nbsp; Nazad</span></footer>
  </section>
+ <!--WEB--><dialog id="theater27" aria-label="Svilajnac V27 · Trejler">
+   <video id="film27" playsinline controls preload="none" aria-label="Snimak iz igre sa instrumentalnom muzikom"></video>
+   <div id="filmInfo27" role="status" hidden>Snimak trenutno nije dostupan. Obilazak možeš pokrenuti i bez interneta.</div>
+   <button type="button" id="stopFilm27" aria-label="Zatvori trejler" autofocus>×</button>
+ </dialog><!--/WEB-->
  <section hidden id="depthPanel" aria-label="Foto-patrola">
   <header><div><div class="kicker">Svilajnac &nbsp; / &nbsp; 137 ulica</div><h2>Foto-patrola</h2></div><span id="depthCount"></span><button id="depthClose" aria-label="Zatvori">×</button></header>
   <div id="depthBody">
@@ -129,8 +148,9 @@
  </div>
  <div id="guide" class="panel" hidden>
   <div class="kicker">OPERACIJA RESAVA</div><h2>Komande</h2>
-  <p><b>Tuđi dug</b> · <b>Y</b> pokreće radnju, <b>C</b> otvara telefon sa zadatkom, adresom kuće, garderobom i čuvanjem igre. <b>X</b> udarac, <b>Q</b> napad, <b>G</b> uzmi novac. U slobodnoj šetnji <b>N</b> bira komšijske priče.</p>
-  <p><b>Disaster</b> · Zauzmi zone sa ekipom ili izdrži tri talasa solo. <b>V</b> menja opremu, u meču to uradi peške u svojoj bazi. <b>M</b> bira cilj. Paviljoni, spomenici sa zlatnim znakom i dodatni automobili mogu da se sruše tokom partije.</p>
+  <p><b>Druga smena</b> · Prati trag do lokala, priđi pultu i pritisni <b>E</b>. Odluke se čuvaju zajedno sa pričom <b>Tuđi dug</b>. <b>Y</b> pokreće radnju, <b>C</b> otvara telefon sa zadatkom, adresom kuće, garderobom i čuvanjem igre. <b>X</b> udarac, <b>Q</b> napad, <b>G</b> uzmi novac. U slobodnoj šetnji <b>N</b> bira komšijske priče.</p>
+  <p><b>Disaster</b> · Zauzmi zone sa ekipom ili izdrži tri talasa solo. <b>V</b> menja opremu, u meču to uradi peške u svojoj bazi. <b>M</b> bira cilj. Zgrade, spomenici i vozila iz grada mogu da se unište. Kroz otvor u prizemlju možeš da uđeš u sobu. Pukotine, šut i olupine ostaju do kraja partije.</p>
+  <p><b>Obilazak kuća</b> · U slobodnoj šetnji priđi fasadi, pogledaj prema njoj i pritisni <b>E</b>. Isti taster menja sprat ili krilo. U prizemnici pali i gasi svetlo. <b>L</b> menja svetlo, <b>T</b> uključuje TV ako ga stan ima, a <b>F</b> vraća na ulicu. Raspored i oprema soba su zamišljeni.</p>
   <p>U šetnji priđi izlogu i pritisni <b>E</b> za podatke o lokalu. Na mapi izaberi jedan od 15 lokala sa ulazom. <b>E</b> kod pulta, <b>F</b> za izlaz. Za 12 pečata prati <b>G</b>. Za obilazak kuća pritisni <b>7</b>, za prethodnu <b>Shift + 7</b>. Za 45 detalja fasada pritisni <b>6</b>, za prethodni <b>Shift + 6</b>. Za panorame pritisni <b>K</b>, za polja i prugu kreni unazad sa <b>Shift + K</b>. <b>O</b> otvara foto-patrolu, <b>I</b> ide duž ulice, <b>Shift + I</b> nazad, <b>U</b> prekida zadatak. Za obilazak 137 ulica pritisni <b>J</b>, za prethodnu <b>Shift + J</b>. U misiji impulsima isključi dronove pa drži <b>E</b> u žutom krugu.</p>
   <div id="controls">
     <span>Hodanje i vožnja</span><b>W A S D</b>
@@ -149,7 +169,7 @@
  </div>
  <div id="settings" class="panel" hidden>
    <header class="settings-head">
-    <div><div class="kicker">SVILAJNAC &nbsp; / &nbsp; V26</div><h2>Podešavanja</h2></div>
+    <div><div class="kicker">SVILAJNAC &nbsp; / &nbsp; V27</div><h2>Podešavanja</h2></div>
     <div class="stats21"><b id="render21"></b><span id="frame21"></span></div>
    </header>
    <div class="settings-body">

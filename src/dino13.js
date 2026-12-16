@@ -103,7 +103,8 @@ export function createDino13(){
      tier=0;frame.identity()
    }
  }
- wing(397317285);wing(397317286)
+ function stamp27(id){for(const part of chunks)(part.ranges??=[]).push(id,part.pos.length)}
+ stamp27(null);wing(397317285);stamp27(397317285);wing(397317286);stamp27(397317286)
  // Footpaths in OSM. Only edge bricks sit atop the existing pavement.
  function path(id){
    const p=traces[id]
@@ -178,7 +179,7 @@ export function createDino13(){
    for(let i=0;i<8;i++)rock(scale(0x816450,.85+rand()*.46),(i-3.5)*.62,3.42+.3*sin(i*.43),.72,.59,.48,.62,0,rand())
    frame.identity()
  }
- volcano()
+ stamp27(null);volcano();stamp27('dinoGate')
  // Sculptures are arranged along the projected meadow strips. Shared
  // tyrannosaur geometry already authored for this project is reused.
  let rex
@@ -327,9 +328,12 @@ export function createDino13(){
  }
  tier=0
  const geo=new T.BufferGeometry(),stops=[]
+ stamp27(null)
+ const lots27=geo.userData.lots27=[]
  let pos=[],idx=[],nor=[],col=[],types=[]
  for(const part of chunks){
    const n=pos.length/3
+   for(let i=0;i<part.ranges.length;i+=2)lots27.push(part.ranges[i],part.ranges[i+1]+pos.length)
    pos=pos.concat(part.pos);idx=idx.concat(part.idx.map(i=>i+n));nor=nor.concat(part.nor);col=col.concat(part.col)
    types=types.concat(part.type);stops.push(idx.length)
  }

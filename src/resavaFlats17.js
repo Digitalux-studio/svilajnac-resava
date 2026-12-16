@@ -16,10 +16,11 @@ const {hypot,round,max,min,PI,sin,cos}=Math
 const onSite=(x,h,z)=>[x,h+ground(x,z),z]
 
 export function createResavaFlats17(){
- const {root,quad,finish,level}=parkBuilder15('Resava · stanovi na obali',{k:'flats17',x:-180,z:225,radius:77})
+ const {root,quad,finish,level,section27}=parkBuilder15('Resava · stanovi na obali',{k:'flats17',x:-180,z:225,radius:77})
  for(const [id,x,z,flat,,floors] of data.buildings){
    const k=id-397301333
    if(k<0||k>=plinth.length)continue
+   section27(id)
    // buildOne uses the taller 4.285 m base in buildings with assigned shops.
    const edges=facadeEdges({poly:pairs(flat)}),base=plinth[k]+(byBuilding.get(id)?.length?4.285-3.28:0),H=base+(floors-1)*3.07
    // The blocks lie outside the near-bank sampling grid. Find their axis

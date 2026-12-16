@@ -100,6 +100,13 @@ function visibleBatches(scene){
  const result=new Map()
  scene.traverseVisible(m=>{
    if(!m.isMesh||!m.count)return
+   if(!m.isInstancedMesh){
+     assert.equal(m.name,'Ležište ruševina')
+     assert(m.geometry.drawRange.count>0&&m.geometry.drawRange.count<=28080)
+     for(const a of Object.values(m.geometry.attributes))assert(a.array.subarray(0,m.geometry.drawRange.count*a.itemSize).every(Number.isFinite))
+     result.set(m.name,m)
+     return
+   }
    assert(m.count<=m.instanceMatrix.count)
    assert(m.instanceMatrix.array.subarray(0,m.count*16).every(Number.isFinite))
    if(m.instanceColor)assert(m.instanceColor.array.subarray(0,m.count*3).every(Number.isFinite))
@@ -113,6 +120,13 @@ test('Local falls keep character slots and remove equipment until respawn',t=>{
  // the actual instance streams, with no renderer or separate server.
  t.mock.method(TextureLoader.prototype,'load',()=>new Texture())
  const scene=new Group(),models=createDisasterModels(scene)
+ // The warmup list is captured before the first simulation frame.
+ for(const name of ['Signal 0','Signal 1']){
+   const burst=scene.getObjectByName(name)
+   assert(burst?.isInstancedMesh)
+   assert.equal(burst.count,0)
+   assert.equal(burst.parent.visible,false)
+ }
  const units=Array.from({length:29},(_,id)=>({
    id,team:id%2,hp:100,shield:40,yaw:1,x:2+id,z:2,kit:id%6,life:1,flash:0
  }))
@@ -129,36 +143,39 @@ test('Local falls keep character slots and remove equipment until respawn',t=>{
  assert.equal(frame(21).get('Prsluk 1').count,14)
 })
 
-test('Scenery is bounded, reacts to damage and restores the same settled rubble on late joins',()=>{
+test('Existing city shares bounded rubble, which matches on late join and survives tile changes',()=>{
  const scene=new Group(),draw=ruins26(scene),structures=createStructures()
- const g={p:{x:11,z:-14},cars:[{x:6,z:-11,damage:1,angle:0}],disaster:{structures}}
+ const g={p:{x:0,z:11},cars:[{x:6,z:-11,damage:0,angle:0}],disaster:{structures}}
  const frame=dt=>{draw(g,dt,false);return visibleBatches(scene)}
+ assert.equal(frame(.01).size,0,'no additional set pieces')
+ g.cars[0].damage=1
  const intact=frame(.01)
- assert.equal(intact.get('Prašina i dim').count,5)
- for(const a of structures.items.slice(0,3)){
-   const m=intact.get(['Paviljon','Sunčani reljef','Kupe'][a.kind])
-   m.geometry.computeBoundingBox()
-   const {min,max}=m.geometry.boundingBox
-   for(const [key,size] of [['x',a.w],['z',a.d]]){
-     assert(Math.abs(max[key]-size/2)<.121)
-     assert(Math.abs(min[key]+size/2)<.121)
-   }
-   assert(Math.abs(max.y-a.h)<.12)
- }
- for(const a of structures.items)structures.damage({item:a},2)
- assert(frame(.06).get('Paviljon').geometry.attributes.wear26.getX(0)>0)
+ assert(intact.get('Prašina i dim').count>=30,'fresh vehicle has flames, sparks and smoke')
+ const item=structures.items[structures.lookup.get('mary')]
+ structures.damage({item},5);structures.damage({item},5)
+ frame(.01)
+ assert(frame(.4).get('Prašina i dim').count>5)
+ const key='Šut i školjke vozila'
  for(const a of structures.items)for(let i=0;i<3;i++)structures.damage({item:a},5)
- for(let i=0;i<80;i++)assert(frame(.061).size<=6)
+ assert.equal(structures.fallen.length,structures.items.length)
+ for(let i=0;i<80;i++){
+   const visible=frame(.061)
+   assert(visible.size<=5)
+   for(const m of visible.values())if(m.isInstancedMesh)assert(m.count<=m.instanceMatrix.count)
+ }
  const settled=frame(.05)
- assert(!settled.has('Paviljon')&&settled.has('Krhotine'))
- const rubble=settled.get('Krhotine').instanceMatrix.array.slice()
+ assert(!settled.has('Paviljon')&&settled.has(key))
+ const rubble=settled.get(key).instanceMatrix.array.slice(0,settled.get(key).count*16)
+ assert(rubble.length&&rubble.every(Number.isFinite))
  draw(g,0,true)
  assert.equal(visibleBatches(scene).size,0)
  g.disaster.structures=createStructures()
- g.disaster.structures.restore(structures.snapshot())
- assert.deepEqual(frame(.16).get('Krhotine').instanceMatrix.array,rubble)
- const camera=new PerspectiveCamera(60,1,.1,300)
- camera.position.set(10,5,-30);camera.updateMatrixWorld()
- draw(g,.01,false,camera)
- assert(!visibleBatches(scene).has('Krhotine'))
+ assert(g.disaster.structures.restore(structures.snapshot()))
+ assert.deepEqual(frame(.16).get(key).instanceMatrix.array.slice(0,rubble.length),rubble)
+ g.p.x=30000
+ assert.equal(frame(.1).size,0)
+ g.p.x=0
+ assert.deepEqual(frame(.16).get(key).instanceMatrix.array.slice(0,rubble.length),rubble)
+ g.disaster=null
+ assert.equal(frame(.02).size,0)
 })

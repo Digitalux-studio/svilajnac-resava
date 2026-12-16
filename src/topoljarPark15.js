@@ -23,7 +23,7 @@ export const topParkBlocks15=[
 ]
 
 export function createTopoljarPark15(){
- const {root,at,point,slab,bar,paving,floorPoint,curb,quad,finish,level}=parkBuilder15(
+ const {root,section27,at,point,slab,bar,paving,floorPoint,curb,quad,finish,level}=parkBuilder15(
   'Park Topoljar · spomenik i dečje igralište',{x:-198,z:483,radius:68,k:'topPark15'}
  )
  // A continuous apron connects the school, hotel and playground paths.
@@ -97,7 +97,7 @@ export function createTopoljarPark15(){
  finish('Topoljar · pločnik i zemlja uz igralište',false)
 
  // Reuse the V14 silhouette. The rear wing faces away from the school.
- at(memorial)
+ section27('memorial');at(memorial)
  function pillar(x,z,sections){
    const ring=([y,dx,w,d])=>[[x+dx-w/2,z-d/2],[x+dx+w/2,z-d/2],[x+dx+w/2,z+d/2],[x+dx-w/2,z+d/2]].map(([u,v])=>point(u,y,v))
    let a=ring(sections[0])
@@ -126,6 +126,7 @@ export function createTopoljarPark15(){
  slab(.02,.68,.193,.84,.51,.025,white,2,.18)
  level(1)
  for(let i=0;i<7;i++)slab(.02,.534+.048*i,.363-i*.01694,i===6?.26:.63,.015,.005,0x636464)
+ section27()
  for(const [x,z,r] of seats){
    at(memorial,x,z,r)
    level(0)

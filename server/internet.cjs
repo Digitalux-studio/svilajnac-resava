@@ -5,7 +5,7 @@ const {WebSocketServer}=require('ws')
 const {createRooms,newCode}=require('./rooms.cjs')
 
 const game='https://svilajnac-resava.vercel.app'
-const version='resava-online-1'
+const version='resava-online-3'
 const busy='Server je zauzet. Sačekaj malo pa pokušaj ponovo.'
 
 // Build local source only. All matches share the city's collision index,

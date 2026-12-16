@@ -1,30 +1,75 @@
-// Reuse the existing city sedan mesh. Only the two lightbar materials
-// change while the car is in sight. No additional shadow maps or lights.
+// Two borrowed sedan shells. Keep per-patrol paint, fade and rolling wheel
+// state private so the parked cars elsewhere in town never change.
 import * as T from 'three'
 import {ground} from './layout.js'
+import {road27,beacon27} from './beacon27.js'
 import {createParkedCar} from './models.js'
 
 function unit(scene){
- const car=createParkedCar(0xe8edf4,1)
+ const car=createParkedCar(0xe8edf4,1),materials=[]
  car.name='Patrola · Tuđi dug'
- const shape=new T.BoxGeometry(1,1,1)
- function block(x,y,z,w,h,l,color){
-   const mesh=new T.Mesh(shape,new T.MeshBasicMaterial({color}))
-   mesh.position.set(x,y,z);mesh.scale.set(w,h,l)
-   car.add(mesh)
-   return mesh
+ let wheel
+ for(const part of [...car.children]){
+   const base=part.material,mat=base.clone()
+   mat.onBeforeCompile=base.onBeforeCompile
+   mat.customProgramCacheKey=base.customProgramCacheKey
+   mat.alphaHash=true
+   materials.push(mat)
+   if(!base.userData.lifeWheel){part.material=mat;continue}
+   const geo=new T.BufferGeometry()
+   for(const [name,attr] of Object.entries(part.geometry.attributes))geo.setAttribute(name,attr)
+   geo.setIndex(part.geometry.index)
+   wheel=new T.InstancedBufferAttribute(new Float32Array(1),1).setUsage(T.DynamicDrawUsage)
+   geo.setAttribute('lifeWheel',wheel)
+   const trim=new T.InstancedMesh(geo,mat,1)
+   trim.setMatrixAt(0,new T.Matrix4())
+   car.remove(part);car.add(trim)
  }
- block(0,1.427,.14,1.31,.074,.256,0x162035)
- const blue=block(-.387,1.512,.14,.508,.106,.232,0x224ab0)
- const red=block(.387,1.512,.14,.508,.106,.232,0xaa3831)
- for(const sign of [-1,1]){
-   block(.883*sign,.631,.019,.021,.184,1.724,0x173d6f)
-   block(.884*sign,.505,.019,.023,.036,1.724,0x3273ae)
+ const pieces=[]
+ const block=(...p)=>pieces.push(p)
+ block(0,1.516,.14,1.31,.075,.282,0x162035)
+ for(const s of [-1,1]){
+   block(s*.394,1.596,.14,.531,.099,.258,0x224ab0)
+   block(s*.887,.608,.019,.031,.248,1.724,0x173d6f)
+   block(s*.889,.457,.019,.03,.029,1.724,0x3273ae)
+   block(s*.493,1.476,.14,.17,.066,.215,0x111b2c)
+   block(s*.195,.526,-2.005,.18,.035,.026,0x24456a)
  }
+ const decor=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial({alphaHash:true}),pieces.length)
+ const matrix=new T.Matrix4()
+ pieces.forEach(([x,y,z,w,h,l,color],i)=>{
+   decor.setMatrixAt(i,matrix.makeScale(w,h,l).setPosition(x,y,z))
+   decor.setColorAt(i,new T.Color(color))
+ })
+ car.add(decor)
+ materials.push(decor.material)
+ const beacon=beacon27(car,materials)
  const shadow=new T.Mesh(new T.PlaneGeometry(2.05,4.37),new T.MeshBasicMaterial({color:0x141824,transparent:true,opacity:.35,depthWrite:false}))
  shadow.rotation.x=-Math.PI/2;shadow.position.y=.033;car.add(shadow)
  scene.add(car)
- return {car,blue,red}
+ const blue=new T.Color(2.2,3.4,9),red=new T.Color(7,1.3,.85),dim=new T.Color(.07,.09,.21)
+ let alpha=0,phase=-1
+ return (u,story,dt,time,road)=>{
+   alpha=u?(u.alpha??1):story?Math.max(0,alpha-1.65*dt):0
+   car.visible=alpha>.001
+   if(!car.visible)return
+   if(u){
+     const dx=-Math.sin(u.yaw),dz=-Math.cos(u.yaw)
+     car.position.set(u.x,ground(u.x,u.z)+.018,u.z)
+     const pitch=Math.atan2(ground(u.x+dx,u.z+dz)-ground(u.x-dx,u.z-dz),2)
+     car.rotation.set(pitch,u.yaw,0,'YXZ')
+     wheel.setX(0,u.wheel||0);wheel.needsUpdate=true
+   }
+   for(const m of materials)m.opacity=alpha
+   shadow.material.opacity=.35*alpha
+   const blink=beacon(u,alpha,time,road)
+   if(blink!==phase){
+     phase=blink
+     for(const i of [1,5])decor.setColorAt(i,blink===0?blue:dim)
+     for(const i of [6,10])decor.setColorAt(i,blink===1?red:dim)
+     decor.instanceColor.needsUpdate=true
+   }
+ }
 }
 // Each pickup is one instanced draw. Assemble it only on first approach.
 function pickup(scene,kind){
@@ -68,10 +113,12 @@ function pickup(scene,kind){
  scene.add(object)
  return object
 }
-export function campaignPatrol(scene){
- let model,marker,item,notes,stack
+export function campaignPatrol(scene,makeWalkers){
+ let marker,item,notes,stack,previous,officers
+ const cars=[],walking=[]
+ const actor={id:142,look:5,alpha:0,glance:0,pitch:0,turn:0,accel:0,
+   uniform12:new Float32Array([.165,.13,.108,0,.075,.21,.51,0,.101,.157,.252,0,.27,.31,.36,0,.9,.87,.85,.12])}
  const props=new Map()
- const blue=new T.Color(2.2,3.4,9),red=new T.Color(7,1.3,.85)
  return (g,time)=>{
    const story=g.mode==='free'&&g.story?.active?g.story:null
    const c=story?.pursuit,goal=story&&g.destination
@@ -95,19 +142,24 @@ export function campaignPatrol(scene){
      if(count===64)break
    }
    if(notes){notes.visible=count>0;notes.count=count;if(count)notes.instanceMatrix.needsUpdate=true}
-   if(c?.body){
-     model??=unit(scene)
-     const {car,blue:b,red:r}=model
-     car.visible=true
-     const dx=-Math.sin(c.yaw),dz=-Math.cos(c.yaw)
-     const y=ground(c.x,c.z)
-     car.position.set(c.x,y+.018,c.z)
-     const pitch=Math.atan2(ground(c.x+dx,c.z+dz)-ground(c.x-dx,c.z-dz),2)
-     car.rotation.set(pitch,c.yaw,0,'YXZ')
-     const phase=Math.floor(time*6)%2
-     b.material.color.copy(blue).multiplyScalar(phase?.046:1)
-     r.material.color.copy(red).multiplyScalar(phase?1:.051)
-   }else if(model)model.car.visible=false
+   const dt=previous==null?0:Math.max(0,Math.min(time-previous,.15))
+   previous=time
+   for(let i=0;i<2;i++){
+     const road=road27.value[i]
+     road.z=0
+     const u=i===0?c:c?.backup
+     if(u?.body)cars[i]??=unit(scene)
+     cars[i]?.(u?.body?u:null,story,dt,time+i*.293,road)
+   }
+   if(c?.officer&&makeWalkers){
+     officers??=makeWalkers(scene)
+     Object.assign(actor,c.officer)
+   }else actor.alpha=story?Math.max(0,actor.alpha-dt*2.35):0
+   if(officers&&(actor.alpha>.002||walking.length)){
+     walking.length=0
+     if(actor.alpha>.002)walking.push(actor)
+     officers(time,walking,g.trafficQuality??1)
+   }
    if(item)item.visible=false
    // A single open marker at ground level also identifies the home and shop.
    if(goal?.story&&Math.hypot(g.p.x-goal.x,g.p.z-goal.z)<62){

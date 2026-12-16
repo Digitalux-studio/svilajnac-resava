@@ -74,7 +74,7 @@ export function arenaSocket({event,online=false}){
 // Both paths share the same protocol. The page supplies its own origin
 // because a worker on a Blob URL cannot resolve a relative /match URL.
 export function socketSession({event,online,release,origin}){
- const version=online?'resava-online-1':release
+ const version=online?'resava-online-3':release
  const url=new URL('/match',online?'https://svilajnac-resava-online.onrender.com':origin)
  url.protocol=url.protocol==='https:'?'wss:':'ws:'
  const label=online?'serverom':'mini-serverom'
@@ -131,7 +131,7 @@ export function socketSession({event,online,release,origin}){
    conn.onmessage=({data})=>{
      if(ws!==conn)return
      let msg
-     if(typeof data==='string'&&data.length<=65536)try{msg=JSON.parse(data)}catch{}
+     if(typeof data==='string'&&data.length<=131072)try{msg=JSON.parse(data)}catch{}
      if(!msg||typeof msg.t!=='string')return fail('Server je poslao neispravne podatke.')
      last=performance.now()
      if(msg.t==='error')return fail(typeof msg.message==='string'?msg.message:'Soba nije dostupna.')

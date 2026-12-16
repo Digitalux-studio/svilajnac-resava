@@ -238,10 +238,43 @@ export function makeGrade(renderer){
      await Promise.all(tasks)
    }finally{renderer.setRenderTarget(before)}
  }
- // Visiting the south side of Mara for the first time used to upload whole
- // street batches mid-turn. Render through the existing HDR target once
- // under the loader. A tiny viewport avoids the cost of a full grade pass.
- // Do not update motion history or shared light and camera positions.
+ // Link against the real format. Some WebGL drivers finish material
+ // setup only on the first draw. Use three vertices and a tiny viewport
+ // to initialize the programs, texture uploads and instanced attributes.
+ function prepareFX(roots,scene,camera,level){
+   const before=renderer.getRenderTarget(),oldTest=renderer.getScissorTest()
+   const scissor=renderer.getScissor(new T.Vector4()),saved=[],ranges=new Map()
+   const available=target(level)
+   try{
+     for(const child of roots)child.traverse(o=>{
+       if(!o.isGroup&&!o.isMesh)return
+       saved.push([o,o.visible,o.count,o.frustumCulled])
+       o.visible=true
+       if(!o.isMesh)return
+       o.frustumCulled=false
+       if(o.isInstancedMesh)o.count=1
+       const geometry=o.geometry
+       if(geometry&&!ranges.has(geometry)){
+         ranges.set(geometry,{...geometry.drawRange})
+         geometry.setDrawRange(0,3)
+       }
+     })
+     if(available)prime(scene,camera)
+     else{
+       renderer.setScissor(0,0,2,2);renderer.setScissorTest(true)
+       renderer.render(scene,camera)
+     }
+   }finally{
+     for(const [o,visible,count,cull] of saved){
+       o.visible=visible;o.frustumCulled=cull
+       if(o.isInstancedMesh)o.count=count
+     }
+     for(const [geo,r] of ranges)geo.setDrawRange(r.start,r.count)
+     renderer.setScissor(scissor);renderer.setScissorTest(oldTest)
+     renderer.setRenderTarget(before)
+   }
+ }
+ // Render the south view once under the loader, also on a tiny viewport.
  function primeMara(scene,camera){
    if(!rt)return
    const cam=camera.clone()
@@ -266,5 +299,5 @@ export function makeGrade(renderer){
  }
  function setFilm(enabled){u.cinema.value=enabled;renderer.toneMapping=directTone(enabled)}
  setFilm(true)
- return {render,release,warm,prime,primeMara,setFilm,get film(){return u.cinema.value},setFocus(strength){u.portrait.value=strength}}
+ return {render,release,warm,prime,primeMara,prepareFX,setFilm,get film(){return u.cinema.value},setFocus(strength){u.portrait.value=strength}}
 }

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {model,rand} from './flora8-botany.js'
+import {prune27,shorten27} from './pruning27.js'
 import leavesUrl from '../assets/flora10-canopy.webp'
 import barkUrl from '../assets/tree_bark_diff.webp'
 import barkNormalUrl from '../assets/tree_bark_nor_gl.webp'
@@ -36,7 +37,7 @@ function setup(time) {
     })
     m.shadowSide=T.DoubleSide
     m.forceSinglePass=true
-    m.customProgramCacheKey=()=> 'resava-flora12-'+lod
+    m.customProgramCacheKey=()=> 'resava-flora27-'+lod
     m.onBeforeCompile=shader=>{
       // Smooth crown normals approximate leaf scattering. The backside of a
       // card belongs to the same volume, so it must not abruptly turn black.
@@ -48,7 +49,7 @@ function setup(time) {
         // world Y per vertex so the outline and trunk never turn edge-on.
         // The same batch also works in the reflected and orthographic views.
         shader.vertexShader=shader.vertexShader
-          .replace('#include <common>','#include <common>\nattribute vec2 spread;')
+          .replace('#include <common>','#include <common>\nattribute vec4 spread;')
           .replace('#include <beginnormal_vertex>',`
             vec3 viewRay = isOrthographic ? vec3(viewMatrix[0].z,viewMatrix[1].z,viewMatrix[2].z) :
                             normalize(cameraPosition - position);
@@ -61,7 +62,13 @@ function setup(time) {
                 vec3(front.x*.26, .67 + .49 * sign(spread.y),front.y*.26));
           `)
           .replace('#include <begin_vertex>',`
-            vec3 transformed = position + (across*spread.x + rise*spread.y)*(1./256.);
+            vec3 leafOffset = (across*spread.x + rise*spread.y)*(1./256.);
+            // Symmetric projection keeps the baked trunk on its root, even
+            // when the camera rotates around a facade or tilts overhead.
+            float wallLimit = spread.z < -32767. ?
+              length(leafOffset.xz)*256./max(1.,spread.w) : abs(dot(leafOffset.xz,spread.zw))/4096.;
+            leafOffset.xz/=max(1.,wallLimit);
+            vec3 transformed = position + leafOffset;
           `)
         shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',
           `
@@ -145,29 +152,40 @@ const hues=[
   [[.97,1,.91],[1,.94,.76],[.92,.99,.92]]
 ]
 // One quad per tree instead of crossed strips. Per-vertex expansion is
-// stored as signed 1/256 m units (four bytes in place of the packed normal).
+// stored as signed 1/256 m units, followed by the packed wall clearance.
 // A full tile still binds a single texture and makes a single draw call.
 function distant(group,items,material){
   const n=items.length
   if(!n)return
   const position=new Float32Array(n*12),color=new Uint8Array(n*12)
-  const spread=new Int16Array(n*8),uv=new Uint16Array(n*8)
+  const spread=new Int16Array(n*16),uv=new Uint16Array(n*8)
   const index=new (n>16383?Uint32Array:Uint16Array)(n*6)
   let x0=Infinity,y0=Infinity,z0=Infinity,x1=-Infinity,y1=-Infinity,z1=-Infinity
   for(let i=0;i<n;i++){
-    const {x,y,z,height,width,hue,c,parts,rounded}=items[i]
+    const {x,y,z,height,width,hue,c,parts,rounded,cuts}=items[i]
     const {pos,uv:tex,lum}=parts[1]
     const half=width*pos[3]
     x0=min(x0,x-half);x1=max(x1,x+half)
     y0=min(y0,y+height*pos[1]);y1=max(y1,y+height*pos[7])
     z0=min(z0,z-half);z1=max(z1,z+half)
+    let nx=0,nz=0
+    if(cuts?.length===1&&cuts[0].d>.13){
+      const p=cuts[0]
+      nx=round(4096*p.x/p.d);nz=round(4096*p.z/p.d)
+    }else if(cuts?.length){
+      // In a narrow courtyard, bound all rotations by the closest edge.
+      nx=-32768;nz=32767
+      for(const p of cuts)nz=min(nz,floor(p.d*256))
+    }
     for(let j=0;j<4;j++){
       const o=(i*4+j)*3,t=(i*4+j)*2,l=lum[j]*255
       position[o]=x
       position[o+1]=y
       position[o+2]=z
-      spread[t]=round((j%2?half:-half)*256)
-      spread[t+1]=round(height*pos[3*j+1]*256)
+      spread[2*t]=round((j%2?half:-half)*256)
+      spread[2*t+1]=round(height*pos[3*j+1]*256)
+      spread[2*t+2]=nx
+      spread[2*t+3]=nz
       const u=j^(c<0?1:0)
       uv[t]=round(tex[2*u]*65535)
       uv[t+1]=round((tex[2*u+1]+(rounded?.5:0))*65535)
@@ -177,7 +195,7 @@ function distant(group,items,material){
   }
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.BufferAttribute(position,3))
-  g.setAttribute('spread',new T.BufferAttribute(spread,2))
+  g.setAttribute('spread',new T.BufferAttribute(spread,4))
   g.setAttribute('uv',new T.BufferAttribute(uv,2,true))
   g.setAttribute('color',new T.BufferAttribute(color,3,true))
   g.setIndex(new T.BufferAttribute(index,1))
@@ -187,12 +205,12 @@ function distant(group,items,material){
   let radius2=0,margin=0
   for(let i=0;i<n;i++){
     const {x,y,z}=items[i],dx=x-center.x,dz=z-center.z,dy=y-center.y
-    const half=spread[i*8+2]/256,lean=spread[i*8+5]*(.46/256)
+    const half=spread[i*16+4]/256,lean=spread[i*16+9]*(.46/256)
     const reach=Math.sqrt(half*half+lean*lean)
     const radial=Math.sqrt(dx*dx+dz*dz)+reach
     // Include the overhead tilt and the largest possible lateral gust.
-    margin=max(margin,reach-Math.abs(half)+Math.abs(spread[i*8+5])*.000036)
-    const low=dy+spread[i*8+1]/256,high=dy+spread[i*8+5]/256
+    margin=max(margin,reach-Math.abs(half)+Math.abs(spread[i*16+9])*.000036)
+    const low=dy+spread[i*16+1]/256,high=dy+spread[i*16+9]/256
     radius2=max(radius2,radial*radial+max(low*low,high*high))
   }
   g.boundingSphere=new T.Sphere(center,Math.sqrt(radius2)+.28)
@@ -258,7 +276,7 @@ function bake(group,items,channel,material,lod) {
   let vertex=0,idx=0
   let x0=Infinity,y0=Infinity,z0=Infinity,x1=-Infinity,y1=-Infinity,z1=-Infinity
   for(const item of items){
-    const {x,y,z,height,width,c,s,hue,wood}=item
+    const {x,y,z,height,width,c,s,hue,wood,cuts}=item
     const {pos,nor,uv:tex,lum,idx:indices,prune,radius,low,high}=item.parts[channel]
     const size=prune.length
     if(!size)continue
@@ -269,9 +287,11 @@ function bake(group,items,channel,material,lod) {
     const r=tint[0],g=tint[1],b=tint[2],base=vertex
     uv.set(tex,vertex*2)
     for(let j=0,o=0,k=vertex*3;j<size;j++,o+=3,k+=3){
-      position[k]=x+X*pos[o]-Z*pos[o+2]
+      const u=X*pos[o]-Z*pos[o+2],v=Z*pos[o]+X*pos[o+2]
+      const scale=cuts?shorten27(cuts,u,v):1
+      position[k]=x+scale*u
       position[k+1]=y+height*(item.rounded?prune[j]:pos[o+1])
-      position[k+2]=z+Z*pos[o]+X*pos[o+2]
+      position[k+2]=z+scale*v
       x0=min(x0,position[k]);x1=max(x1,position[k])
       z0=min(z0,position[k+2]);z1=max(z1,position[k+2])
       normal[k]=round(nor[o]*c-nor[o+2]*s)
@@ -355,11 +375,13 @@ export function createVegetation(time={value:0}){
       }
       const angle=TAU*random(),height=p.h
       const rounded=p.style==='round'||p.style==='burgundy-round'
-      const width=height*(rounded?1.12:.843+.299*random())
+      const width=p.width??height*(rounded?1.12:.843+.299*random())
       const palette=p.style==='burgundy'||p.style==='burgundy-round'?burgundy:hues[k]
-      const hue=palette[floor(palette.length*random())]
+      const hue=p.hue??palette[floor(palette.length*random())]
       const v=.54+random()*.26
-      items.push({parts,rounded,x:p.x,y:p.y||0,z:p.z,height,width,c:cos(angle),s:sin(angle),hue,wood:[v,v*.94,v*.9]})
+      const item={parts,rounded,x:p.x,y:p.y||0,z:p.z,height,width,c:cos(angle),s:sin(angle),hue,wood:[v,v*.94,v*.9],cuts:undefined}
+      prune27(item,lod,k===4)
+      items.push(item)
     }
     if(lod){
       bake(group,items,0,mats.wood[lod],lod)

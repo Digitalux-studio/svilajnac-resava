@@ -5,6 +5,7 @@ import {impactDamage12,resetDamage12} from './damage12.js'
 import {cinema,visits} from './neighbors8.js'
 import {NearbySolids} from './collision.js'
 import {park,surface,grade,powertrain,tires,contact} from './drive5.js'
+import {mobileDrive27,touchStart27} from './touchDrive27.js'
 import {outside,dropOff,nearby,nearest,foot,ground,data} from './layout.js'
 import R from '@dimforge/rapier3d-compat'
 import {tasks,fleet,race,roads,nearLine} from './layout.js'
@@ -23,7 +24,7 @@ export class Game {
    this.world=new R.World(xyz(0,0,0))
    this.controller=this.world.createCharacterController(.036)
    this.controller.setSlideEnabled(true)
-   const add=(x,z,w,d,h,a=0)=>this.world.createCollider(R.ColliderDesc.cuboid(w/2,h/2,d/2).setTranslation(x,h/2,z).setRotation(rot(a)))
+   const add=(x,z,w,d,h,a=0,base=0)=>this.world.createCollider(R.ColliderDesc.cuboid(w/2,h/2,d/2).setTranslation(x,base+h/2,z).setRotation(rot(a)))
    this.screenBody=add(cinema.x,cinema.z,cinema.w+.12,.12,cinema.y+cinema.h/2,cinema.yaw)
    this.screenBody.setEnabled(false)
    this.solids=new NearbySolids(blocks,add,c=>this.world.removeCollider(c,false))
@@ -33,7 +34,7 @@ export class Game {
    this.world.step()
    this.reset('home')
  }
- reset(mode){
+ reset(mode,arrival){
    this.touchDrive21=null
    this.encounters26=null
    this.encounterAt26=0;this.swing26=-1
@@ -62,11 +63,16 @@ export class Game {
       Object.assign(c,fleet[i]);park(c,i);c.raceTune=mode==='race';this.place(c)
    })
    if(mode==='race'||mode==='free'||mode==='disaster'){
-     const c=this.cars[0];this.place(c);this.enter(c)
+     const c=this.cars[0],start=touchStart27(this)
+     if(start)Object.assign(c,start)
+     this.place(c);this.enter(c)
    }else{this.human.setEnabled(true);this.syncPlayer()}
    this.world.step()
    if(mode==='mission')this.deploy()
-   if(mode==='disaster')startDisaster(this)
+   if(mode==='disaster'){
+     if(arrival?.eye)this.placeVisitor(arrival)
+     startDisaster(this)
+   }
  }
  get target(){
    if(this.disaster?.online)return this.disaster.goal
@@ -77,20 +83,7 @@ export class Game {
  }
  get nearCar(){return this.cars.find((c,i)=>dist(c,this.p)<3.9&&(!this.disaster||c.damage<1)&&(!this.disaster?.online||this.disaster.available(i)))}
  syncStructures(structures){
-   if(structures===this.props26&&this.revision26===structures?.revision)return
-   const bodies=this.bodies26??=new Map()
-   if(this.props26!==structures){
-     for(const body of bodies.values())this.world.removeCollider(body,false)
-     bodies.clear()
-     this.props26=structures
-   }
-   this.revision26=structures?.revision
-   if(!structures)return
-   for(const a of structures.items){
-     const old=bodies.get(a.id)
-     if(old&&!a.hp){this.world.removeCollider(old,false);bodies.delete(a.id)}
-     if(!old&&a.hp)bodies.set(a.id,this.solids.add(a.x,a.z,a.w,a.d,a.h))
-   }
+   this.solids.setDamage(structures)
  }
  get living(){return this.foes.filter(d=>d.life>0)}
  syncPlayer(){
@@ -102,11 +95,19 @@ export class Game {
  play(name){this.emit('sound',name)}
  info(text){this.emit('notice',text)}
  enter(c){
+   if(this.disaster&&c.damage>=1)return
    this.touchDrive21=null
    this.roll=c.roll
    this.orbit=this.orbitY=0;this.driving=c;this.human.setEnabled(false)
    this.p.x=c.x;this.p.z=c.z;this.p.angle=c.angle;this.p.pitch=0
    this.onFootSpeed=0;this.lift=this.jump=0;this.zoom=false;this.sway=0;this.play('enter')
+ }
+ canExitAt(x,z){
+   // Thin wall colliders leave the inside of intact buildings empty.
+   // In a changing city the live parcel index replaces the static map.
+   const city=this.disaster?.structures
+   if(city?city.blocked(x,z,.38):!outside(x,z))return false
+   return !this.world.intersectionWithShape(xyz(x,.86,z),rot(0),this.human.shape)
  }
  useCar(){
    if(this.mode==='race'){this.info('Trka je u toku');return}
@@ -120,7 +121,7 @@ export class Game {
         const d=sign===0?3.1:0
         for(let k of [1,-1]){
           let x=c.x+sign*1.72*cos(c.angle)+k*d*sin(c.angle),z=c.z-sign*1.72*sin(c.angle)+k*d*cos(c.angle)
-          if(!outside(x,z)||this.world.intersectionWithShape(xyz(x,.86,z),rot(0),this.human.shape))continue
+          if(!this.canExitAt(x,z))continue
           this.driving=null;this.touchDrive21=null;park(c);this.roll=0
           this.p.x=x;this.p.z=z;this.p.y=1.68;this.p.angle=this.target?angleTo(this.p,this.target):c.angle
           // Keep the first-person camera and aim on the same slight down-angle.
@@ -131,6 +132,27 @@ export class Game {
       }
       this.info('Pomeri auto na širi prostor')
    }
+ }
+ leaveWreck(){
+   const c=this.driving
+   if(!c||c.damage<1)return
+   park(c)
+   this.emit('burst',{x:c.x,y:1,z:c.z})
+   this.useCar()
+   if(this.driving){
+     // A tight corner can block both doors and the normal rear exit.
+     for(let i=0;i<72;i++){
+       const r=3.25+Math.floor(i/12)*.69,a=c.angle+i*PI/6
+       const x=c.x+r*sin(a),z=c.z+r*cos(a)
+       if(!this.canExitAt(x,z))continue
+       this.driving=null;this.touchDrive21=null;this.roll=0
+       Object.assign(this.p,{x,z,y:1.68,pitch:-.04})
+       this.human.setEnabled(true);this.syncPlayer();this.world.step()
+       break
+     }
+   }
+   if(this.driving){this.hp=0;this.finish(false);return}
+   this.info('Vozilo je uništeno · Nastavi peške')
  }
  recall(){
    if(this.t-this.recallAt<2)return
@@ -151,7 +173,12 @@ export class Game {
      let f=nearest(this.p.x,this.p.z,r=>r[6]!==4)
      options.push({...f,angle:Math.atan2(f.r[0]-f.r[2],f.r[1]-f.r[3])})
    }
-   for(const o of options.sort((a,b)=>a.d-b.d)){
+   options.sort((a,b)=>a.d-b.d)
+   // Retry the same launch lane near Mara. If traffic occupies it, the
+   // usual collision checks below fall through to another valid place.
+   const start=touchStart27(this)
+   if(start&&this.driving===this.cars[0]&&dist(this.p,start)<11.5&&Math.cos(this.p.angle-start.angle)>0)options.unshift(start)
+   for(const o of options){
      if(carOnFootway17(o.x,o.z,o.angle))continue
      if(this.solids.sync(o.x,o.z))this.world.step()
      if(!outside(o.x,o.z)||this.world.intersectionWithShape(xyz(o.x,.715,o.z),rot(o.angle),c.body.shape,undefined,undefined,c.body))continue
@@ -169,6 +196,9 @@ export class Game {
  visit(site){
    this.projectionPreview=false
    if(this.mode!=='free'||!site?.eye)return false
+   return this.placeVisitor(site)
+ }
+ placeVisitor(site){
    const [cx,cz,ax,az,h]=site.eye
    if(this.solids.sync(cx,cz))this.world.step()
    const angles=site.unit?[0,1,2,3,4,5]:[0,.65,1.3,2.6,4.9,7.5]
@@ -294,7 +324,7 @@ export class Game {
  }
  drive(dt,k){
    const c=this.driving,p=this.p
-   const before=c.speed,grip=powertrain(c,k,dt,this.wet,surface(c),grade(c),this.touchDrive21)
+   const before=c.speed,grip=powertrain(c,k,dt,this.wet,surface(c),grade(c),mobileDrive27(this,k))
    if(this.disaster?.online&&c.damage>.35)c.speed*=Math.exp(-dt*(c.damage-.35)*.9)
    let delta=c.yawRate*dt
    const a=c.angle-delta
@@ -423,7 +453,10 @@ export class Game {
    this.world.step()
    if(this.disaster){
      if(this.disaster.online)this.disaster.tick(dt,pulse)
-     else stepDisaster(this,dt,pulse)
+     else{
+       stepDisaster(this,dt,pulse)
+       if(!this.finished&&this.driving?.damage>=1)this.leaveWreck()
+     }
      this.tap=false
    }
    else if(this.mode==='mission')this.combat(dt)

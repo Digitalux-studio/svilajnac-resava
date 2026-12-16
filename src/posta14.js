@@ -248,6 +248,7 @@ export function createPost14(){
  for(let u of [-4.77,-2.63,-.9])box(u,4.34,2.63,.053,.68,.058,iron,1)
  pane(-5.28,4.315,2.792,4.8,1.195,white,7)
 
+ const officeEnd=pos.length
  // The forecourt follows the local ground and stops short of both carriageways.
  function tile(u,v,w,d,col){
    const pt=(u,v)=>[u,ground(...postXZ14(u,v))-base+.115,v]
@@ -271,6 +272,7 @@ export function createPost14(){
       face([[x0,.47,z0-.62],[x0,.47,z0+.62],[x0,1.5,z0+.62],[x0,1.5,z0-.62]],white,15,1)
     }
  }
+ const kioskStart=pos.length
  // Newspaper kiosk, refrigerated display and two blue sunshades.
  box(-12.92,.11,13.57,4.02,2.46,2.38,0x343939)
  box(-12.99,2.53,13.78,4.16,.76,2.77,0x534e48)
@@ -305,6 +307,7 @@ export function createPost14(){
  }
  const geo=new T.BufferGeometry()
  for(const [k,a] of [['position',pos],['uv',uv],['color',colors]])geo.setAttribute(k,new T.Float32BufferAttribute(a,k==='uv'?2:3))
+ geo.userData.lots27=[397300819,officeEnd,null,kioskStart,'kiosk',pos.length]
  geo.setIndex(index.flat());geo.computeVertexNormals();geo.computeBoundingSphere()
  let total=0;geo.userData.stops=index.map(a=>total+=a.length)
  const mat=new T.MeshStandardMaterial({map:postAtlas(),vertexColors:true,side:T.DoubleSide,roughness:.81,alphaTest:.39})

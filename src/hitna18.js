@@ -107,7 +107,7 @@ function paintAtlas(){
 }
 
 export function createHitna18(){
- const {root,at,level,finish,point,slab,bar,quad,paving}=parkBuilder15(
+ const {root,section27,at,level,finish,point,slab,bar,quad,paving}=parkBuilder15(
    'Kružni tok · Stara hitna i ugaona zgrada prema mostu',{k:'hitna18',x:81,z:786,radius:37})
  const decals=[]
  let lift=0
@@ -328,11 +328,15 @@ export function createHitna18(){
      else corner(i,w)
    }
  }
- build(397367009,true)
- build(397475612,false)
+ section27(397367009);build(397367009,true)
+ const split=decals.length
+ section27(397475612);build(397475612,false)
  finish('Malter, sokle, opšivke, zastave i balkoni',true)
  const uv=[]
+ let cursor=0
  for(const [points,i,tier] of decals){
+   if(cursor===0||cursor===split)section27(cursor<split?397367009:397475612)
+   cursor++
    level(tier)
    quad(points,0xffffff,4,.92,1)
    const left=i<12?i%4*256:i===12?0:512,top=i<12?(i>>2)*256:i===14?896:768

@@ -1,14 +1,34 @@
-# Svilajnac · Operacija Resava
+# Svilajnac · Operacija Resava · V27
 
-**[Pokreni igru u pregledaču](https://svilajnac-resava.vercel.app/)**  ·  [Odmah za volan](https://svilajnac-resava.vercel.app/#voznja)
+**[Iza fasada · Trejler i obilazak](https://svilajnac-resava.vercel.app/#v27)**
 
-V26 je 3D igra za pregledač. Instaliraj je sa sajta ili igraj iz pregledača. Grad je u razmeri 1 prema 1. Deo fasada i dvorišta je procenjen.
+Pogledaj minut igre, istraži dve etaže kuće u Vračarskoj ili isprobaj proboj na istoj fasadi. Video se pušta na zahtev, preko interneta. U instaliranoj igri sve lokacije i solo režimi rade i bez veze posle prvog potpunog preuzimanja.
+
+**[Pokreni igru](https://svilajnac-resava.vercel.app/)** · [Šetnja](https://svilajnac-resava.vercel.app/#setnja) · [Vožnja](https://svilajnac-resava.vercel.app/#voznja) · [Priča](https://svilajnac-resava.vercel.app/#prica) · [Druga smena](https://svilajnac-resava.vercel.app/#smena) · [Disaster solo](https://svilajnac-resava.vercel.app/#disaster) · [Lobi](https://svilajnac-resava.vercel.app/#soba=)
+
+V27 možeš igrati direktno u pregledaču ili instalirati sa sajta. Jedan metar u igri odgovara jednom metru na karti. Deo fasada i dvorišta je procenjen. [Pregled grada](GRAD27.md) sadrži izvore reljefa, ulice, kadrove i poznata odstupanja.
+
+### Jedna kuća, dva načina igre
+
+1. [Uđi u kuću u Vračarskoj](https://svilajnac-resava.vercel.app/#enterijer). Obiđi sobe, pritisni **E** za sprat, **L** za svetlo i **T** za program na televizoru. **F** te vraća na ulicu. Na telefonu koristi dugmad uz levu ivicu.
+2. [Pogledaj tu istu kuću u režimu Disaster](https://svilajnac-resava.vercel.app/#proboj). Klik ili **Q** šalje impuls. Kad se prašina slegne, kroz dovoljno širok otvor u prizemlju možeš da prođeš. Na spratu se vidi presek prostorije. Drugi otvor može ostati na drugom mestu, zajedno sa prvim.
+3. U [slobodnoj šetnji](https://svilajnac-resava.vercel.app/#setnja) okreni se ka obližnjoj fasadi i pritisni **E**. U objektu sa više krila ili spratova isti taster menja deo zgrade, a u jednom prostoru pali svetlo. Lokali sa osobljem imaju poseban obilazak i razgovore.
+
+Raspored u 9.218 zatvorenih objekata nastaje iz osnove zgrade, namene, visine i sprata. Sobe su izmišljene za igru. Kroz neoštećena stakla vidi se pojednostavljena dubina. Pumpa ima posebno modelovanu prodavnicu sa ulazom sa ulice. Otvorena pijaca, tribine, nadstrešnica i ulazni portal nemaju stanove.
 
 ### Tuđi dug
 
-Otvaraš poruku brata koji je nestao. Deset etapa vodi do izbora između dva završetka. Pritisni **Y** za radnju ili otvori **Telefon** tasterom **C**. Na telefonu biraš zadatak, kuću ili prodavnicu odeće. Peške priđi odredištu i upotrebi **Y**. U kući ostavljaš novac u šteku i oblačiš kupljenu garderobu. Ulični sukobi sa odraslim prolaznicima privlače policiju.
+Otvaraš poruku brata koji je nestao. Četiri odluke tokom deset etapa vode do tri moguća završetka. Dok bežiš, patrole pokušavaju da te stignu i posle skretanja ili izlaska iz auta. Pritisni **Y** za radnju ili otvori **Telefon** tasterom **C**. Na telefonu biraš zadatak, kuću ili prodavnicu odeće. Peške priđi odredištu i upotrebi **Y**. U kući ostavljaš novac u šteku i oblačiš kupljenu garderobu. Ulični sukobi sa odraslim prolaznicima privlače policiju.
 
 Napredak se čuva lokalno na uređaju po završetku etape i pri izlasku. Ručno čuvanje je u telefonu. Ako promeniš uređaj ili obrišeš podatke sajta, ta pozicija ti neće biti dostupna. Nastavljaš peške blizu poslednje sačuvane pozicije.
+
+### Druga smena
+
+Nađa ti pokazuje prijavu pljačke u kojoj već piše tvoje ime. Od tebe zavisi da li ćeš pristati da odigraš ulogu. Sledeći trag može biti račun, neisporučena porudžbina ili iskaz nekog ko je do juče radio za tvog oca. Priđi označenom pultu u lokalu i izaberi **Pričaj** ili pritisni **E**.
+
+Kroz pet slučajeva i rasplet srećeš 15 zaposlenih. Osamnaest odluka menja raspoloživi novac, dug, poverenje i policijsku poteru. U ovom ogranku postoje tri ishoda. Izbor u meniju vodi direktno na istragu iz iste sačuvane pozicije kao u priči. U telefonu možeš da promeniš zadatak.
+
+Svi likovi, njihove smene, postupci i slučajevi su izmišljeni. Gradski nazivi služe za orijentaciju.
 
 ## Kako se igra
 
@@ -30,8 +50,17 @@ U virtuelnom gradu svi satovi stali su na 23.59. Policija vraća zajednički gra
 
 - **Prvi prenos** traje do 15 minuta. Na početku timovi imaju po tri zone. **Cela frekvencija** traje do 30 minuta, sa po šest zona.
 - Stani u krug da ga povežeš. Protivnik u krugu zaustavlja preuzimanje. Isključen relej ubrzava preuzimanje do popravke. Prvi tim koji kontroliše sve zone pobeđuje. Na isteku odlučuju zone, zatim timska isključenja. Ako su oba rezultata jednaka, meč je nerešen.
-- **M** ili dodir male mape bira sledeću zonu. U svojoj slobodnoj zoni sa aktivnim relejem peške biraj jednu od šest vrsta opreme brojevima **1–6** ili dugmetom **V**. Dodir na mobilnom koristi pomoć pri ciljanju.
-- Paviljon, spomenik i automobil kod svake od 12 zona su privremeni objekti u režimu Disaster. Igrači dele njihovo stanje oštećenja. Kad se objekat sruši, prolaz se otvara. Nova partija obnavlja sve objekte. Originalni objekti grada ostaju sačuvani.
+- **M** ili dodir male mape bira sledeću zonu. U svojoj slobodnoj zoni sa aktivnim relejem peške biraj jednu od sedam vrsta opreme brojevima **1–7** ili dugmetom **V**. Dodir na mobilnom koristi pomoć pri ciljanju.
+- Sedmi izbor je **Orion**, izmišljeni bacač energetskih kugli. U solo igri možeš menjati opremu odmah.
+- Zgrade, spomenici i vozila na mapi dele stanje u okviru iste partije. Na mestu udara ostaju pukotine. Pri rušenju prvo popušta pogođena strana. Na parceli ostaju delovi zidova, krova i stolarije. Spomenici imaju posebne oblike postolja i polomljenih figura. Vozila se trznu, delovi odlete, a zapaljena olupina ostaje prepreka.
+- Rapier računa kretanje i sudare odlomljenih delova u blizini. Veći delovi fasade i krov padaju u unapred podeljenim segmentima. Server šalje položaje oštećenja, prohodnost i stanje ruševine. Sitne čestice i kratkotrajni odskoci računaju se na uređaju i mogu se razlikovati.
+- Rušenje važi samo u režimu Disaster. Novi meč vraća grad. Kad obnoviš vezu, vidiš stanje te partije, bez ponavljanja starih eksplozija.
+
+#### Kako se računaju ruševine
+
+Mapa ima 9.223 građevinska objekta, sedam spomenika i fontana i 532 statična vozila. Vozni park i patrole imaju zasebna stanja. U mrežnoj igri šalju se izdržljivost i mesto poslednjeg udara. Svaki uređaj iz tih podataka pravi iste osnovne ostatke. Trenutak pojave dima zavisi od veze. U krugu od 153 metra najviše 42 najbliže ruševine dobijaju detaljne delove. Ostale do 240 metara zadržavaju pojednostavljenu geometriju. Ponovni prilazak vraća detalje.
+
+Šejderi za lom, vatru i dim koriste dve male teksture koje unapred pravi [Python skripta](src/bake27.py) sa NumPy. Python nije potreban za igranje. `node finish27.test.cjs --write` obnavlja tabelu boja fasada i tipova krovova posle izmene arhitekture. Za sve varijante putanja priče pokreni `npm run test:routes`.
 
 **Javni server** je početni izbor na [glavnoj adresi igre](https://svilajnac-resava.vercel.app/#soba=). Svaki uređaj ostvaruje sopstvenu šifrovanu WebSocket vezu sa serverom u Frankfurtu. Igrači mogu biti na različitim mrežama. Kod počinje brojem **1**. Otvaranje linka ili unos koda bira vrstu veze. QR kod nastaje u samoj igri.
 

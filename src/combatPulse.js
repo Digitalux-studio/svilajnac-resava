@@ -3,11 +3,12 @@
 export const kits=[
  ['P1 Iskra',.20,36,1.10,.94],['P2 Eho',.36,59,1.21,1.18],
  ['R1 Talas',.13,25,1.04,.85],['R2 Spektar',.24,40,1.90,1.10],
- ['Žaoka · sečivo',.46,86,.80,.25],['Nova · sfera',1.12,99,1.10,1.75]
+ ['Žaoka · sečivo',.46,86,.80,.25],['Nova · sfera',1.12,99,1.10,1.75],
+ ['Orion · bacač',1.36,108,1.14,2.16]
 ]
-export const span=kit=>kit===4?2.7:kit===5?42:85
+export const span=kit=>kit===4?2.7:kit===5?42:kit===6?96:85
 export const splash=4.7
-export const cellCost=kit=>kit===4?0:kit===5?4:1
+export const cellCost=kit=>kit===4?0:kit===5?4:kit===6?6:1
 const {cos,sin,hypot,min,max}=Math
 
 // Find an opponent inside the touch reticle. Never turn the camera, select an
@@ -15,7 +16,8 @@ const {cos,sin,hypot,min,max}=Math
 // lets the player aim by heading on a small screen.
 export function aimRay(g,s,online){
  const p=g.p,camera=s.aim?.car===g.driving?s.aim:null
- const o=online?p:camera?.o||p
+ const lift=online&&s.structures?.layoutRevision?s.structures.lift(p.x,p.z):0
+ const o=online?(lift?{x:p.x,y:p.y+lift,z:p.z}:p):camera?.o||p
  const d=camera?.d||{x:-sin(p.angle)*cos(p.pitch),y:sin(p.pitch),z:-cos(p.angle)*cos(p.pitch)}
  const touch=g.touchAim??(s.touch??=!!globalThis.matchMedia?.('(pointer:coarse)').matches)
  s.assist=false
@@ -32,7 +34,7 @@ export function aimRay(g,s,online){
      if(l>limit||dot<.1)continue
      const horizontal=(x*d.z-z*d.x)/max(.01,hypot(d.x,d.z))
      const vertical=y-d.y*dot
-     if(facade&&(dot>=facade.distance||hypot(horizontal,vertical)>(v.vehicle?1.35:.82)))continue
+     if(facade&&(dot>=facade.distance||s.kit>=5&&facade.distance<dot+7.5&&hypot(horizontal,vertical)>(v.vehicle?1.35:.82)))continue
      const offset=(horizontal/(.49+dot*(v.drone?.21:.126)))**2+
        (vertical/(v.drone?1.4+dot*.39:.96+dot*.105))**2
      const rank=offset+l*.002

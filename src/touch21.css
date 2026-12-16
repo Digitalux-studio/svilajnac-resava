@@ -34,6 +34,14 @@
  #hud #stick i{height:43%;width:43%;background:linear-gradient(150deg,#f9fbffd9,#adc1cbe6);border:2px solid #fff8;box-shadow:0 3px 10px #061e39a0;pointer-events:none}
  #hud #stick.held21{border-color:#ffde8a}
  #hud #stick.held21 i{background:var(--gold)}
+ #hud #status.driving~#touch #stick{
+   --drive27:min(var(--stick21),max(100px,calc(100vw - var(--l21) - var(--r21) - var(--keys21) - 10px)));
+   width:var(--drive27);height:var(--drive27);
+   background:linear-gradient(#fff9,#fff9) left 10% center/8% 2px no-repeat,
+     linear-gradient(#fff9,#fff9) right 10% center/8% 2px no-repeat,
+     linear-gradient(90deg,transparent 41%,#ffe18220 41%,#ffe18220 59%,transparent 59%),
+     radial-gradient(circle,#0f192677 35%,#0e1c2a99 70%)
+ }
  #status.driving~#touch #stick::before,#status.driving~#touch #stick::after{
    content:"";position:absolute;width:10%;height:10%;pointer-events:none;
    border:solid var(--gold);border-width:3px 3px 0 0;top:10%;transform:rotate(-45deg)
@@ -64,9 +72,11 @@
  #pads [data-key=KeyF]{grid-area:2/3}
  #pads [data-key=KeyE]{grid-area:2/2}
  #pads [data-key=Space]{grid-area:2/1}
- #status.driving~#touch [data-key=Space]{grid-area:3/3}
+ #hud #status.driving~#touch [data-key=Space]{display:none}
  #hud #touch [data-key=KeyE]{background:#ffca51ef;color:#172331;text-shadow:none}
  #hud.inside #touch #pads [data-key=KeyE]{display:flex}
+ #hud.inside #touch #pads [data-key=light27]:not([hidden]){display:flex;grid-area:2/1}
+ #hud.inside #touch #pads #tv27:not([hidden]){display:flex;grid-area:1/1;color:#9dffed;border-color:#9dffed}
  #hud #touch [data-key=fire]{font-size:23px}
  #hud #touch [data-key=KeyS]{
    grid-area:2/1/4/3;width:auto;height:auto;align-self:stretch;justify-self:stretch;

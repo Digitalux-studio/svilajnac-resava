@@ -80,7 +80,16 @@ function createRooms({createMatch,air,cars,version,roomCode,onEnd}){
       p.client=c
       c.player=p
       announce(p)
-      if(room.latest)send(c,room.latest)
+      if(room.latest){
+        // Resume may skip any number of deltas. Send one direct baseline
+        // without advancing the room sequence for the other players.
+        const city=room.match?.structures
+        if(city){
+          const latest=JSON.parse(room.latest)
+          latest.props=city.snapshot()
+          send(c,JSON.stringify(latest))
+        }else send(c,room.latest)
+      }
       return
     }
     if(!validName(m.name))return disconnect(c,'Unesi ispravan nadimak do 18 znakova.')

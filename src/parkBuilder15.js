@@ -51,6 +51,11 @@ export function parkBuilder15(name,metadata){
  root.name=name
  root.userData=metadata
  let pos=[],uv=[],col=[],ids=[[],[],[]],level=0,frame=[0,0,0],y0=0
+ let lots27=[],owner
+ function section27(key){
+   if(pos.length&&lots27[lots27.length-1]!==pos.length)lots27.push(owner,pos.length)
+   owner=key
+ }
  const cc=new T.Color()
  function finish(label,casts){
    const geo=new T.BufferGeometry(),stops=[]
@@ -58,6 +63,7 @@ export function parkBuilder15(name,metadata){
    let total=0
    for(const a of ids)stops.push(total+=a.length)
    geo.userData.stops=stops
+   if(lots27.length||owner!=null){section27();geo.userData.lots27=lots27;lots27=[]}
    geo.setIndex(ids.flat());geo.computeVertexNormals();geo.computeBoundingSphere()
    let mesh=new T.Mesh(geo,new T.MeshStandardMaterial({map,vertexColors:true,roughness:.86,side:T.DoubleSide}))
    mesh.name=label;mesh.castShadow=casts;mesh.receiveShadow=true;root.add(mesh)
@@ -107,5 +113,5 @@ export function parkBuilder15(name,metadata){
    const a=floorPoint(x,z,-.025),b=floorPoint(x+w,z+d,-.025)
    quad([a,b,floorPoint(x+w,z+d,h),floorPoint(x,z,h)],0xa09483,2,.58,1)
  }
- return {root,at,point,slab,bar,paving,floorPoint,curb,quad,finish,level:n=>{level=n}}
+ return {root,section27,at,point,slab,bar,paving,floorPoint,curb,quad,finish,level:n=>{level=n}}
 }
