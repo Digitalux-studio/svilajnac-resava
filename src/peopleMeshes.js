@@ -412,19 +412,19 @@ let sharedModels
 const grade={x:0,z:0}
 function pavement(x,z){return ground(x,z)+rise(x,z)}
 function groundTilt(slot){
-  if(slot.seated||slot.board||slot.d>12)return null
+  if(slot.inside28||slot.seated||slot.board||slot.d>12)return null
   const {x,z,yaw}=slot
   const a=.25*Math.cos(yaw),b=.25*Math.sin(yaw)
   grade.x=2*(pavement(x+a,z-b)-pavement(x-a,z+b))
   grade.z=2*(pavement(x+b,z+a)-pavement(x-b,z-a))
   return grade
 }
-export function peopleBatches(scene,hero=false,employee=null){
+export function peopleBatches(scene,hero=false,employee=null,stairs=false){
   const single=hero||!!employee,capacity=single?1:32
   const pixels=new Float32Array(columns*capacity*4)
   const poses=new T.DataTexture(pixels,columns,capacity,T.RGBAFormat,T.FloatType)
   const material=shaderMaterial(poses,employee)
-  const shadows=softShadows(scene,poses,columns,hero,!!employee)
+  const shadows=softShadows(scene,poses,columns,hero,!!employee,stairs)
   sharedModels??=readModels()
   const models=(single?[sharedModels[hero?8:employee.model]]:sharedModels.slice(0,8)).map(model=>({...model}))
   const batches=[]
@@ -494,6 +494,7 @@ export function peopleBatches(scene,hero=false,employee=null){
       transform.position.set(slot.x,y,slot.z)
       transform.rotation.y=slot.yaw
       transform.scale.set(scale*(employee?employee.width:child?.945:.973+.016*(look%5)),scale,scale)
+      if(slot.step28)slot.step28.scaleX=transform.scale.x
       transform.updateMatrix()
       mesh.setMatrixAt(index,transform.matrix)
       bound.center.set(slot.x,y+.87,slot.z)

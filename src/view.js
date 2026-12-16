@@ -1,3 +1,4 @@
+import {walkDisplay28} from './walkDisplay28.js'
 import {size21} from './display21.js'
 import {disasterFX} from './disasterFx12.js'
 import {campaignPatrol} from './campaignPatrol.js'
@@ -35,6 +36,7 @@ export class View{
    scene.matrixAutoUpdate=false
    this.atmo=atmosphere(scene,renderer,initialSun);this.grade=makeGrade(renderer)
    this.city=city(scene);this.life=createLife(scene);this.swifts=createSwifts(scene);this.ready=Promise.all([this.city.ready,this.atmo.ready])
+   this.walkRooms=walkDisplay28(scene,this.city.probe28,this.city.wear)
    this.level=1;this.wet=.31
    const arrowGeo=new T.BufferGeometry(),coords=[]
    for(const s of [-1,1]){
@@ -198,13 +200,15 @@ export class View{
    const sudden=this.lastPose12!==observer.p||Math.hypot(observer.p.x-this.lastX12,observer.p.z-this.lastZ12)>29||this.forceCity12
    this.lastPose12=observer.p;this.lastX12=observer.p.x;this.lastZ12=observer.p.z;this.forceCity12=false
    const rebuilt=this.city.update(observer.p.x,observer.p.z,time,this.level,!!sudden,car)
-   this.city.wear.update(g,dt,this.marks.shards)
+   const visiting=this.walkRooms.step(g,dt,time,menu,sudden)
+   this.city.wear.update(g,dt,this.marks.shards,visiting,this.walkRooms.faces)
    this.scars27(g.disaster?.structures,this.city.wear,observer.p,dt)
    this.swifts(time,observer.p,this.level)
    this.hands.environment=scene.environment;this.hands.environmentIntensity=scene.environmentIntensity
    const rubble=g.disaster?.structures
    const grade=rubble?.layoutRevision?(x,z)=>ground(x,z)+rubble.lift(x,z):ground
-   const y=grade(p.x,p.z);shared.wet.value=this.wet
+   const indoor=g.walk28?.inside
+   const y=indoor?ground(p.x,p.z):grade(p.x,p.z);shared.wet.value=this.wet
    const litCar=car||(menu?g.cars[0]:null)
    if(litCar){
      shared.carLight.value.set(litCar.x,litCar.z,-sin(litCar.angle),-cos(litCar.angle))
@@ -288,7 +292,7 @@ export class View{
    }else if(car){
      this.chase=this.rig(cam,g,dt,time,y,this.prevDrive!==car)
    }else{
-     cam.position.set(p.x,p.y+y+rise(p.x,p.z),p.z);const step=(g.zoom?.055:1)*g.sway*(g.lift>.02?0:1),s=step*cos(g.foot)
+     cam.position.set(p.x,p.y+y+(indoor?0:rise(p.x,p.z)),p.z);const step=(g.zoom?.055:indoor?.onStair?.47:indoor?.71:1)*g.sway*(g.lift>.02?0:1),s=step*cos(g.foot)
      cam.position.x+=.029*s*cos(p.angle);cam.position.z-=.029*s*sin(p.angle)
      cam.rotation.set(p.pitch+.0021*step*sin(g.foot*2),p.angle,.006*s,'YXZ')
      const wanted=g.zoom?44:g.sprint?75:64
@@ -298,11 +302,11 @@ export class View{
      m.rotation.set(.047*g.kick+.21*reload,-.15*reload,.38*reload);m.scale.x=clamp(cam.aspect/1.32,.54,1)
      m.userData.update(time,g.charge/12,g.disaster?.kit??-1,g.kick)
    }
-   if(!menu&&!car&&g.mode==='free'&&g.viewMode!==0)this.shoulder.step(cam,g,dt,time)
+   if(!menu&&!car&&!indoor&&g.mode==='free'&&g.viewMode!==0)this.shoulder.step(cam,g,dt,time)
    else if(menu&&cam.aspect>1.12&&p.z===99)this.shoulder.title(time)
    else if(!this.door)this.shoulder.hide(time)
    if(this.door&&this.door.step(dt,time,this.shoulder))this.door=null
-   if(!menu&&g.viewMode===2&&g.mode==='free'){
+   if(!menu&&!indoor&&g.viewMode===2&&g.mode==='free'){
      const a=(car?this.chase+g.orbit:p.angle),height=car?56+g.orbitY*28:55-p.pitch*25
      cam.position.set(p.x+sin(a)*height*.6,y+height,p.z+cos(a)*height*.6)
      cam.lookAt(p.x,y+1,p.z);cam.fov=62
@@ -327,6 +331,7 @@ export class View{
    shared.fireLight27.value.copy(this.marks.light)
    if(scene.userData.filmChanged){this.renderer.shadowMap.needsUpdate=true;scene.userData.filmChanged=false}
    this.atmo.update(cam,rebuilt||this.prevMenu!==menu||this.prevPhase!==g.phase,time,car?.speed);this.prevPhase=g.phase
+   if(visiting||this.walkRooms.guests.faces.size)this.walkRooms.bake(this)
    this.prevMenu=menu
    const focus=!menu&&!car&&g.mode==='free'&&g.viewMode!==2&&this.focusAllowed!==false?g.portrait||0:0
    this.focus=T.MathUtils.lerp(this.focus||0,focus,1-Math.exp(-dt*5.6))
@@ -340,8 +345,18 @@ export class View{
       this.primed12=true
    }
    if(prepareOnly)return this.grade.warm(scene,cam,this.level)
-   r.info.reset();this.grade.render(scene,cam,this.level,this.atmo,car,dt,g.viewMode)
+   r.info.reset()
+   this.walkRooms.gates.cull(cam)
+   if(visiting)this.walkRooms.range.fit(cam,visiting.ports,indoor,this.walkRooms.gates)
+   // Only restrict the main eye. Shadow, reflection and warming passes
+   // must always see the complete city, even behind the player.
+   if(indoor&&visiting?.ports&&!this.externalCamera&&!r.shadowMap.needsUpdate&&
+      (indoor.floor||indoor.onStair||indoor.height>.098&&g.walk28.distance>.92)){
+     const lens=this.city.lens28
+     lens.begin(cam,visiting.ports,this.city.exteriors28,this.walkRooms.gates)
+     try{this.grade.render(scene,cam,this.level,this.atmo,car,dt,g.viewMode)}
+     finally{lens.end()}
+   }else this.grade.render(scene,cam,this.level,this.atmo,car,dt,g.viewMode)
    if(!menu&&!car&&(g.mode==='mission'||g.disaster)&&(!g.disaster?.online||g.hp)){r.clearDepth();r.render(this.hands,this.hcam)}
  }
 }
-

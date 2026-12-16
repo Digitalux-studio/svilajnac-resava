@@ -2,6 +2,7 @@
 import {Story as Neighbours,distance} from './neighbors8.js'
 import {beginPursuit,followPursuit,pursuitHint} from './campaignChase.js'
 import {frontAt} from './retail.js'
+import {storyPosition28,resumeRoom28} from './storyFloor28.js'
 import {home,jobs,currentJob,readNight,decision,withheld,epilogue} from './story27Night.js'
 import {newShift,readShift,journal,chapter,settle,settlePursuit,repay,shiftEnding} from './story27.js'
 export {visits} from './neighbors8.js'
@@ -82,7 +83,7 @@ export class Story extends Neighbours {
  saveGame(g){
    if(!this.active||g.mode!=='free')return false
    const p=this.profile
-   p.position={x:g.p.x,z:g.p.z,angle:g.p.angle,car:!!g.driving}
+   p.position=storyPosition28(g)
    p.wanted=this.wanted
    p.seconds=this.pursuit?.seconds||0
    const text=JSON.stringify(p)
@@ -103,7 +104,9 @@ export class Story extends Neighbours {
    const p=this.profile,a=p.position
    // Let the physics world find safe ground on reload. Never teleport a
    // collider into another vehicle. Resume on foot with a car nearby.
-   if(!a||!g.visit({eye:[a.x,a.z,a.x-6*Math.sin(a.angle),a.z-6*Math.cos(a.angle),1.55]}))g.visit(home)
+   const arrived=a&&(resumeRoom28(g,a)||
+     g.visit({eye:[a.x,a.z,a.x-6*Math.sin(a.angle),a.z-6*Math.cos(a.angle),1.55]}))
+   if(!arrived)g.visit(home)
    this.active=this.live=this.focus=this.driver=true
    this.atChoice=false
    g.viewMode=1

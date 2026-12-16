@@ -1,4 +1,5 @@
 import {arena,onlineHUD} from './arena.js'
+import {record28} from './reel28.js'
 import {bindInvites} from './arenaInvite.js'
 import {Governor21,profiles21,valid21,level21} from './display21.js'
 import tour15 from './tour15.json'
@@ -15,8 +16,10 @@ import {encounter} from './encounter26.js'
 import looks11 from './looks11.json'
 import looks7 from './looks7.json'
 import tour from './street-tour.json'
-import {Gallery27,shopRoom27} from './roomGallery27.js'
-import {frontRoom27} from './roomTour27.js'
+import {town27} from './cityIndex27.js'
+import {steerStair28} from './stairSteer28.js'
+import {entranceView28,looking28} from './doorView28.js'
+import {shopRoom27} from './roomGallery27.js'
 import {Visit,interiors} from './rooms.js'
 import {localPath} from './walk-route.js'
 import {directory,frontAt,trail} from './retail.js'
@@ -50,7 +53,7 @@ let settingSerial=0,film12=read('film12')!=='false'
 function displayInfo21(){
  const pixels=screen.width+' × '+screen.height
  word('render21',pixels)
- word('stamp21','V27 · '+(profile==='full'?'FULL HD':profiles21[profile].name.toUpperCase()))
+ word('stamp21','V28 · '+(profile==='full'?'FULL HD':profiles21[profile].name.toUpperCase()))
  word('frame21',rate?rate+' FPS':'MAX FPS')
 }
 async function settings(force=false){
@@ -131,7 +134,7 @@ function lock(){
  }catch{lockFailed=true}
 }
 function setMenu(name){
- room?.channel?.pause(!!name)
+ view?.walkRooms.channel.pause(!!name)
  if(name)audio.patrol.silence()
  if(menu==='atlas'&&name==='home'&&g.mode!=='home')g.reset('home')
  if(name==='home'){
@@ -187,7 +190,7 @@ function start(mode,arrival){
  if(mode==='race')notice('Prati žute kapije  ·  V vraća auto uz +3 s',3.8)
  if(mode==='mission')notice('Isključi dronove i prekini signal u tri zone',4)
  if(life){story.resume(g);if(shift)story.followShift(g)}
- else if(mode==='walk')notice(touch?'Priđi kući ili lokalu i dodirni E':'E uđi u kuću ili lokal   ·   M mapa   ·   B kamera   ·   N priče',4.6)
+ else if(mode==='walk')notice(touch?'Priđi vratima i prođi kroz njih':'Kroz vrata uđi peške  ·  E za lokal  ·  M mapa  ·  B kamera',4.6)
  if(mode==='free')notice(touch?'Dodirni mapu i izaberi odredište':'M mapa   ·   B kamera   ·   O foto-patrola   ·   K pogledi',4)
 }
 function end(ok){
@@ -251,11 +254,16 @@ function key(code,on){
       if(code==='KeyV'||/^Digit[1-7]$/.test(code)){g.disaster.select(code==='KeyV'?undefined:Number(code.slice(-1))-1);return}
       if(code==='KeyN'&&g.disaster.online){g.disaster.cycle();return}
     }
-    if(room?.gallery&&(code==='KeyL'||code==='light27')){room.switchLight();return}
-    if(room?.channel?.available&&code==='KeyT'){
-      audio.play('select')
-      room.channel.toggle()
-      return
+    if(!room&&g.walk28.inside){
+      if(code==='KeyL'||code==='light27'){
+        const on=view.walkRooms.light()
+        audio.play('select');notice(on?'Uključeno svetlo':'Ugašeno svetlo',.91);return
+      }
+      if(code==='KeyT'){
+        if(view.walkRooms.channel.available){audio.play('select');view.walkRooms.channel.toggle()}
+        return
+      }
+      if(code==='KeyB'||code==='KeyF'||code==='KeyE'&&g.walk28.interior)return
     }
     if(room&&code==='KeyE')return serve()
     if(room&&code==='KeyF')return leaveShop(true)
@@ -275,10 +283,7 @@ function key(code,on){
     if(code==='KeyE'&&g.mode==='free'&&!g.driving){
       const shop=frontAt(g.p)
       if(shop){showShop(shop);return}
-      if(canVisit27()){
-        const door=frontRoom27(g.p)
-        if(door){enterRoom27(door);return}
-      }
+      if(g.walk28.closest?.door&&g.walk28.distance<10)notice('Priđi vratima i uđi peške',1.75)
     }
     if(code==='KeyJ'&&g.mode==='free'){streetAt(streetStop+1);return}
    if(code==='KeyT'&&g.mode==='free'){visit((stop+1)%sites.length);return}
@@ -316,28 +321,21 @@ const safe=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&
 const seals=new Set(trail.filter(q=>(read('carsijaV4')||'').split('|').includes(q.id)).map(q=>q.id))
 let room=null,storeTour=null
 const canVisit27=()=>g.mode==='free'&&!room&&!g.driving&&!view.door&&!story.active&&!story.live&&!patrol.active
-function enterRoom27(door){
- if(!door||!canVisit27())return
- const inside=new Gallery27(door,s=>audio.play(s),notice)
- if(!inside.space){
-   inside.dispose()
-   notice('Prilaz sobi je zauzet')
-   return
- }
- g.held={};g.jumpBuffered=false
- view.shoulder.hide(fxTime)
- room=inside
- $('hud').classList.add('inside')
- document.querySelector('[data-key="KeyE"]').hidden=false
- show('exitRoom',true)
- word('score','')
- setMenu('');audio.play('bell')
- notice('Obilazak  ·  Zamišljeni enterijer',2.1)
+// A map shortcut ends on the pavement. A house is always entered on
+// foot, even when following a shared address or a shop description.
+function frontWalk28(a,door){
+ const site=entranceView28(a,undefined,door)
+ return !!site&&g.visit(site)
 }
 const collected=new Set([...interiors.keys()].filter(id=>read('ponetoV4.'+id)==='1'))
 async function enterShop(){
  if(room||menu!=='store')return
- if(!interiors.has(openShop?.id))return enterRoom27(storeTour)
+ if(!interiors.has(openShop?.id)){
+   if(storeTour&&frontWalk28(storeTour.a)){
+     view.clear();setMenu('');notice('Ulaz  ·  '+openShop.unit.name,2.2)
+   }
+   return
+ }
  const target=openShop,button=$('storeEnter')
  if(button.disabled)return
  const name=button.textContent
@@ -357,7 +355,6 @@ async function enterShop(){
 }
 function leaveShop(play=false){
  if(!room)return
- const gallery=room.gallery
  room.dispose()
  $('hud').classList.remove('inside')
  show('exitRoom',false)
@@ -365,14 +362,12 @@ function leaveShop(play=false){
  lastMap=-1
  if(play){
    g.held={}
-   if(gallery){setMenu('');audio.play('step');view.forceCity12=true;return}
    g.p.angle=openShop.unit.a+Math.PI;g.p.pitch=-.035
    setMenu('');audio.play('bell');if(!story.active)notice('Kriva čaršija  ·  G za sledeći lokal')
  }
 }
 function serve(){
  if(!room)return
- if(room.gallery){room.action();return}
  if(room.atDoor)return leaveShop(true)
  if(!room.ready){notice('Priđi pultu',1.6);return}
  room.greet()
@@ -388,24 +383,6 @@ function collectSouvenir(){
 }
 function roomHud(){
  if(g.t>noticeUntil)word('notice','')
- if(room.gallery){
-   word('stage','Obilazak  ·  '+room.address)
-   word('task',room.title)
-   word('sub',touch?(room.next?'L svetlo  ·  F izlaz':'E svetlo  ·  F izlaz'):'WASD kretanje  ·  F izlaz')
-   const tv=room.channel.available
-   if(touch){
-     const button=$('tv27')
-     button.hidden=!tv
-     const action=room.channel.active?'Ugasi':'Pusti'
-     if(tv&&button.dataset.label!==action){
-       button.dataset.label=action
-       button.setAttribute('aria-label',action+' TV')
-     }
-   }
-   html('prompt','<kbd>E</kbd> '+room.label+(room.next&&!touch?'　<kbd>L</kbd> Svetlo':'')+
-     (tv&&!touch?'　<kbd>T</kbd> TV':'')+'　<kbd>F</kbd> Izlaz')
-   return
- }
  const staff=room.staff
  word('stage',staff.role+'  ·  '+staff.name)
  word('task',openShop.unit.name)
@@ -437,7 +414,7 @@ function showShop(e){
   const inside=interiors.get(e.id)
   storeTour=!inside&&canVisit27()?shopRoom27(e):null
   show('storeEnter',!!inside||!!storeTour);show('interpretation',!!inside||!!storeTour)
-  if(storeTour)word('storeEnter','Obiđi enterijer   ›')
+  if(storeTour)word('storeEnter','Do ulaza   ›')
   if(inside)word('storeEnter','Uđi u '+inside[3]+'   ›')
   setMenu('store')
 }
@@ -455,14 +432,16 @@ function walkHouse20(way,id){
  if(n<0)return false
  const b=rows[n]
  if(start)g.reset('walk')
- if(!g.visit(frame20(b))){
+ const city=town27(),building=city.items[city.lookup.get(b[0])]
+ if(!frontWalk28(building)&&!g.visit(frame20(b))){
    if(start){g.reset('home');setMenu('home')}
    notice('Prilaz je zauzet. Pokušaj ponovo.');return false
  }
  lastHouse20=n;streetStop=b[1]
  view.clear();setMenu('')
  const address=b[7]||tour[b[1]].name
- notice((n+1)+' / '+rows.length+'   ·   '+address+(b[6]?'   ·   U dubini dvorišta':'')+'   ·   7 dalje   ·   Shift + 7 nazad',4.2)
+ notice((n+1)+' / '+rows.length+'   ·   '+address+(b[6]?'   ·   U dubini dvorišta':'')+(touch?'':'   ·   7 dalje   ·   Shift + 7 nazad'),4.2)
+ frontUntil28=noticeUntil
  return true
 }
 function detailVisit(k){
@@ -541,12 +520,58 @@ function enterTour(i){
  setMenu('')
  notice(s.name+(touch?'':'   ·   9 izbor lokacije   ·   H sakrij prikaz'),4)
 }
-function explore27(){
- start('walk')
- if(g.visit({eye:[339.9,679.14,342.035,675.705,1.49]})){
-   view.update(0,fxTime,false)
-   enterRoom27(frontRoom27(g.p))
+let filming28=false
+function mountStudio28(){
+ const dlg=$('movie28'),launch=$('studio28'),save=$('saveClip28')
+ const rec=$('capture28'),exit=$('leave28'),report=$('report28'),title=report.textContent
+ const opts=[$('shape28'),$('subject28')]
+ const clear=()=>{
+   if(save.hasAttribute('href'))URL.revokeObjectURL(save.href)
+   save.removeAttribute('href');save.hidden=true
  }
+ launch.hidden=!(window.VideoEncoder&&window.VideoFrame)
+ launch.onclick=()=>{
+   if(launch.hidden||filming28||dlg.open||$('theater27')?.open||
+      !(menu==='home'||menu==='tour'&&from==='home'))return
+   setMenu('studio')
+   $('monitor28').hidden=true;report.textContent=title
+   clear();dlg.showModal();rec.focus()
+ }
+ exit.onclick=()=>dlg.close()
+ dlg.onclose=()=>{clear();if(!filming28)setMenu('home')}
+ rec.onclick=async()=>{
+   if(filming28||!dlg.open)return
+   clear();report.textContent='Pripremam osvetljenje i kameru…'
+   filming28=true
+   rec.disabled=true;exit.textContent='Prekini'
+   for(const el of opts)el.disabled=true
+   try{
+     const movie=await record28(g,view,dlg,film12)
+     if(!dlg.open)return
+     save.download='Svilajnac-V28-'+opts[1].value+'-'+opts[0].value+'.webm'
+     save.href=URL.createObjectURL(movie);save.hidden=false
+     report.textContent='Snimak je spreman. Sačuvaj ga pre izlaska.'
+     save.focus()
+   }catch{
+     report.textContent='Snimanje nije završeno. Probaj 720 × 1280.'
+   }finally{
+     filming28=false;last=deadline=acc=menuClock=0
+     rec.disabled=false;exit.textContent='Nazad'
+     for(const el of opts)el.disabled=false
+     g.reset('home');view.clear()
+     if(!dlg.open)setMenu('home')
+     redraw()
+   }
+ }
+}
+let frontUntil28=-1
+function explore27(battle=false,key=397685200){
+ const town=town27(),item=town.items[town.lookup.get(key)]||town.items[town.lookup.get(397685200)]
+ if(battle)start('disaster',entranceView28(item))
+ else{start('walk');frontWalk28(item)}
+ g.p.pitch=-.058
+ notice((item.key===397685200?'Vračarska 14  ·  ':'')+(touch?'Pomeraj palicu za ulazak':'Kreni napred kroz vrata'),3.6)
+ frontUntil28=noticeUntil
 }
 function breach27(){
  start('disaster',{eye:[337.675,682.65,342.035,675.705,1.51]})
@@ -554,8 +579,9 @@ function breach27(){
  notice(touch?'Disaster  ·  Vračarska  ·  ◉ impuls':'Disaster  ·  Vračarska  ·  Klik ili Q za impuls',5.1)
 }
 function controls(){
- mountTour27({visit:i=>{audio.start();enterTour(i)},explore:explore27,breach:breach27,muted:()=>muted})
+ mountTour27({visit:i=>{audio.start();enterTour(i)},explore:()=>explore27(),matchWalk:()=>explore27(true),breach:breach27,muted:()=>muted})
  $('tourStart').onclick=$('tourPause').onclick=()=>open('tour')
+ mountStudio28()
  phone=campaignUI(g,story,{setMenu,notice,redraw})
  lobby=arena({g,start:()=>start('online'),solo:()=>start('disaster'),notice,paused:()=>!!menu})
  document.querySelectorAll('[data-mode]').forEach(m=>m.onclick=()=>m.dataset.mode==='disaster'?lobby.open():start(m.dataset.mode))
@@ -577,9 +603,9 @@ function controls(){
    if(story.active){setMenu('');return notice('U priči koristi telefon za izbor odredišta.')}
    if(dest.eye){
      audio.start()
-     const ok=g.visit(dest)
+     const ok=frontWalk28(dest.entry28,dest.door28)||g.visit(dest)
      view.clear();setMenu('')
-     notice(ok?dest.title+(dest.unit?'  ·  E za lokal':''):'Nema slobodnog mesta ispred objekta')
+     notice(ok?dest.title+(dest.unit?'  ·  E za lokal':dest.entry28?'  ·  Priđi vratima':''):'Nema slobodnog mesta ispred objekta')
    }else visit(sites.findIndex(s=>s.name===dest.title))
  }
  $('storeEnter').onclick=enterShop
@@ -650,8 +676,12 @@ function controls(){
  })
  window.addEventListener('keydown',e=>{
    const code=e.code
+   if($('movie28').open||filming28)return
+   if(code==='F8'&&e.shiftKey&&!e.repeat&&!$('studio28').hidden&&(menu==='home'||menu==='tour')){
+     e.preventDefault();$('studio28').click();return
+   }
    if($('theater27')?.open)return
-   if(!menu&&story.active&&!room&&['KeyJ','KeyK','KeyI','KeyO','KeyT'].includes(code)){
+   if(!menu&&story.active&&!room&&!(g.walk28.inside&&code==='KeyT')&&['KeyJ','KeyK','KeyI','KeyO','KeyT'].includes(code)){
      if(!e.repeat)notice('Za obilazak grada izaberi slobodnu šetnju.')
      return
    }
@@ -695,7 +725,7 @@ function controls(){
      return
    }
    if(code==='KeyJ'&&!room&&!menu&&g.mode==='free'&&!e.altKey&&!e.ctrlKey&&!e.metaKey){if(!e.repeat){audio.start();streetAt(e.shiftKey?Math.max(0,streetStop)-1:streetStop+1)}return}
-   if(code==='KeyT'&&!room&&!menu&&e.shiftKey&&!e.repeat&&g.mode==='free'){visit((stop<1?sites.length:stop)-1);return}
+   if(code==='KeyT'&&!room&&!menu&&!g.walk28.inside&&e.shiftKey&&!e.repeat&&g.mode==='free'){visit((stop<1?sites.length:stop)-1);return}
    if(e.altKey||e.ctrlKey||e.metaKey||e.defaultPrevented)return
    if(e.target?.tagName==='INPUT'&&menu==='atlas'&&code!=='Escape')return
    if(!menu||['Space','ArrowDown','ArrowUp'].includes(code)&&e.target===document.body)e.preventDefault()
@@ -783,12 +813,14 @@ function controls(){
      if(menu||!center||!walk.strength){
        g.held.walk21=null
        if(center)center.base=null
+       walk.curve=walk.look=walk.pitch=null;walk.offset=0;walk.pace=1
        return
      }
      // Anchor this gesture to its initial view. A held diagonal must not
      // rotate the movement vector again as the camera catches up.
      center.base??=(room?.pos||g.p).angle
-     walk.heading=center.base-Math.atan2(x,-y)
+     walk.raw=center.base-Math.atan2(x,-y)
+     walk.heading=walk.raw+(walk.offset||0)
      g.held.walk21=walk
    }
    function steer(e){
@@ -823,11 +855,14 @@ function controls(){
      if(panel.hidden||car!==driving||inside!==!!room)releaseFingers()
      driving=car;inside=!!room
      brake.hidden=!car
-     lamp.hidden=!room?.gallery||!room.next
-     tv.hidden=!room?.channel?.available
+     const house=!room&&g.walk28.interior
+     lamp.hidden=!house
+     tv.hidden=!house||!view.walkRooms.channel.available
+     tv.dataset.label=house&&view.walkRooms.channel.active?'Ugasi':'Pusti'
+     tv.setAttribute('aria-label',tv.dataset.label+' TV')
      stick.setAttribute('aria-label',car?'Gore vožnja, dole rikverc, levo i desno skretanje':'Kretanje i smer pogleda')
      labels.KeyF=room?'Izlaz':car?'Izađi':'Auto'
-     labels.KeyE=room?.gallery?(room.next?(room.next[1]?'Krilo':'Sprat'):'Svetlo'):room?'Pričaj':hudState.home?'Uđi':'Radnja'
+     labels.KeyE=room?'Pričaj':'Radnja'
      labels.KeyV=g.disaster?'Oprema':car?'Vrati':'Pozovi'
      labels.fire=story.active?'Napad':'Impuls'
      for(const b of buttons){
@@ -856,7 +891,7 @@ function controls(){
    stick.onpointermove=steer
    const changes=new MutationObserver(syncPads)
    changes.observe(panel,{attributeFilter:['hidden','class']})
-   changes.observe($('hud'),{attributeFilter:['class','data-visit']})
+   changes.observe($('hud'),{attributeFilter:['class','data-visit','data-floor28']})
    changes.observe(status,{attributeFilter:['class']})
    changes.observe($('stage'),{childList:true})
    if(window.screen?.orientation?.addEventListener)window.screen.orientation.addEventListener('change',releaseFingers)
@@ -865,7 +900,7 @@ function controls(){
    syncPads()
  }
  screen.addEventListener('webglcontextlost',e=>{e.preventDefault();if(!menu)setMenu('pause');$('loading').hidden=false;document.querySelector('#loading span').textContent='Obnavljam 3D prikaz…'})
- screen.addEventListener('webglcontextrestored',()=>{show('loading',false);view.renderer.shadowMap.needsUpdate=true;room?.daylight?.reset();menuClock=0;if(menu)redraw()})
+ screen.addEventListener('webglcontextrestored',()=>{show('loading',false);view.renderer.shadowMap.needsUpdate=true;view.walkRooms.shadows.reset();view.walkRooms.guests.reset();menuClock=0;if(menu)redraw()})
 }
 
 const tapKeys21=touch?['KeyJ','fire','KeyE'].map(k=>document.querySelector('[data-key="'+k+'"]')):null
@@ -886,18 +921,15 @@ function hud(){
    word('street',h.street)
  }
  const streetName=h.street
- if(!battle&&!car&&!mission&&!racing){
+ const where28=g.walk28,inside=where28.interior&&where28.inside
+ if(!battle&&!car&&!mission&&!racing&&!inside){
    if(moved||h.angle!==p.angle){h.shop=frontAt(p);h.angle=p.angle}
  }else{h.shop=null;h.angle=undefined}
  const shop=h.shop,nearCar=!car&&g.nearCar
- const inspect=!shop&&canVisit27()
- if(!inspect)h.home=null
- else if(!h.probe||moved||h.face!==p.angle){
-   h.face=p.angle;h.home=frontRoom27(p);h.probe=true
- }
- if(!inspect)h.probe=false
- if(touch&&h.visit!==!!h.home){
-   h.visit=!!h.home;$('hud').dataset.visit=h.home?'1':'0'
+ const approach=!inside&&!shop&&looking28(p,where28)
+ if(touch){
+   const code=inside?inside.floor+'-'+(+view.walkRooms.channel.available)+'-'+(+view.walkRooms.channel.active):''
+   if(code!==h.floor){h.floor=code;$('hud').dataset.floor28=code}
  }
  const n=mission||goal?g.living.length:0
  if(h.mode!==g.mode||h.driving!==driving||h.battle!==!!battle||h.campaign!==story.active){
@@ -908,14 +940,16 @@ function hud(){
    show('tach',driving);show('gear',driving)
    $('status').classList.toggle('driving',driving)
  }
+ if(inside&&noticeUntil===frontUntil28)noticeUntil=0
  if(g.t>noticeUntil)word('notice','')
  if(touch){
-   hideTouch21(0,g.mode!=='free'||story.active)
+   hideTouch21(0,g.mode!=='free'||story.active||!!inside)
    hideTouch21(1,!battle&&(!mission||!!car)&&!(story.active&&!car))
-   hideTouch21(2,(!mission&&!shop&&!h.home)||!!car)
+   hideTouch21(2,(!mission&&!shop)||!!car||!!inside)
  }
  if(h.flash!==flash){h.flash=flash;$('danger').style.opacity=flash}
- const hint=g.mode==='free'&&!view.door&&!patrol.active?story.hint(g):null
+ const houseHUD=inside&&!battle&&!story.live&&!story.active&&!patrol.active
+ const hint=g.mode==='free'&&!houseHUD&&!view.door&&!patrol.active?story.hint(g):null
  const storyHint=hint&&!(nearCar&&!story.live&&!story.focus)
  const storyText=storyHint&&(!shop||story.focus||story.live)
  if(battle?.online)onlineHUD(battle,word,touch)
@@ -929,7 +963,7 @@ function hud(){
    word('stage','Foto-patrola   ·   '+(t.taken+1)+' / '+t.count)
    word('task',t.goal.title)
    word('sub',patrol.hint)
- }else if(!storyText){
+ }else if(!storyText&&!houseHUD){
  const task=mission?(g.phase===3?goal.label:n?goal.label:'Prekini signal u žutom krugu'):racing?'Kapija '+(g.phase+1)+' / '+race.length:goal?.title||streetName
  word('stage',mission?(g.phase===3?'Završnica':'Zona 0'+(g.phase+1)+' / 03')+'  •  '+goal.title:racing?'Trka na vreme':car?'Slobodna vožnja':g.strolling?'Šetnja  ·  '+seals.size+' / '+trail.length:'Slobodna šetnja')
  word('task',task)
@@ -971,7 +1005,7 @@ function hud(){
  else if(mission&&g.phase<3&&d<3.65&&!n&&!car)prompt='Drži <kbd>E</kbd> za prekid veze'
  else if(car&&!racing&&(d<31||!touch&&speed<1))prompt=Math.abs(car.speed)>6&&d<31?'Uspori i izađi iz auta':'<kbd>F</kbd> Izađi iz auta'
  else if(shop)prompt='<kbd>E</kbd> '+safe(shop.unit.name)+(interiors.has(shop.id)?'  ·  Ulaz':'')+(trail.includes(shop)&&!seals.has(shop.id)?'  ·  Pečat':'')
- else if(h.home)prompt='<kbd>E</kbd> Obiđi enterijer'+(nearCar?'　<kbd>F</kbd> Auto':'')
+ else if(approach)prompt='Uđi peške'
  else if(nearCar)prompt='<kbd>F</kbd> Uđi u auto'
  else if(!car&&mission&&n&&d<36&&g.fired<4)prompt=touch?'Drži ◉ za impuls':'Levi klik za impuls  ·  Desni za zum'
  else if(!car&&mission&&d>95&&g.phase>0&&!touch&&Math.floor(g.t/7)%2===0)prompt='<kbd>V</kbd> Pozovi auto'
@@ -981,15 +1015,25 @@ function hud(){
  const speaking=g.mode==='free'&&story.until>g.t
  show('storyLine',speaking)
  if(speaking)word('storyLine',story.subtitle)
- show('storyKeys',touch&&g.mode==='free'&&(!car||story.driver||!!patrol.active))
+ show('storyKeys',touch&&!inside&&g.mode==='free'&&(!car||story.driver||!!patrol.active))
  show('ride8',!story.active&&story.idx===3&&!story.live);show('next8',!story.active&&!story.live&&!patrol.active);show('quit8',!story.active&&(story.live||!!patrol.active))
  if(storyHint){
    if(storyText){
      word('stage',hint[0]);word('task',hint[1]);word('sub',hint[2])
-     if(!h.home&&(!shop||!interiors.has(shop.id)))prompt=safe(hint[3]).replace(/(?:^|(?<= ))([YNLF])  /g,'<kbd>$1</kbd> ')
+     if(!approach&&(!shop||!interiors.has(shop.id)))prompt=safe(hint[3]).replace(/(?:^|(?<= ))([YNLF])  /g,'<kbd>$1</kbd> ')
    }else prompt+='　<kbd>Y</kbd> Razgovor'
  }
  if(patrol.active)prompt='<kbd>U</kbd> Prekid   ·   <kbd>O</kbd> Deonice'+(!car&&!nearCar?'   ·   <kbd>V</kbd> Pozovi auto':'')
+ if(inside){
+   const title=inside.onStair?'Stepenište':inside.floor?inside.floor+'. sprat':'Prizemlje'
+   if(houseHUD){
+     word('stage',where28.plan?.item.key===397685200?'Vračarska 14':streetName)
+     word('task',title)
+     const guide=inside.onStair?'Drži palicu napred':inside.floor?'Za izlaz siđi u prizemlje':'Za izlaz prođi kroz vrata'
+     word('sub',touch?guide:'L svetlo'+(view.walkRooms.channel.available?'  ·  T televizor':''))
+   }
+   prompt=battle||story.active?title:''
+ }else if(approach&&!story.active&&!patrol.active)prompt='Uđi peške'
  html('prompt',view.door?'':prompt)
  if(h.interact!==g.interact){
    h.interact=g.interact;show('hold',g.interact>0)
@@ -1018,18 +1062,21 @@ function followTouch21(dt){
    return
  }
  const walk=g.held.walk21
- if(!walk||drag||g.held.zoom||g.held.fire)return
+ if(!walk)return
+ const freeLook=drag||g.held.zoom||g.held.fire
+ if(!room&&walk.raw!=null)steerStair28(g,walk,freeLook)
+ if(freeLook)return
  const p=room?.pos||g.p
- const delta=wrap(walk.heading-p.angle)
+ const delta=wrap((walk.look??walk.heading)-p.angle)
  p.angle+=clamp(delta*(1-Math.exp(-7.5*dt)),-4.6*dt,4.6*dt)
- if(!g.disaster)p.pitch+=(-.04-p.pitch)*(1-Math.exp(-3*dt))
+ if(walk.pitch!=null||!g.disaster)p.pitch+=((walk.pitch??-.04)-p.pitch)*(1-Math.exp(-4*dt))
 }
 // Interpolate the last two fixed simulation poses for the renderer. Restore
 // the exact state before navigation, scoring, input or the next Rapier step.
 const pose={}
 function fixedStep(){
  const p=g.p
- pose.ref=p;pose.car=g.driving;pose.x=p.x;pose.z=p.z;pose.a=p.angle;pose.lift=g.lift
+ pose.ref=p;pose.car=g.driving;pose.x=p.x;pose.z=p.z;pose.a=p.angle;pose.lift=g.lift;pose.y=p.y
  if(touch)followTouch21(1/60)
  g.tick(1/60)
  if(g.mode==='free'){if(patrol.active)patrol.tick(1/60);else story.tick(g,1/60)}
@@ -1039,16 +1086,17 @@ function drawFrame(dt){
  if(!dt||pose.ref!==p||pose.car!==c||view.door||Math.hypot(p.x-pose.x,p.z-pose.z)>1.25||g.mode==='mission'){
    view.update(dt,fxTime,false);return
  }
- const x=p.x,z=p.z,a=p.angle,h=g.lift,r=clamp(1-acc*60,0,1)
+ const x=p.x,z=p.z,y=p.y,a=p.angle,h=g.lift,r=clamp(1-acc*60,0,1)
  p.x+=(pose.x-x)*r;p.z+=(pose.z-z)*r
  if(c){c.x=p.x;c.z=p.z;c.angle=p.angle=a+wrap(pose.a-a)*r}
  else{
    g.lift+=(pose.lift-h)*r
+   if(g.walk28.inside)p.y+=(pose.y-y)*r
    if(g.held.walk21&&!drag)p.angle+=wrap(pose.a-a)*r
  }
  try{view.update(dt,fxTime,false)}
  finally{
-   p.x=x;p.z=z;p.angle=a;g.lift=h
+   p.x=x;p.z=z;p.y=y;p.angle=a;g.lift=h
    if(c){c.x=x;c.z=z;c.angle=a}
  }
 }
@@ -1062,6 +1110,7 @@ function adjustResolution(dt){
 let lastLook20=-1000,yaw20=0,pitch20=0
 let lastInput=0,last=0,acc=0,menuClock=0,avg=.017,frames=0,statStart=0,statFrames=0,deadline=0
 function frame(t){
+ if(filming28){requestAnimationFrame(frame);return}
  // A delayed callback still carries the timestamp of the original vsync.
  // Account for the real elapsed interval instead of sleeping a second time
  // after a long GPU flush or a busy compositor tick.
@@ -1103,7 +1152,7 @@ function frame(t){
  }else if(menu==='home'&&(menuClock===0||!reduce&&menuClock<7||view.city.pending>0)){
    menuClock+=dt||.001;view.update(dt,menuClock,true)
  }
- audio.tick(dt,{active:!menu,inside:!!room,car:g.driving,wet:rain,driving:!!g.driving,speed:g.driving?.speed||0,throttle:g.touchDrive21?g.driving?.throttle>.08:!!(g.held.KeyW||g.held.ArrowUp),danger:g.danger,p:g.p,fire:view.marks.fire,
+ audio.tick(dt,{active:!menu,inside:!!room||!!g.walk28.inside,car:g.driving,wet:rain,driving:!!g.driving,speed:g.driving?.speed||0,throttle:g.touchDrive21?g.driving?.throttle>.08:!!(g.held.KeyW||g.held.ArrowUp),danger:g.danger,p:g.p,fire:view.marks.fire,
    pursuit:g.mode==='free'&&story?.active?story.pursuit:null,
    listenerYaw:g.driving?Math.atan2(view.camera.matrixWorld.elements[8],view.camera.matrixWorld.elements[10]):g.p.angle})
  requestAnimationFrame(frame)
@@ -1115,7 +1164,7 @@ let loadingSound=true
 function prepareDebris(){
  if(muted||!loadingSound)return
  const until=performance.now()+1.6
- for(let i=0;i<8&&performance.now()<until;i++)if(audio.debris.prepare())return
+ for(let i=0;i<8&&performance.now()<until;i++)if(audio.rooms.prepare()&&audio.debris.prepare())return
  requestAnimationFrame(prepareDebris)
 }
 async function boot(){
@@ -1130,7 +1179,7 @@ async function boot(){
  await settings(true)
  loadMsg('Postavljam ulice i zgrade…')
  await next()
- g=new Game(view.city.blocks,emit);g.touchAim=touch;story=g.story=new Story(read,write,s=>audio.play(s));view.init(g);g.wet=!!rain
+ g=new Game(view.city.blocks,emit);g.audio28=audio;g.touchAim=touch;story=g.story=new Story(read,write,s=>audio.play(s));view.init(g);g.wet=!!rain
  for(const b of directory)b.enterable=interiors.has(b.id)
  map=new MapUI(view.city,$('mini'),$('big'));view.map=map;map.collected=collected
  patrol=createPatrol({g,view,read,write,notice,play:id=>audio.play(id),panel:()=>open('depth'),
@@ -1146,6 +1195,7 @@ async function boot(){
  view.update(0,0,false)
  view.primeCenter();await next()
  view.grade.primeMara(view.scene,view.camera)
+ view.walkRooms.prime(view)
  g.reset('home');view.clear();view.update(0,0,true);await next();setMenu('home');show('loading',false)
  loadingSound=false
  window.dispatchEvent(new Event('resava-ready'))
@@ -1156,7 +1206,10 @@ async function boot(){
  else if(visits.slice(0,3).some(v=>v.id===params.get('prica'))){start('walk');story.next(g,visits.findIndex(v=>v.id===params.get('prica')))}
  else if(tour15.some(s=>s.id===params.get('lokacija')))enterTour(tour15.findIndex(s=>s.id===params.get('lokacija')))
  else if(details19.some(d=>d[0]===params.get('detalj')))detailVisit(details19.findIndex(d=>d[0]===params.get('detalj')))
- else if(params.has('enterijer'))explore27()
+ else if(params.has('enterijer')||params.has('v28')||params.has('ulaz')||params.has('disaster-ulaz')){
+   const raw=params.get('ulaz')||params.get('disaster-ulaz')
+   explore27(params.has('disaster-ulaz'),raw?Number(raw)||raw:397685200)
+ }
  else if(params.has('proboj'))breach27()
  else if(!window.resavaParty?.edition&&(params.has('v27')||params.has('trejler')))open('tour')
  else if(params.has('disaster'))start('disaster')
@@ -1169,7 +1222,7 @@ async function boot(){
  else if(params.has('kuca')&&walkHouse20(1,Number(params.get('kuca')))){}
  else if(params.has('kadar')&&tour[+params.get('kadar')]){g.reset('walk');const i=+params.get('kadar');if(!profileStop(i,params.get('metar')))streetAt(i)}
  else if(params.has('ulica')){open('atlas');map.search.value=params.get('ulica');map.renderResults();if(map.filtered.length)map.select(map.filtered[0],true)}
- if(__TEST__)window.qa={directory,interiors,get profile(){return profile},get cap(){return rate},walkHouse20,get houseID(){return lastHouse20<0?null:homes20()[lastHouse20][0]},patrol,story,visits,get room(){return room},enterShop,leaveShop,localPath,dist,angleTo,view,g,open,start,trail,seals,frontAt,setMenu,goHome,audio,map,setLevel(n){q=n;profile=n===2?'cinema':'balanced';view.setLevel(n,profile);lastInput=performance.now()+7000;frames=0;avg=1/45},get menu(){return menu}}
+ if(__TEST__)window.qa={hud,drawFrame,fixedStep,explore27,frontWalk28,directory,interiors,get profile(){return profile},get cap(){return rate},walkHouse20,get houseID(){return lastHouse20<0?null:homes20()[lastHouse20][0]},patrol,story,visits,get room(){return room},enterShop,leaveShop,localPath,dist,angleTo,view,g,open,start,trail,seals,frontAt,setMenu,goHome,audio,map,setLevel(n){q=n;profile=n===2?'cinema':'balanced';view.setLevel(n,profile);lastInput=performance.now()+7000;frames=0;avg=1/45},get menu(){return menu}}
  window.resavaParty?.ready(()=>menu==='home')
  requestAnimationFrame(frame)
 }

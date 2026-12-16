@@ -144,6 +144,7 @@ export function arenaLobby({solo,begin,receive,leavePlayer,fail,notice,prepare})
  if(matchMedia('(pointer:coarse)').matches)$('Direct').textContent='Moj telefon'
  $('Transport').hidden=!hasServer
  function route(value){
+   $('Fallback').hidden=true
    online=hasServer&&value
    dedicated=mini||online
    $('Online').setAttribute('aria-pressed',String(online))
@@ -218,7 +219,12 @@ export function arenaLobby({solo,begin,receive,leavePlayer,fail,notice,prepare})
  }
  function problem(text){
    if(phase==='game'){leave();fail(text);return}
+   // An older public server can refuse a new build before the 12-second
+   // timer. Offer the host the same explicit choice. Never change a guest's
+   // invitation or start a direct connection without a tap.
+   const alternative=phase==='connecting'&&host&&online
    reset()
+   if(alternative)$('Fallback').hidden=false
    status(text,true)
  }
  function open(prefill='',error=''){
@@ -260,6 +266,7 @@ export function arenaLobby({solo,begin,receive,leavePlayer,fail,notice,prepare})
    try{localStorage.setItem('resava.nickname',name)}catch{}
    net=dedicated?arenaSocket({event,online}):arenaNet({event})
    phase='connecting';host=asHost
+   $('Fallback').hidden=true
    if(host&&online)fallbackTimer=setTimeout(()=>{
      if(phase==='connecting')$('Fallback').hidden=false
    },12000)
@@ -344,7 +351,8 @@ export function arenaLobby({solo,begin,receive,leavePlayer,fail,notice,prepare})
  }
  function onHost(msg){
    if(phase==='game'){
-     if(msg.t==='snap'||msg.t==='over')receive(0,msg)
+     // Both transports repeat start before sending a returning seat its city.
+     if(msg.t==='start'||msg.t==='snap'||msg.t==='over')receive(0,msg)
      return
    }
    if(msg.t==='closed')return problem('Partija je već počela. Sačekaj sledeću sobu.')
@@ -352,7 +360,7 @@ export function arenaLobby({solo,begin,receive,leavePlayer,fail,notice,prepare})
    if(dedicated&&host&&id===null&&msg.id===0)code=inviteCode(msg.code)
    if(!code||msg.code!==code||typeof msg.long!=='boolean'||(id!==null&&msg.id!==id)||
      (msg.id===0)!==host||!validRoster(msg.players,msg.id,dedicated)){
-     return problem('Podaci sobe nisu ispravni. Proveri verziju igre.')
+     return problem('Podaci sobe nisu ispravni. Osvežite igru na oba uređaja i proverite da imate istu verziju igre.')
    }
    clearPending(0)
    id=msg.id;long=msg.long;phase='room'
@@ -396,7 +404,9 @@ export function arenaLobby({solo,begin,receive,leavePlayer,fail,notice,prepare})
      }
    }else if(type==='leave'){
      clearPending(from)
-     if(!host)return problem('Prekinuta je veza sa domaćinom.')
+     if(!host)return problem(phase==='connecting'?
+       'Domaćin nije potvrdio vezu. Osvežite igru na oba uređaja i proverite da imate istu verziju.':
+       'Prekinuta je veza sa domaćinom.')
      if(!players.some(p=>p.id===from))return
      players=players.filter(p=>p.id!==from)
      if(phase==='game')leavePlayer(from)
@@ -472,7 +482,7 @@ export function arenaLobby({solo,begin,receive,leavePlayer,fail,notice,prepare})
  $('Police').onclick=()=>changeTeam(id,0)
  $('Guerrilla').onclick=()=>changeTeam(id,1)
  $('Fallback').onclick=()=>{
-   if(phase!=='connecting'||!host||!online)return
+   if(!online||$('Fallback').hidden||!(phase==='idle'||phase==='connecting'&&host))return
    reset();choose(false);connect(true)
  }
  $('Start').onclick=async()=>{

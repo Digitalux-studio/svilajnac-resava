@@ -3,8 +3,8 @@ import {Peer} from 'peerjs'
 // PeerJS Cloud brokers the connection. Player names, game state and inputs
 // only go over the encrypted data channel, never in the peer ID or metadata.
 // Keep the room code reachable by cached clients, but never allocate them
-// a seat. Only v2 understands two independent openings on the same lot.
-const PREFIX='resava-d1-', LABEL='disaster-v2'
+// a seat. v3 adds room transitions and authoritative stair heights.
+const PREFIX='resava-d1-', LABEL='disaster-v3'
 const incompatible=JSON.stringify({t:'room',version:LABEL,error:'Različite verzije igre. Osvežite igru na oba uređaja.'})
 const SYMBOLS='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const random=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>SYMBOLS[b&31]).join('')
@@ -251,9 +251,9 @@ export function arenaNet({event}){
      c.close();return
    }
    if(offers.size>=MAX_PLAYERS){c.close();return}
-   // V26's room validator displays its built-in version warning if the
+   // The old room validator displays its built-in version warning if the
    // reply contains no roster. Do this before both hello and recovery.
-   if(c.label==='disaster-v1')return refuse(c,incompatible)
+   if(c.label==='disaster-v1'||c.label==='disaster-v2')return refuse(c,incompatible)
    if(c.label!==LABEL){c.close();return}
    if(c.metadata?.recovery===2)return track(null,c,true)
    let id=1

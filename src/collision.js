@@ -22,6 +22,7 @@ import pumpLots from './pump-lots.json'
 import pumpBarriers from './pump-barriers.json'
 import {stationBlocks} from './station.js'
 import {data,along,keyAt,size,nearest} from './layout.js'
+import {boundary28} from './bounds28.js'
 const {cos,sin,atan2,hypot,floor}=Math
 function rectangle(f,x,z){
  const [a,b,c,d,e,g,u,v]=f
@@ -92,8 +93,7 @@ export function blocks(){
  for(const b of stands27)local(stadium,...b)
  owner=undefined
  for(const f of data.waterblock)along(f,(x,z,u,v)=>line(x,z,u,v,.31,3.4))
- const [x,z,u,v]=data.bounds
- line(x,z,u,z,.84,40);line(x,z,x,v,.84,40);line(x,v,u,v,.84,40);line(u,z,u,v,.84,40)
+ boundary28(line)
  for(const [x,z,h,k] of data.plants)if(k<3&&h>3.9)add(x,z,.32,.32,h*.52)
  for(let j=0;j<data.props.length;j++){
    const [x,z,a,k,w]=data.props[j]

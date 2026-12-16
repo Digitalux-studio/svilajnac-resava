@@ -66,6 +66,14 @@ export function droneSpace(g){
    const a=list[i]
    return a.f?a:(list[i]=corners(a))
  }
+ // A mapped building has an exact 3-D shell in structures.trace.
+ // Only navigation uses its filled polygon. Unowned garden walls, poles
+ // and props without a 3-D shell still occlude at the original spacing.
+ function omit(shape,damage,visibility){
+   if(shape.owner===undefined||!damage)return false
+   if(!damage.intact(shape.owner))return true
+   return visibility&&damage.items?.[damage.lookup?.get(shape.owner)]?.kind===0
+ }
  function clear(x,z,margin=pad,damage){
    nx=nz=0
    if(!(x>=west+pad&&x<=east-pad&&z>=north+pad&&z<=south-pad))return false
@@ -74,7 +82,7 @@ export function droneSpace(g){
    for(let i=0;i<list.length;i++){
      const a=shapeAt(list,i)
      if(x<a.l||x>a.r||z<a.t||z>a.b)continue
-     if(a.owner!==undefined&&damage&&!damage.intact(a.owner))continue
+     if(omit(a,damage,margin===.18))continue
      if(touches(a.f,x,z,margin))return false
    }
    return true
@@ -105,7 +113,7 @@ export function droneSpace(g){
        let lo=1,hi=n-1
        if(dx){lo=max(lo,ceil(((dx>0?l:r)-x)*invX));hi=min(hi,floor(((dx>0?r:l)-x)*invX))}
        if(dz){lo=max(lo,ceil(((dz>0?t:h)-z)*invZ));hi=min(hi,floor(((dz>0?h:t)-z)*invZ))}
-       if(lo>hi||s.owner!==undefined&&damage&&!damage.intact(s.owner))continue
+       if(lo>hi||omit(s,damage,true))continue
        for(let i=lo;i<=hi;i++)if(touches(s.f,x+dx*i/n,z+dz*i/n,.18))return false
      }
    }

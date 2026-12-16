@@ -316,6 +316,9 @@ function createStop(site,surface,primitives){
   function stamp(key){solid.stamp(key);glass.stamp(key)}
   if(site.garage){stamp(owner);store(site.garage,true);stamp(site.lots[1])}
   if(site.wing){
+    // The MOL forecourt and sign share one parcel. The nine shopfront
+    // panes, their frames and the Fresh Corner fascia belong next door.
+    solid.stamp(owner)
     const {cube,label,pane}=frame(-5.92,-10.58)
     cube(0x194c42,0,3.062,0,20.84,.836,.284)
     label('fresh',-4.58,3.07,.157,6.73,.742)
@@ -325,6 +328,7 @@ function createStop(site,surface,primitives){
       label(['coffee','counter','shopDoor','goods'][i%4],x,1.52,.081,2.043,2.071)
       pane(x,1.52,.111,2.043,2.071)
     }
+    stamp(1097238028)
   }
 
   const {cube,label}=frame(...sign,half)
@@ -332,7 +336,9 @@ function createStop(site,surface,primitives){
   cube(paint,0,3.44,0,1.973,6.17,.536)
   cube(accent,0,6.582,0,1.971,.15,.552,0,.4)
   for(const k of [-1,1])label('board'+brand,0,3.474,.272*k,1.886,5.953,k<0?PI:0,.95)
-  stamp(owner);solid.finish(root,true);glass.finish(root,false)
+  solid.stamp(owner)
+  if(!site.wing)glass.stamp(owner)
+  solid.finish(root,true);glass.finish(root,false)
   root.updateMatrixWorld(true)
   return {x:site.x,z:site.z,k:'pump',model:root}
 }

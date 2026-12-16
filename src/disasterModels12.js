@@ -5,6 +5,7 @@ import {peopleBatches} from './peopleMeshes.js'
 import {ground} from './layout.js'
 import {rise} from './promenade.js'
 import {trackReaction,hitWeight} from './reaction26.js'
+import {guestStep28} from './guestStep28.js'
 
 const black=0x151a24, glass=0x243d51, silver=0x8393a1, ivory=0xeef5ed
 const palette=[
@@ -240,7 +241,7 @@ function contact(){
  return new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2})
 }
 function setup(root){
- const crowd=peopleBatches(root),pool=[],slots=[],vehicles=[]
+ const crowd=peopleBatches(root,false,null,true),pool=[],slots=[],vehicles=[]
  const shell=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,metalness:.16,roughness:.49})
  shell.onBeforeCompile=shader=>{
    shader.vertexShader='attribute float fxOpacity; varying float propFade;\n'+
@@ -293,6 +294,7 @@ function setup(root){
  }
  let rubble
  const grade=(x,z)=>ground(x,z)+(rubble?.layoutRevision?rubble.lift(x,z):0)
+ const feet=(u,x,z)=>u.room28?ground(x,z)+(u.y-1.28):grade(x,z)+rise(x,z)+.09
  function actor(u,a,time,dt,q,d){
    const team=u.team?1:0,kit=teams[team],speed=abs(u.speed||0)
    const style=abs(a.id|0)%3
@@ -307,7 +309,9 @@ function setup(root){
      a.run=T.MathUtils.lerp(a.run??0,T.MathUtils.smoothstep(speed,1.48,4.29),blend)
      a.phase=(a.phase+dt*speed/(1.424+1.74*a.run))%1
    }else a.flash=0
-   const y=grade(a.x,a.z)+rise(a.x,a.z)+.09
+   a.inside28=!!u.room28
+   a.step28=a.inside28?guestStep28(a,u,time,dt):null
+   const y=feet(u,a.x,a.z)
    crowd.emit(a,y,a.alive?time:a.fellAt,q)
    if(!a.alive)return
    const h=a.handCenter
@@ -378,7 +382,7 @@ function setup(root){
      const d=Math.hypot(u.x-x,u.z-z)
      if(d>=range)continue
      if(frustum){
-       bounds.center.set(u.x,grade(u.x,u.z)+1.1,u.z)
+       bounds.center.set(u.x,feet(u,u.x,u.z)+1.1,u.z)
        bounds.radius=a.alive?1.6:2.12
        if(!frustum.intersectsSphere(bounds))continue
      }

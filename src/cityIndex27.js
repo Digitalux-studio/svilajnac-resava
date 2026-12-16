@@ -1,7 +1,10 @@
 // Shared geometry is read-only. Each room stores HP and the last contact.
 // IDs are compact indices in a fixed order, never scene graph or physics IDs.
 import {data} from './layout.js'
-import {void27,wallBlocked27,roomTrace27} from './breach27.js'
+import {void27,wallBlocked27,roomTrace27,stairOpening28} from './breach27.js'
+import {panelHit28,panelBacking28} from './panelPlane28.js'
+import {hasPanels28} from './paneOffsets28.js'
+import {paneAt28,otherGlass28} from './glazing28.js'
 import {wings27} from './wings27.js'
 import {eaves27,profile27} from './floorPlan27.js'
 import {pile27} from './pile27.js'
@@ -70,12 +73,13 @@ function stepped27(a){
    const loops=wings27(a,i)||[a.f]
    let last=i===floors-1
    for(const f of loops){
-     let sx=0,sz=0
+     let sx=0,sz=0,left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity
      for(let j=0;j<f.length;j+=2){
-       l=min(l,f[j]);r=max(r,f[j]);t=min(t,f[j+1]);b=max(b,f[j+1])
+       left=min(left,f[j]);right=max(right,f[j]);top=min(top,f[j+1]);bottom=max(bottom,f[j+1])
        sx+=f[j];sz+=f[j+1]
      }
-     layers.push({key:a.key,id:a.id,kind:0,index:i,
+     l=min(l,left);r=max(r,right);t=min(t,top);b=max(b,bottom)
+     layers.push({key:a.key,id:a.id,kind:0,index:i,l:left,r:right,t:top,b:bottom,
        x:2*sx/f.length,z:2*sz/f.length,bottom:i?tops[i]:0,h:last?a.h:tops[i+1],f})
    }
  }
@@ -167,6 +171,21 @@ export function town27(){
  if(items.length>16384)throw Error('Previše objekata u ovoj verziji grada')
  return shared={items,lookup,grid,slots}
 }
+// Reuse the parcel grid. Walking streets should never scan the whole city.
+export function nearLots28(x,z,r,out){
+ const {items,grid}=town27()
+ out.length=0
+ for(let u=floor((x-r)/cell);u<=floor((x+r)/cell);u++)
+ for(let v=floor((z-r)/cell);v<=floor((z+r)/cell);v++){
+   const row=grid.get(cellKey(u,v))
+   if(!row)continue
+   for(const a of row){
+     if(a.kind||items[a.id]!==a||x<a.l-r||x>a.r+r||z<a.t-r||z>a.b+r||out.includes(a))continue
+     out.push(a)
+   }
+ }
+ return out
+}
 // Exact polygon test also covers non-convex blocks and courtyards.
 export function inside27(f,x,z,pad=0){
  let inside=false
@@ -180,41 +199,60 @@ export function inside27(f,x,z,pad=0){
  }
  return inside
 }
-function hit27(a,o,d,limit,plan){
+function hit27(a,o,d,limit,plan,group,openDoor,lot,glass,panels){
  if(a.layers){
    let closest
    for(const layer of a.layers){
-     const hit=hit27(layer,o,d,limit,plan)
+     const hit=hit27(layer,o,d,limit,plan,group,openDoor,lot,glass,panels)
      if(hit&&hit.distance<limit){closest=hit;limit=hit.distance}
    }
    return plan&&roomTrace27(plan,o,d,limit,inside27)||closest
  }
  const f=a.f,y=o.y??1.3,dy=d.y||0
- let dist=limit,nx=0,nz=0,ny=0,found=false
+ let dist=limit,nx=0,nz=0,ny=0,found=false,pane28
  if(dy<-.00001&&y>=a.h){
    const t=(a.h-y)/dy
-   if(t<=dist&&inside27(f,o.x+t*d.x,o.z+t*d.z)&&!void27(plan,o.x+t*d.x,a.h,o.z+t*d.z)){dist=t;ny=1;found=true}
+   if(t<=dist&&inside27(f,o.x+t*d.x,o.z+t*d.z)&&
+      !(plan?.walk28&&a.index!=null&&stairOpening28(plan,a.index,o.x+t*d.x,o.z+t*d.z))&&
+      !void27(plan,o.x+t*d.x,a.h,o.z+t*d.z)&&
+      !(panels&&a.h===lot.h&&panelBacking28(a,panels,o,d,t,limit))){dist=t;ny=1;found=true}
  }
  if(a.bottom&&dy>.00001&&y<=a.bottom){
    const t=(a.bottom-y)/dy
-   if(t<=dist&&inside27(f,o.x+t*d.x,o.z+t*d.z)&&!void27(plan,o.x+t*d.x,a.bottom,o.z+t*d.z)){dist=t;ny=-1;found=true}
+   if(t<=dist&&inside27(f,o.x+t*d.x,o.z+t*d.z)&&!(plan?.walk28&&a.index>0&&stairOpening28(plan,a.index-1,o.x+t*d.x,o.z+t*d.z))&&!void27(plan,o.x+t*d.x,a.bottom,o.z+t*d.z)){dist=t;ny=-1;found=true}
  }
  for(let i=0,j=f.length-2;i<f.length;j=i,i+=2){
    const dx=f[i]-f[j],dz=f[i+1]-f[j+1],det=d.x*dz-d.z*dx
    if(abs(det)<1e-8)continue
    const x=f[j]-o.x,z=f[j+1]-o.z
    const s=(x*dz-z*dx)/det
-   if(s<.001||s>dist||y+dy*s<(a.bottom||-.04)||y+dy*s>a.h)continue
+   if(s<.001||s>dist||y+dy*s<(a.bottom||-.04))continue
+   const above=y+dy*s>a.h
+   if(above&&(!glass||a.kind||y+dy*s>a.h+12))continue
    const u=(x*d.z-z*d.x)/det
    if(u<0||u>1)continue
    if(plan&&void27(plan,o.x+s*d.x,y+dy*s,o.z+s*d.z))continue
+   if(group&&openDoor(group,o.x+s*d.x,y+dy*s,o.z+s*d.z))continue
+   // A glazed opening only changes a trace. The sill, drone exclusion
+   // and the pedestrian/vehicle collision never disappear with a pane.
+   let windowSlot
+   if(glass&&!a.kind&&(lot===a||a.index!=null)){
+     const slot=paneAt28(lot,o.x+s*d.x,y+dy*s,o.z+s*d.z,plan?.cuts)
+     if(slot===-2||slot>=0&&glass.has(a.id,slot))continue
+     if(slot>=0)windowSlot=slot
+   }
+   if(above&&windowSlot===undefined)continue
+   if(panels&&windowSlot===undefined&&panelBacking28(a,panels,o,d,s,limit,dx,dz))continue
    const norm=(det>0?-1:1)/(hypot(dx,dz)||1)
-   found=true;dist=s;nx=dz*norm;nz=-dx*norm;ny=0
+   pane28=windowSlot;found=true;dist=s;nx=dz*norm;nz=-dx*norm;ny=0
  }
  const interior=plan&&a===plan.item&&roomTrace27(plan,o,d,dist,inside27)
- return interior||(found?{item:a,distance:dist,normal:{x:nx,y:ny,z:nz}}:null)
+ if(interior||!found)return interior||null
+ const hit={item:a,distance:dist,normal:{x:nx,y:ny,z:nz}}
+ if(pane28!=null)hit.pane28=pane28
+ return hit
 }
-export function queries27(hp,{items,grid,slots},holes){
+export function queries27(hp,{items,grid,slots},holes,occupants,openDoor,glass){
  const seen=new Uint32Array(slots)
  let token=0
  function blocked(x,z,pad=.35){
@@ -240,10 +278,34 @@ export function queries27(hp,{items,grid,slots},holes){
      if(!row)continue
      for(let i=0;i<row.length;i++){
        const a=row[i],id=a.id
-       if(!hp[id]||seen[a.slot]===token||x0>a.r||x1<a.l||z0>a.b||z1<a.t)continue
+       if(!hp[id]||seen[a.slot]===token)continue
+       const remote=glass&&items[id]===a&&hasPanels28(id)
+       const pad=remote?1.6:0
+       if(x0>a.r+pad||x1<a.l-pad||z0>a.b+pad||z1<a.t-pad)continue
        seen[a.slot]=token
-       const hit=hit27(a,o,d,far,holes?.get(id))
-       if(hit){hit.item=items[id];best=hit;far=hit.distance}
+       const group=occupants?.count?occupants.at(id):null
+       const lot=items[id],primary=lot===a
+       const broken=primary&&glass?.size&&glass.slots(id)?.size
+       const plan=primary?(group?.layout||(broken&&occupants?.interior(id))||holes?.get(id)):null
+       // Only the two clubhouse shells share the stadium windows. The
+       // terraces, equipment and unrelated annexes stay solid.
+       const club=glass&&!primary&&a.key===398033592&&(a===lot.annexes[0]||a===lot.annexes[1])
+       const panels=remote||club?otherGlass28(lot):null
+       // Adjoining buildings may share the very same wall. Test both
+       // faces before resolving a numerical tie. The room we are leaving
+       // owns the first surface, regardless of the order in the city grid.
+       const adjacent=glass&&primary&&!a.kind&&best&&best.item!==lot&&!best.item.kind
+       const range=adjacent?min(limit+margin,far+1e-7):far
+       let hit=hit27(a,o,d,range,plan,primary&&group,openDoor,lot,glass,panels)
+       if(remote)hit=panelHit28(a,panels,o,d,range,glass,hit)
+       if(primary&&group&&glass)hit=occupants.leafHit?.(group,o,d,range,glass,hit)??hit
+       if(!hit)continue
+       if(adjacent&&abs(hit.distance-far)<=1e-7&&(hit.pane28!=null||best.pane28!=null)){
+         const before=far-.0001,x=o.x+d.x*before,z=o.z+d.z*before
+         const leaving=inside27(a.f,x,z),prior=inside27(best.item.f,x,z)
+         if(prior&&!leaving||prior===leaving&&hit.distance>far)continue
+       }else if(hit.distance>far)continue
+       hit.item=lot;best=hit;far=hit.distance
      }
    }
    return best

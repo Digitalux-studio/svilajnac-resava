@@ -35,10 +35,13 @@ export function bindRig(points,sole){
 export function fitSoles(rig,attrs){
   const {position,role}=attrs,ankle=rig.p[10]
   const table=rig.soles=new Float32Array(33)
+  rig.toe=rig.heel=rig.halfSole=0
   const c=table.map((_,j)=>cos(j/24-.25)),s=table.map((_,j)=>sin(j/24-.25))
   for(let i=0;i<position.count;i++){
     if(role.getX(i)!==4||position.getX(i)<0)continue
     const y=ankle.y-position.getY(i),z=position.getZ(i)-ankle.z
+    rig.toe=max(rig.toe,z);rig.heel=max(rig.heel,-z)
+    rig.halfSole=max(rig.halfSole,Math.abs(position.getX(i)-ankle.x))
     for(let j=0;j<table.length;j++)table[j]=max(table[j],y*c[j]+z*s[j])
   }
   rig.base=table[6]
@@ -142,9 +145,10 @@ export function handMorph(rig,attrs){
 export function animateRig(rig,actor,time,scale,row,offset,gesture,grade){
   const {p,thigh:a,calf:b,foot,length}=rig
   const {id,seated}=actor
+  const stair=actor.step28,stairs=stair?stair.mix:0
   const motion=seated?0:actor.motion||0,child=actor.child
   const act=gesture??performancePose(actor,time,scale,.22)
-  const run=actor.run||0,jump=actor.lift||0
+  const run=stair?(actor.run||0)*(1-stair.walk):actor.run||0,jump=actor.lift||0
   const turn=actor.turn||0,land=actor.land||0,accel=actor.accel||0
   const stride=cycleLength(rig,id,0,1)*(child?.915:1)
   const phase=actor.phase??((actor.travel||0)/(stride*scale)+(id%89)*.217)
@@ -193,7 +197,7 @@ export function animateRig(rig,actor,time,scale,row,offset,gesture,grade){
     const walkRoll=motion*(.664*smooth(u,.36,.61)*(1-smooth(u,.616,.877))-
       .208*(1-smooth(u,0,.092)+smooth(u,.852,1)))
     const runRoll=.98*smooth(u,.139,.325)*(1-smooth(u,.527,.757))-.134*(1-smooth(u,0,.06)+smooth(u,.831,1))
-    const roll=walkRoll+(runRoll-walkRoll)*run
+    const roll=(walkRoll+(runRoll-walkRoll)*run)*(1-stairs)
     rollSole(ankle,rig,roll)
     const low=.052*motion*smooth(u,.56,.746)*(1-smooth(u,.751,1))
     const high=.331*smooth(u,.269,.446)*(1-smooth(u,.487,.992))+
@@ -203,7 +207,7 @@ export function animateRig(rig,actor,time,scale,row,offset,gesture,grade){
     const over=inside?smooth(board,.09,.31)*(1-smooth(board,.41,.68)):
       smooth(board,.52,.69)*(1-smooth(board,.75,.98))
     const toeLift=(.082+.023*stepTurn)*stepTurn*smooth(u,.4,.72)*(1-smooth(u,.72,1))
-    const lift=low+(high-low)*run+(.144+.013*s)*legSeat+(inside?.178:.129)*over+toeLift
+    let lift=low+(high-low)*run+(.144+.013*s)*legSeat+(inside?.178:.129)*over+toeLift
     // Bias footfall up the slope so the lower foot needn't reach a long
     // way down at heel strike. Keep the ground speed unchanged in stance.
     const walkZ=stride*(.231-u+smooth(u,.559,1))*motion
@@ -216,14 +220,24 @@ export function animateRig(rig,actor,time,scale,row,offset,gesture,grade){
     const contact=1-smooth(lift,.02,.134)
     ankle.bank=grade?atan2(sideSlope,1)*contact:0
     ankle.pitch=grade?roll-atan2(foreSlope,sqrt(1+sideSlope*sideSlope))*contact:roll
-    const z=seated?.398+.034*s+.011*sin(id):travel+cs*ankle.arc+.55*motion*gz+(.058*rest+.026*habit*idle)*s+
+    let z=seated?.398+.034*s+.011*sin(id):travel+cs*ankle.arc+.55*motion*gz+(.058*rest+.026*habit*idle)*s+
       .503*legSeat+.097*sin(tau*u)*stepTurn-(inside?0:.086*duck*(1-legSeat))
-    const x=(seated?.129:.101-.043*motion+.057*over+act.stance+.011*habit*idle)*s+
+    let x=(seated?.129:.101-.043*motion+.057*over+act.stance+.011*habit*idle)*s+
       side*.112*duck+sn*ankle.arc
+    let tread=0
+    if(stair){
+      stair.place(ankle,rig,scale,s,sn,cs)
+      x+=(ankle.stepX-x)*stairs
+      z+=(ankle.stepZ-z)*stairs
+      // The two clocks can have opposite leading feet. Transfer weight
+      // through double support rather than blending to two raised shoes.
+      lift=lift*(1-smooth(stairs,0,.5))+ankle.stepLift*smooth(stairs,.5,1)
+      tread=ankle.stepY*stairs
+    }
     hip.copy(p[i]).applyMatrix4(pose[0])
     ankle.dx=x-hip.x
     ankle.dz=z-hip.z
-    ankle.dy=hip.y-lift-ankle.height*slopeLength-clamp(gx*x+gz*z,-.124,.124)
+    ankle.dy=hip.y-lift-ankle.height*slopeLength-clamp(gx*x+gz*z,-.124,.124)-tread
     ankle.free=smooth(lift,0,.038)
     if(!seated&&!board&&!jump&&lift<.018){
       // Solve both feet before the spine. Lower the shared pelvis when a
@@ -235,11 +249,18 @@ export function animateRig(rig,actor,time,scale,row,offset,gesture,grade){
       // unfold towards the mark without tugging the torso after the shoe.
       const approach=smooth(u,.957,1)
       const load=1-smooth(u,.558-.29*run,.608-.29*run)
-      const support=1-motion*(1-max(approach,load))
+      const support=1-motion*(1-max(approach,load))*(1-stairs)
       settle=max(settle,support*(1-smooth(lift,0,.018))*(deficit*release+.012*release*(1-release)))
     }
   }
   settle=min(.122,settle)
+  if(stair){
+    // Transfer weight progressively when a stop plants the trailing
+    // shoe. The leading foot stays loaded as the other knee extends.
+    const old=stair.settle||0
+    settle=clamp(settle,old-stair.release,old+stair.release)
+    stair.settle=settle
+  }
   pose[0].elements[13]-=settle
   swivel(p,1,0,tilt*.48,-swing*.95+.086*attend+.43*act.turn,-.071*transfer-.47*bank-.06*weight-.076*balance)
   swivel(p,2,1,tilt*.52,-swing*.91+chestLag+.107*attend+.57*act.turn,-.009*transfer+.015*drift-.53*bank-.028*balance)

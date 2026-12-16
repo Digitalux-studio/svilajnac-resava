@@ -258,6 +258,15 @@ const sealed=new Set([825784735,825784736,825784737,1420757859,1455497348,153311
 const walkLink=r=>r[6]!==4||!sealed.has(r[12])
 export function mapRoute(p,goal,driving,index,cars){
  if(driving)return route(p,goal,true)
+ // Near a selected entrance, stay on the approach instead of following
+ // the street graph away from the door and back again. Use the same
+ // parked cars and capsule clearance as the long walking route.
+ const d=goal.door28
+ if(d&&index&&!inCarsija(p.x,p.z)&&hypot(p.x-d.x,p.z-d.z)<16&&
+    (p.x-d.x)*d.nx+(p.z-d.z)*d.nz>=.22){
+   const near=index.repair([p,goal],cars)
+   if(near.length>=2&&near.every((q,i)=>!i||index.clear(near[i-1],q)))return near
+ }
  const path=localPath(p,goal)||route(p,goal,false,false,walkLink)
  return index?index.repair(path,cars):path
 }

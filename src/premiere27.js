@@ -13,15 +13,16 @@ import image13_4 from '../assets/tour13-poljoprivredna.webp'
 const $=id=>document.getElementById(id)
 export function tourHeader27(home){
  $('edition27').hidden=!home
- $('tourKicker27').textContent=home?'Svilajnac   /   V27':'Svilajnac   /   Slobodna šetnja'
- $('tourTitle').textContent=home?'Iza fasada':'Deset lokacija'
+ $('tourKicker27').textContent=home?'Svilajnac   /   V28':'Svilajnac   /   Slobodna šetnja'
+ $('tourTitle').textContent=home?'Od ulice do sprata':'Deset lokacija'
  $('tourPanel').scrollTop=0
 }
 
 // The small web lobby can show the same film and photos as the 3D menu.
 // Reuse decoded thumbnails and hand controls to the engine once it starts.
-export function mountTour27({visit,explore,breach,muted}){
+export function mountTour27({visit,explore,matchWalk,breach,muted}){
  $('explore27').onclick=explore
+ $('walkMatch28').onclick=matchWalk
  $('breach27').onclick=breach
  const cards=$('tourCards')
  const photos=[image14_0,image14_1,image14_2,image14_3,image13_0,image13_1,image13_2,image13_3,image13_4,photoTop15]

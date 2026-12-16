@@ -1,3 +1,4 @@
+import {portalView28} from './portalView28.js'
 import {cityWear27} from './cityWear27.js'
 import {createPlaza18} from './plaza18.js'
 import {createBulevar18} from './bulevar18.js'
@@ -52,14 +53,15 @@ import {fitGround20} from './ground20.js'
 // and shop window cameras). Do not reuse visibility from a previous pass.
 function intersectsSector(frustum){
  const geo=this.geometry
- return frustum.intersectsSphere(geo.boundingSphere)&&frustum.intersectsBox(geo.boundingBox)
+ return frustum.intersectsSphere(geo.boundingSphere)&&frustum.intersectsBox(geo.boundingBox)&&
+   (!this.lens28.active||this.lens28.box(geo.boundingBox))
 }
 function updateStaticSector(force){
  // A complete sector is immutable. Streaming replaces the whole subtree.
  if(force||this.matrixWorldNeedsUpdate)T.Group.prototype.updateMatrixWorld.call(this,true)
 }
 export function city(scene){
- const wear=cityWear27(scene)
+ const wear=cityWear27(scene),lens28=portalView28()
  const solids=blocks(),tiles=new Map(),loaded=new Map()
  function cell(x,z){
    const key=keyAt(x,z)
@@ -231,8 +233,10 @@ export function city(scene){
    // light are shader uniforms. Static matrices only need composing once.
    root.traverse(o=>{
      if(o.matrixAutoUpdate){o.updateMatrix();o.matrixAutoUpdate=false}
-     if(o.isMesh&&o.geometry.userData.worldBounds)
+     if(o.isMesh&&o.geometry.userData.worldBounds){
+       o.lens28=lens28
        o.intersectsFrustum=intersectsSector
+     }
    })
    root.updateMatrixWorld=updateStaticSector
    return root
@@ -454,5 +458,5 @@ export function city(scene){
    }
    return !!updated
  }
- return {ready,update,stats,wear,planting,groundGroup:sg,blocks:solids,tiles,loaded,places,get pending(){return queue.length}}
+ return {ready,update,stats,wear,probe28:arch.probe28,planting,lens28,exteriors28:[sg,pg,lg,backdrop],groundGroup:sg,blocks:solids,tiles,loaded,places,get pending(){return queue.length}}
 }

@@ -12,6 +12,7 @@ export function shoulder(scene,shadow){
  scene.add(shade)
  const at=new T.Vector3(),arm=new T.Vector3(),probe=new T.Vector3(),ax=new T.Vector3()
  let last=false,dist=0,turn=0,speed=0,bank=0,zoom=0,lift=0,pan=0,steer=0
+ const eyes=new T.Vector3(),look=new T.Quaternion(),smooth=T.MathUtils.smoothstep
  const follow=(a,b,h,t)=>a+(b-a)*(1-Math.exp(-h*t))
  function hide(time){
    last=false;bank=0;shade.visible=false;body(time,null)
@@ -26,6 +27,20 @@ export function shoulder(scene,shadow){
    turn=last?turn+wrap(heading-turn)*(1-Math.exp(-dt*(speed>.38?16:7))):p.angle
    bank=follow(bank,(+!!g.held.KeyD-+!!g.held.KeyA)*Math.min(1,speed*.3),7,dt)
    if(!air){
+     // View already built the exact walking pose, including head sway.
+     // Bring the boom to that pose *before* crossing either side of a
+     // threshold. Retain collision shortening beside other buildings.
+     eyes.copy(cam.position);look.copy(cam.quaternion)
+     const eyeFov=cam.fov,walk=g.walk28,entry=walk?.focus
+     let boom=1
+     if(entry&&walk.distance<4.25){
+       const d=entry.door||entry.cut
+       const edge=entry.door||entry.cut.edge
+       const side=Math.abs((p.x-d.x)*edge.u+(p.z-d.z)*edge.v)
+       const pad=entry.cut?entry.cut.w:d.width*.5
+       boom=smooth(Math.max(walk.distance,(side-pad+.55)*1.82),.94,4.25)
+       if(walk.distance<1.45&&entry.cut)boom=0
+     }
      zoom=last?follow(zoom,+!!g.zoom,11,dt):+!!g.zoom
      pan=last?follow(pan,clamp(wrap(p.angle-steer)/Math.max(.008,dt),-2,2),6,dt):0
      steer=p.angle
@@ -49,13 +64,17 @@ export function shoulder(scene,shadow){
      cam.position.copy(at).addScaledVector(arm,dist)
      const floor=ground(cam.position.x,cam.position.z)+rise(cam.position.x,cam.position.z)
      cam.position.y=Math.max(cam.position.y+level,floor+.36)
-     alpha=dist>1.52?1:0
      const gaze=dist/range
      ax.set(p.x+cs*lean*gaze-sn*5,level+1.29+.34*g.lift+.66*lift+Math.tan(pitch)*5,p.z-sn*lean*gaze-cs*5)
      cam.lookAt(ax);cam.rotateZ((-.015*bank+.005*pan)*(1-zoom))
-     if(!alpha){cam.position.set(p.x,level+p.y,p.z);cam.rotation.set(p.pitch,p.angle,0,'YXZ')}
+     const mix=boom*smooth(dist,.61,1.97)
+     if(mix<1){
+       cam.position.lerp(eyes,1-mix)
+       cam.quaternion.slerp(look,1-mix)
+     }
+     alpha=smooth(dist*mix,.83,1.72)
      const target=g.zoom?44:58+speed*1.3
-     cam.fov=last&&dt?follow(cam.fov,target,10,dt):target
+     cam.fov=eyeFov+((last&&dt?follow(eyeFov,target,10,dt):target)-eyeFov)*mix
    }
    const outfit=g.story?.active&&g.story.profile.outfit?g.story.outfits[g.story.profile.outfit]:null
    body(time,{x:p.x,y:level+.067+g.lift,z:p.z,speed,angle:turn,alpha,lift:g.lift,look:wrap(p.angle-turn),pitch:p.pitch,outfit,swing:g.t-g.swing26})

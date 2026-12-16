@@ -68,12 +68,13 @@ export function windowLights27(mat){
  })
  let cached=-1,rt
  const sun=new T.Vector3()
- function bake(view,scene,mesh,eye){
+ function bake(view,scene,mesh,eye,restore){
    const size=view.level===2?384:256
    if(cached===mesh.geometry.id&&cachedSky===view.atmo.index&&rt?.height===size&&rt.depthTexture.version===mapVersion)return
    const windows=mesh.geometry.userData.windows
    rayA27.value.w=rayB27.value.w=0
    if(!windows.length)return
+   restore?.()
    const light=view.atmo.sunlight
    if(view.atmo.direction)sun.copy(view.atmo.direction)
    else sun.subVectors(light.position,light.target.position).normalize()

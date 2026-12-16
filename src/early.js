@@ -18,6 +18,7 @@ function prepare(){
  if(!loading&&!failed){
    loading=true
    window.removeEventListener('keydown',tourKey)
+   window.removeEventListener('keydown',cinemaKey)
    disposeTour?.()
    if(touring)showTour(false)
    window.resavaLoadCity()
@@ -29,6 +30,14 @@ function run(fn){
  action=fn
  prepare()
 }
+const studio=$('studio28')
+studio.hidden=!(window.VideoEncoder&&window.VideoFrame)
+studio.onclick=()=>run(()=>studio.click())
+function cinemaKey(e){
+ if(e.code!=='F8'||!e.shiftKey||e.repeat||loading||studio.hidden||$('theater27')?.open||!touring&&$('home').hidden)return
+ e.preventDefault();studio.click()
+}
+window.addEventListener('keydown',cinemaKey)
 const lobby=arenaLobby({
  prepare,
  solo:()=>run(()=>engine.solo()),
@@ -101,6 +110,7 @@ function tourKey(e){
 const disposeTour=mountTour27({
  visit:i=>run(()=>$('tourCards').children[i].click()),
  explore:()=>run(()=>$('explore27').click()),
+ matchWalk:()=>run(()=>$('walkMatch28').click()),
  breach:()=>run(()=>$('breach27').click()),
  muted:()=>{try{return localStorage.getItem('resava.muted')==='true'}catch{return false}}
 })

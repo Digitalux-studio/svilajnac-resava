@@ -1,3 +1,8 @@
+import {parquet28} from './floorFinish28.js'
+import {windowDress28,rackDress28} from './windowDress28.js'
+import {bead28,bar28} from './glazing28.js'
+import {stairCorners28} from './stairs28.js'
+import {stairMesh28} from './stairMesh28.js'
 import {sample14} from './resava14.js'
 import {plateau14} from './elevation.js'
 import {drape} from './drape6.js'
@@ -16,6 +21,7 @@ const {min,max,abs,hypot}=Math
 const walls=[0xe6d8c4,0xd5dfd4,0xe6dfcf,0xcbd3cd,0xe9dfc8,0xd5dbe1,0xd5d0bf]
 const wood=[0x875138,0x704931,0x9d7754,0x6b4129,0xac774a]
 const masonry=[0x813f2b,0x87472e,0xae5b38,0x894532,0x5e4234]
+const quad=[0,1,2,0,2,3]
 const cube=[0,2,3,0,3,1, 4,5,7,4,7,6, 0,4,6,0,6,2, 1,3,7,1,7,5, 0,1,5,0,5,4, 2,6,7,2,7,3]
 const euler=new T.Euler(),rot=new T.Matrix4()
 const plain={x:0,z:0,u:1,v:0,nx:0,nz:1}
@@ -24,18 +30,29 @@ const offset=(e,t,y,d)=>[e.x+e.u*t+e.nx*d,y,e.z+e.v*t+e.nz*d]
 // so a live geometry never references storage used by a later build.
 // Retain at most 1.75 MiB total, not one scratch set per building.
 let spareRoom27
+const emptyPage27=new Float32Array(0)
+function roomPage27(n){
+ // One temporary allocation per page: 12 + 4 + 16 + 24 bytes per vertex.
+ const buffer=new ArrayBuffer(56*n)
+ return {positions:new Float32Array(buffer,0,n*3),paint:new Uint8Array(buffer,n*12,n*4),
+   tone:new Float32Array(buffer,n*16,n*4),faces:new Uint32Array(buffer,n*32,n*6)}
+}
 function takeRoom27(){
  const p=spareRoom27
  spareRoom27=null
- return p||{
-  positions:new Float32Array(6144),paint:new Uint8Array(8192),
-  tone:new Float32Array(8192),faces:new Uint32Array(12288)
- }
+ return p||roomPage27(2048)
 }
 function growRoom27(a,n){
  const next=new a.constructor(n)
  next.set(a)
  return next
+}
+function radiusSq27(pos,start,end,{x,y,z},rr){
+ for(let j=start;j<end;j+=3){
+   const u=x-pos[j],v=y-pos[j+1],w=z-pos[j+2]
+   rr=max(rr,u*u+v*v+w*w)
+ }
+ return rr
 }
 // Keep the disposal listener out of the builder's closure.
 const releaseLight27=map=>()=>map.dispose()
@@ -158,29 +175,84 @@ function fitCabinet27(pos,start,end,site,riser,lo,hi){
 export function buildRoom27(plan,furnish,coarse=false){
  return assemble27(plan,furnish,coarse,false).next().value
 }
-function* assemble27(plan,furnish,coarse,slice){
+export function* assemble27(plan,furnish,coarse,slice){
+ const scratch=takeRoom27()
+ // A visitor may turn away halfway through a speculative build. A
+ // generator return must put the staging arrays back, just like success.
+ try{return yield* assembleRoom27(plan,furnish,coarse,slice,scratch)}
+ finally{if(!spareRoom27)spareRoom27=scratch}
+}
+function* assembleRoom27(plan,furnish,coarse,slice,scratch){
  const {rooms:main,item:a,cuts}=plan,{profile,seed}=main
  if(slice)yield
  let r=main,edges,loop,triangles
  const levels=profile.tops
- const windows=[],screens=[],scratch=takeRoom27()
+ const windows=[],screens=[]
  let {positions,paint,tone,faces}=scratch
- let count=0,written=0
+ let count=0,written=0,firstFace=0,firstVertex=0
+ // Close large batches only between clusters. A cabinet or a slab stays
+ // contiguous for fitting. Triangle offsets always address the final mesh.
+ const pages=[]
+ let vertexStart=0,faceStart=0
+ function seal(){
+   pages.push({positions,paint,tone,faces,vertexStart,faceStart,
+     vertices:count-vertexStart,indices:written-faceStart})
+   vertexStart=count;faceStart=written
+   positions=emptyPage27 // defer the next allocation until a vertex actually arrives
+ }
+ // Natural construction boundaries give tight bounds for furniture,
+ // landings and partitions without another pass over the finished mesh.
+ const clusters=plan.walk28?[]:null
+ const bounds=clusters&&new T.Box3()
+ // Cut long furnishings at primitive boundaries. A tray, a book or a
+ // baluster has a much smaller view through a window than the entire
+ // wall. Delay the bounds until all feet have been fitted to the floor.
+ const detailSpan=clusters&&(a.r-a.l>42||a.b-a.t>42||profile.floors>4)?972:288
+ const splits=[]
+ let baseIndex=0
+ function bound(end,limit,detail,sash28){
+   let l=Infinity,b=Infinity,n=Infinity,r=-Infinity,t=-Infinity,f=-Infinity
+   for(let j=3*(firstVertex-vertexStart);j<3*(limit-vertexStart);j+=3){
+     const x=positions[j],y=positions[j+1],z=positions[j+2]
+     l=min(l,x);b=min(b,y);n=min(n,z)
+     r=max(r,x);t=max(t,y);f=max(f,z)
+   }
+   const box=new T.Box3(new T.Vector3(l,b,n),new T.Vector3(r,t,f))
+   bounds.union(box)
+   box.expandByScalar(.044)
+   clusters.push({box,detail,sash28,start:firstFace,end})
+   firstFace=end;firstVertex=limit
+ }
+ function cluster(detail=false,sash28=null){
+   if(!clusters||written===firstFace)return
+   if(detail&&clusters.length<384){
+     for(let i=0;i<splits.length;i+=2)bound(splits[i],splits[i+1],true,null)
+   }
+   splits.length=0;baseIndex=written
+   bound(written,count,detail,sash28)
+   if(count-vertexStart>=24576||written-faceStart>=147456)seal()
+ }
  function growVertices(){
-   const n=count<32768?count*2:count*1.5
+   const used=count-vertexStart,n=used<32768?used*2:used*1.5
+   if(!used){
+     ;({positions,paint,tone,faces}=roomPage27(32768))
+     return
+   }
    positions=growRoom27(positions,3*n)
    paint=growRoom27(paint,4*n)
    tone=growRoom27(tone,4*n)
-   if(n<=32768){
+   if(!pages.length&&n<=32768){
      scratch.positions=positions;scratch.paint=paint;scratch.tone=tone
    }
  }
  function append(k,tri){
-   if(written+tri.length>faces.length){
-     faces=growRoom27(faces,max(written+tri.length,faces.length*(faces.length<196608?2:1.5)))
-     if(faces.length<=196608)scratch.faces=faces
+   const offset=written-faceStart
+   if(offset+tri.length>faces.length){
+     faces=growRoom27(faces,max(offset+tri.length,faces.length*(faces.length<196608?2:1.5)))
+     if(!pages.length&&faces.length<=196608)scratch.faces=faces
    }
-   for(let j=0;j<tri.length;j++)faces[written++]=k+tri[j]
+   for(let j=0;j<tri.length;j++)faces[offset+j]=k+tri[j]
+   written+=tri.length
  }
  // Keep the small variable-size appends in splinters27 unchanged.
  const indices={get length(){return written},push(...tri){append(0,tri)}}
@@ -192,8 +264,9 @@ function* assemble27(plan,furnish,coarse,slice){
  // Blend back to the local slab under the sill and at the ceiling.
  const frames=!plan.visit&&cuts.length&&(grade||a.key===397317276)?
    cuts.map(c=>({x:c.x,z:c.z,y:ground(c.x,c.z),r:(c.w*1.45+.52)**2})):null
- let lining=false,ceiling=0,lastX,lastZ,lastH,prevX,prevZ,prevH
+ let sillY=null,lining=false,ceiling=0,lastX,lastZ,lastH,prevX,prevZ,prevH
  function skinHeight(x,y,z){
+   if(sillY!==null)return sillY
    if(!grade&&!lining)return base
    if(x!==lastX||z!==lastZ){
      const h=x===prevX&&z===prevZ?prevH:under(x,z)
@@ -210,12 +283,23 @@ function* assemble27(plan,furnish,coarse,slice){
    return lastH+delta*max(0,min(1,min(y-loY,ceiling-y)/max(.36,abs(delta)+.08)))
  }
  const exposed=new Set(plan.visit?[plan.visit.floor]:[])
+ if(plan.walk28)for(let f=0;f<profile.floors;f++)exposed.add(f)
  for(const cut of cuts){
    for(let i=0;i<profile.floors;i++)if(cut.low<levels[i+1]&&cut.high>levels[i])exposed.add(i)
    if(cut.high>=profile.height)exposed.add(profile.floors-1)
  }
  const plates=[]
- for(const i of exposed)for(const section of plan.sections(i))plates.push({...section,i})
+ // Access only drawing data. Spreading a section also evaluates its lazy
+ // collision getter, building obstacles for every floor before first sight.
+ for(const i of exposed){
+   const sections=plan.sections(i)
+   if(slice&&i)yield
+   for(const section of sections){
+     const {rooms,going,coming,entries,windowCuts}=section
+     plates.push({i,rooms,going,coming,entries,windowCuts,walls:profile.prefab?null:section.walls})
+     if(slice)yield
+   }
+ }
  const shade=roomShade27(a.extent||a,exposed,coarse)
  if(slice)yield
  let state=seed,decor=0,loY=0,invH=1,band=-1
@@ -223,8 +307,9 @@ function* assemble27(plan,furnish,coarse,slice){
  const tint=finish27(a)?.color||0xcdbaa3
  let warm=.64,ao=1,wall,trim
  function vertex(x,y,z,c,kind,k=1){
-   if(count*3>=positions.length)growVertices()
-   const p=count*3,j=count*4
+   const local=count-vertexStart
+   if(local*3>=positions.length)growVertices()
+   const p=local*3,j=local*4
    count++
    positions[p]=x;positions[p+1]=y+(riser&&kind!==13&&kind!==16?riser.cap:skinHeight(x,y,z));positions[p+2]=z
    paint[j]=c>>16&255;paint[j+1]=c>>8&255;paint[j+2]=c&255;paint[j+3]=kind
@@ -233,15 +318,35 @@ function* assemble27(plan,furnish,coarse,slice){
  }
  function face(a,b,c,d,col,id=0){
    const k=count
-   vertex(...a,col,id);vertex(...b,col,id);vertex(...c,col,id);vertex(...d,col,id)
-   indices.push(k,k+1,k+2,k,k+2,k+3)
+   vertex(a[0],a[1],a[2],col,id);vertex(b[0],b[1],b[2],col,id)
+   vertex(c[0],c[1],c[2],col,id);vertex(d[0],d[1],d[2],col,id)
+   append(k,quad)
  }
  // Local X runs along a wall, local Z points into the room.
  function box(e,x,y,z,w,h,d,col,id=0,yaw=0,pitch=0,roll=0,shape){
    if(w<=.001||h<=.001||d<=.001)return
+   if(clusters&&written-baseIndex>=detailSpan){
+     splits.push(written,count);baseIndex=written
+   }
    const k=count
    const m=yaw||pitch||roll?rot.makeRotationFromEuler(euler.set(pitch,yaw,roll,'YXZ')).elements:null
    const mesh=shape&&roomShapes27[shape]
+   // Plain boxes account for most trim, shelves and window frames. Each
+   // upright shares its two horizontal coordinates. Keep cube index order.
+   if(!mesh&&!m&&id!==18){
+     const left=x-w*.5,right=x+w*.5,b=h*.5
+     const x0=e.x+e.u*left,z0=e.z+e.v*left,x1=e.x+e.u*right,z1=e.z+e.v*right
+     const lo=.89-.22*b/h,hi=.89+.22*b/h
+     for(let side=-1;side<=1;side+=2){
+       const q=z+side*.5*d,a=e.nx*q,c=e.nz*q
+       vertex(x0+a,y-b,z0+c,col,id,lo)
+       vertex(x1+a,y-b,z1+c,col,id,lo)
+       vertex(x0+a,y+b,z0+c,col,id,hi)
+       vertex(x1+a,y+b,z1+c,col,id,hi)
+     }
+     append(k,cube)
+     return
+   }
    const n=mesh?mesh.points.length:8
    const forward=e.u*e.nz-e.v*e.nx>0?1:-1
    for(let i=0;i<n;i++){
@@ -256,7 +361,13 @@ function* assemble27(plan,furnish,coarse,slice){
    append(k,mesh?.tri||cube)
  }
  const loops=new Map()
- function prepare(r){
+ function prepare(r,openings){
+   if(openings?.length){
+     const outer=r.edges.map(e=>new T.Vector2(e.x,e.z))
+     const holes=openings.map(s=>stairCorners28(s.well).map(([x,z])=>new T.Vector2(x,z)))
+     const tris=T.ShapeUtils.triangulateShape(outer,holes),p=outer.concat(...holes)
+     return [p,grade?slabFaces27(p,tris,grade):tris]
+   }
    if(!loops.has(r)){
      const p=r.edges.map(e=>new T.Vector2(e.x,e.z))
      const tris=T.ShapeUtils.triangulateShape(p,[])
@@ -337,6 +448,68 @@ function* assemble27(plan,furnish,coarse,slice){
      }
    }
  }
+ // A single long wall on sloping land can float above the triangulated
+ // floor. Split its plaster and mouldings on the same grade. A recessed
+ // backing closes T-junctions at the window strips and concave returns.
+ function plaster28(e,a,b,bottom,top,lo,hi){
+   const t0=bottom<=lo+.03,t1=top>=hi-.018
+   const y0=t0?min(lo-.061,bottom):bottom
+   const y1=t1?max(hi+.062,top):top
+   const n=grade?max(1,Math.ceil((b-a)/1.28)):1
+   for(let j=0;j<n;j++){
+     const u=a+(b-a)*j/n,v=a+(b-a)*(j+1)/n
+     const span=v-u,c=.5*(u+v)
+     face(offset(e,u,y0,.239),offset(e,v,y0,.239),offset(e,v,y1,.239),offset(e,u,y1,.239),wall)
+     const l=u-.012,r=v+.012,lip=grade?.031:.009
+     face(offset(e,l,y0-lip,.228),offset(e,r,y0-lip,.228),
+          offset(e,r,y1+lip,.228),offset(e,l,y1+lip,.228),wall)
+     if(t0&&top>lo+.129)box(e,c,lo+.046,.253,span+.001,.14,.033,trim,1)
+     if(t1&&bottom<hi-.087)box(e,c,hi-.037,.258,span+.001,.096,.042,0xe3d6bd)
+   }
+   for(const t of [a,b])if(t<.002||t>e.len-.002){
+     face(offset(e,t,y0,.239),offset(e,t,y0,.001),
+       offset(e,t,y1,.001),offset(e,t,y1,.239),wall)
+   }
+ }
+ // A reveal is shared by every pane in its frame. Low-detail distant
+ // geometry stays in the street batch, while a nearby visitor can see
+ // the same jamb, sill and outside light from either side of the glass.
+ function casement(w,curtain,large){
+   const e={x:w.x,z:w.z,u:w.u,v:w.v,nx:-w.nx,nz:-w.nz}
+   const span=w.width,l=-span*.5,r=span*.5,b=w.low,h=w.high,y=(h+b)*.5,ht=h-b
+   const wood=trim||0x9b7c62
+   const sash=large?0xadb5b4:0xe9e5d8
+   const d=.028
+   // Each board extends from the outer render to the painted inner leaf.
+   const a=ground(w.x,w.z)
+   sillY=a
+   for(const x of [l,r])box(e,x,y,.081,bead28*2,ht+.069,.374,sash)
+   for(const top of [b,h])box(e,0,top,.081,span-.018,bead28*2,.376,sash)
+   const step=(span-2*bead28+bar28)/w.count
+   for(let i=1;i<w.count;i++)box(e,l+bead28+i*step-bar28*.5,y,d,bar28,ht-.054,.134,sash)
+   if(!large&&span>.51&&ht>.44){
+     for(const x of [l,r])box(e,x,y,.258,.084,ht+.127,.034,wood,1)
+     box(e,0,h+.024,.259,span+.087,.063,.032,wood,1)
+     box(e,0,b-.042,.133,span+.15,.053,.413,0xc6b5a2,2)
+     box(e,r-.014,y-.103,.283,.018,.137,.039,0x635b50,3)
+     box(e,r-.014,y-.052,.304,.025,.103,.022,0xecd9b1,3)
+   }
+   if(curtain){
+     // Folded cloth in a thin strip. It catches daylight but never covers
+     // the clear middle of a window or occupies a stair approach.
+     const fabric=[0xac977e,0x8e9682,0x966e52,0x6b7c75][(seed+w.first)&3]
+     box(e,0,h+.092,.333,span+.313,.028,.032,0x6e513d,3)
+     for(const side of [-1,1]){
+       for(let i=0;i<7;i++){
+         const pt=(j,q)=>offset(e,side*(r+.115-j*.031+(q?.005:.035)),q?h+.078:b-.077+(j%3)*.013,.34+(j%2?.041:0))
+         face(pt(i,0),pt(i+1,0),pt(i+1,1),pt(i,1),i%2?fabric:0xe8d8bb,4)
+       }
+     }
+   }
+   sillY=null
+   windows.push({x:e.x,y:y+a,z:e.z,nx:w.nx,nz:w.nz,w:span,h:ht})
+   shade.window(e.x,e.z)
+ }
  function windowBack(e,c,y,span,ht){
    box(e,c,y,.275,span+.14,ht+.14,.067,0x614b3b,1)
    const index=windows.length
@@ -357,10 +530,18 @@ function* assemble27(plan,furnish,coarse,slice){
      box(e,c+sign*(span*.5+.197),y+ht*.5+.116,.369,.066,.071,.062,0x8c693c,3,0,0,0,'round')
    }
  }
- for(const {i,rooms,walls:parts} of plates){
-   if(profile.prefab)continue
+ for(const {i,rooms,walls:parts,going,coming,entries,windowCuts} of plates){
+   if(profile.prefab){
+     let batch=count
+     if(windowCuts)for(const q of windowCuts)if(!q.removed28){
+       casement(q.frame28,false,true)
+       if(slice&&count-batch>715){batch=count;yield}
+     }
+     continue
+   }
    r=rooms;edges=r.edges
-   ;[loop,triangles]=prepare(r)
+   ;[loop,triangles]=prepare(r,coming)
+   if(slice&&grade)yield
    const bottom=levels[i],lo=i?bottom+.021:bottom
    const hi=levels[i+1]-(i===profile.floors-1?.115:.152)
    loY=lo;invH=1/(hi-lo)
@@ -369,32 +550,73 @@ function* assemble27(plan,furnish,coarse,slice){
    for(const cut of cuts)if(cut.low<hi&&cut.high>lo)shade.smoke(cut.x,cut.z,cut.w)
    state=seed+i*941
    const level=usage27(profile,i)
-   const residential=['house','apartment','hotel','dorm','lobby'].includes(level)
+   const residential=parquet28(level)
    const util=['industrial','shed','pool','station'].includes(level)
    warm=.38+((seed+i*3)%11)*.073;ao=1
    wall=walls[(seed+i*11)%walls.length]
    trim=wood[(seed+i*7)%wood.length]
    slab(lo,residential?0xb0855e:util?0x948b7c:0xb5a795,residential?10:util?2:9,.94)
+   if(coming?.length||going?.length){
+     ;[loop,triangles]=prepare(r,going)
+     if(slice&&grade)yield
+   }
    slab(hi,util?0xa69f8e:0xebe4d7,residential?0:11,1)
+   if(plan.walk28){
+     for(const d of entries){
+       shade.window(d.x,d.z)
+       const e=wallEdge(d.edge),c=d.t,h=plan.doorTop,w=d.width
+       const span=w+.335
+       box(e,c,lo-.018,-.127,span,.049,.36,0x928978,2)
+       box(e,c,lo-.062,-.415,span+.092,.042,.33,0x988e7f,2)
+       box(e,c,lo-.004,-.30,span+.022,.031,.054,0xc2b6a4,2)
+       box(e,c,lo-.044,-.571,span+.105,.028,.046,0xcabeac,2)
+       box(e,c,lo+.017,.12,w,.026,.243,0x907656,3)
+       if(!cuts.some(k=>k.low<h&&hypot(k.x-d.x,k.z-d.z)<k.w+.4)){
+         for(const s of [-1,1]){
+           box(e,c+s*(w*.5+.017),(lo+h)/2,.066,.068,h-lo+.012,.45,trim,1)
+           box(e,c+s*(w*.5+.037),(lo+h)/2,.253,.118,h-lo+.081,.077,trim,1)
+           box(e,c+s*(w*.5+.074),(lo+h)/2,.298,.017,h-lo+.07,.021,0xd7bb8b,1)
+         }
+         box(e,c,h+.02,.059,w+.12,.064,.47,trim,1)
+         box(e,c,h+.031,.265,w+.19,.105,.093,trim,1)
+       }
+     }
+     cluster()
+     if(slice)yield
+     for(const s of going){
+       stairMesh28(s,({x,y,z,w,h,d,color,mat,yaw,pitch,roll})=>box(plain,x,y,z,w,h,d,color,mat,yaw,pitch,roll),coarse)
+       shade.shade27(s.well.x,s.well.z,s.well.u,s.well.v,s.well.a*2,s.well.b*2)
+       shade.lamp(s.start.x,s.start.z)
+       cluster(true)
+       if(slice)yield
+     }
+     for(const s of coming)shade.lamp(s.end.x,s.end.z)
+   }
    let batch=count
    for(let j=0;j<r.partitions.length;j++){
      const p=r.partitions[j]
-     if(!partitionGone27(plan,p,i))divider(p,lo,hi,j)
+     if(!partitionGone27(plan,p,i)){divider(p,lo,hi,j);cluster(true)}
      if(slice&&count-batch>640){batch=count;yield}
    }
-   for(const p of r.doors)if(!partitionGone27(plan,p,i))doorway(p,lo,hi)
+   for(const p of r.doors)if(!partitionGone27(plan,p,i)){
+     doorway(p,lo,hi)
+     if(slice&&count-batch>640){batch=count;yield}
+   }
    let li=0
    for(const [x,z] of r.lamps){
      shade.lamp(x,z)
      pendant27(box,plain,x,z,hi,residential,(seed+i+li++*37)>>>0,coarse)
+     if(slice&&count-batch>640){batch=count;yield}
    }
+   cluster(true)
    let mounted=0
    if(slice)yield
-   if(!coarse)for(const rack of r.racks){
-     if(!rackSafe27(rack,cuts,lo,hi)||hi-lo<2.34)continue
+   if(!coarse)for(const original of r.racks){
+     if(!rackSafe27(original,cuts,lo,hi)||hi-lo<2.34)continue
+     const mount=rackDress28(original,windowCuts,lo,hi,util||!r.slots.length)
+     if(!mount)continue
+     const {rack,tall,y}=mount
      const w=rack.width,k=mounted+seed+i
-     const tall=util||!r.slots.length
-     const y=hi-min(tall?.605:.348,max(.251,hi-lo-2.054))
      const c=util?0x625344:trim
      if(tall){
        box(rack,0,y,.125,w,.047,.273,c,1)
@@ -411,16 +633,18 @@ function* assemble27(plan,furnish,coarse,slice){
        box(rack,0,y-.04,.119,w*.38,.049,.011,0x555660,3)
      }
      decor++
+     cluster(true)
      if(++mounted===(tall?2:1))break
    }
    for(const s of r.islands)if(islandSafe27(s,cuts,lo,hi)){
      if(grade)riser=riser27(grade,s,.966,.616,0,lo,face,residential&&!coarse?.018:0)
      island27(box,shade,s,level,lo,residential,coarse,seed+i*347,trim)
      riser=undefined
+     cluster(true)
      decor++
      if(slice)yield
    }
-   const glazing=coarse?null:glazing27(r,i,lo,hi,cuts)
+   const glazing=coarse?null:r.glazing28||glazing27(r,i,lo,hi,cuts)
    for(const site of r.sites){
      if(slice&&count-batch>640){batch=count;yield}
      if(!occupied27(site,cuts,lo,hi))continue
@@ -436,45 +660,65 @@ function* assemble27(plan,furnish,coarse,slice){
      const col=wood[(seed+site.index)%wood.length]
      ao=.97
      const put=(x,y,z,w,h,d,c,id,yaw,pitch,roll,shape)=>{
-       if(plan.visit&&kind==='tv'&&id===5&&w>.65&&h>.5){
+       if((plan.visit||plan.walk28)&&kind==='tv'&&id===5&&w>.65&&h>.5){
          const [X,Y,Z]=offset(site,x*s,lo+y*s,(z+d*.5)*s)
-         screens.push({x:X,y:Y+base,z:Z,nx:site.nx,nz:site.nz,width:w*s})
+         screens.push({floor:i,x:X,y:Y+(plan.walk28?under(X,Z):base),z:Z,nx:site.nx,nz:site.nz,width:w*s})
          id=18
        }
        box(site,x*s,lo+y*s,z*s+(riser?.shift||0),w*s,h*s,d*s,c,id,yaw,pitch,roll,shape)
      }
      shade.shade27(site.x+site.nx*.474*s,site.z+site.nz*.474*s,site.u,site.v,2.06*s,.9*s)
      const glass=glazing?.sites.has(site)
-     if(furnish&&!coarse)furnish(kind,seed+17*i+103*site.index,put,!glass,(site.fromWall?.096:.0345)/s)
+     const dress=windowDress28(site,windowCuts,lo,s)
+     if(furnish&&!coarse)furnish(kind,seed+17*i+103*site.index,put,!glass,(site.fromWall?.096:.0345)/s,dress)
      else{
        const tall=['bookcase','wardrobe','shop','workshop'].includes(kind)
-       const height=tall?1.82:.71
+       const height=tall?Math.min(1.82,dress?.sill??1.82):.71
        put(0,height*.5,.34,2.03,height,.62,col,1)
        put(0,height,.34,2.11,.072,.69,0xcdb799,2)
        for(const x of [-.56,.56])put(x,height*.51,.668,.824,height*.79,.04,0xa38968,1)
      }
-     if(riser&&2.56*s+riser.lift+.034>hi-lo)fitCabinet27(positions,first,count,site,riser,lo,hi)
+     if(riser&&2.56*s+riser.lift+.034>hi-lo)fitCabinet27(positions,first-vertexStart,count-vertexStart,site,riser,lo,hi)
      riser=undefined
-     if(glass)
+     cluster(true)
+     if(glass&&!plan.walk28)
        windowBack({...site,x:site.x-site.nx*.335,z:site.z-site.nz*.335},0,lo+1.684,1.21*s,1.178)
+     cluster()
      decor++
    }
    ao=1
-   if(glazing?.bay)windowBack(glazing.bay,0,lo+1.59,1.21,1.13)
+   if(windowCuts){
+     let clothed=0
+     const large=windowCuts.length>30||level==='industrial'||level==='school'
+     for(const q of windowCuts){
+       if(q.removed28)continue
+       const w=q.frame28
+       const fabric=residential&&w.width>.92&&w.high<=hi-.1&&clothed<3&&
+         (glazing?.bay&&hypot(w.x-glazing.bay.x,w.z-glazing.bay.z)<1.18||w.first%3===0)
+       if(fabric)clothed++
+       casement(w,fabric,large)
+       cluster(false,w)
+       if(slice&&count-batch>715){batch=count;yield}
+     }
+   }else if(glazing?.bay)windowBack(glazing.bay,0,lo+1.59,1.21,1.13)
    // Each storey has a solid coloured inner leaf. Its openings follow the
    // clipped outer face exactly, even around a concave return or a corner.
    lining=!!frames;ceiling=hi
    for(const w of parts){
+     if(slice&&count-batch>640){batch=count;yield}
      const y0=max(w.base,lo-.018),y1=min(w.top,hi+.019)
      if(y1-y0<.002)continue
      const e=wallEdge(w.edge),u=w.from,v=w.to
-     face(offset(e,u,y0,.239),offset(e,v,y0,.239),offset(e,v,y1,.239),offset(e,u,y1,.239),wall)
      if(y0<=lo+.03&&y1>lo+.129)shade.shadow(e,u,v,.42,.24,181)
+     if(plan.walk28){plaster28(e,u,v,y0,y1,lo,hi);continue}
+     face(offset(e,u,y0,.239),offset(e,v,y0,.239),offset(e,v,y1,.239),offset(e,u,y1,.239),wall)
      if(y0<=lo+.03&&y1>lo+.129)box(e,(u+v)*.5,lo+.057,.253,v-u,.115,.033,trim,1)
      if(y1>=hi-.01&&y0<hi-.087)box(e,(u+v)*.5,hi-.042,.258,v-u,.083,.042,0xe3d6bd)
    }
    lining=false
+   cluster()
    if(!coarse&&cuts.length)splinters27(plan,r,i,lo,hi,residential,vertex,indices,count)
+   cluster()
    if(slice)yield
  }
  // Exposed header and staggered stretcher courses. Mortar, chipped plaster,
@@ -483,9 +727,15 @@ function* assemble27(plan,furnish,coarse,slice){
    band=Array.from(exposed).indexOf(i)
    loY=levels[i];invH=1/(levels[i+1]-loY)
    lining=!!frames;ceiling=levels[i+1]-(i===profile.floors-1?.115:.152)
+   // The inner wall already combines damage and street doors. Use those
+   // same openings for the masonry so a torn edge cannot fill a doorway.
+   const doors=!i&&plan.walk28&&cuts.length&&plan.apertures28.slice(cuts.length)
    for(const cut of cuts)for(const ext of rooms.edges){
      if(slice)yield
      const e=wallEdge(ext)
+     const gaps=doors&&doors.map(d=>gap27(e,d.rows[0])).filter(Boolean)
+     const overDoor=(a,b,y,pad)=>gaps&&y<plan.doorTop&&
+       gaps.some(([l,h])=>min(a,b)<h+pad&&max(a,b)>l-pad)
      let previous
      for(const row of cut.rows){
        const gap=gap27(e,row)
@@ -497,6 +747,9 @@ function* assemble27(plan,furnish,coarse,slice){
        for(const side of [-1,1]){
          const x=side<0?u:v
          if(x<.025||x>e.len-.025)continue
+         // Include the connector to the previous row and the longest
+         // exposed brick or tie, not just the nominal rim of the cut.
+         if(overDoor(x,previous?.[side<0?0:1]??x,bottom-.23,.44))continue
          if(cuts.length>1&&cuts.some(c=>c!==cut&&c.rows.some(q=>{
            if(q.top<bottom||q.base>top)return false
            const p=gap27(e,q);return p&&p[0]+.04<x&&p[1]-.04>x
@@ -518,8 +771,8 @@ function* assemble27(plan,furnish,coarse,slice){
          if(!coarse&&random()>.78)box(e,x-side*.117,y,.07,.458,.018,.018,0x50362a,3,(random()-.5)*.53,.009,(random()-.5)*.41)
        }
        if(!previous&&bottom<=.12)box(e,(u+v)*.5,.039,.128,v-u+.029,.122,.276,0x66513e,2)
-       if(!previous&&bottom>.12&&row===cut.rows[0])box(e,(u+v)*.5,bottom,.121,v-u+.07,.076,.336,0x745a46,2)
-       if(row===cut.rows.at(-1)||top>=profile.height-.01){
+       if(!previous&&bottom>.12&&row===cut.rows[0]&&!overDoor(u,v,bottom-.1,.05))box(e,(u+v)*.5,bottom,.121,v-u+.07,.076,.336,0x745a46,2)
+       if((row===cut.rows.at(-1)||top>=profile.height-.01)&&!overDoor(u,v,top-.51,.12)){
          box(e,(u+v)*.5,top,.109,v-u+.081,.138,.369,0x6d5b4e,2)
          if(!coarse){
            const len=min(.88,(v-u)*.76)
@@ -535,20 +788,51 @@ function* assemble27(plan,furnish,coarse,slice){
      }
    }
  }
+ cluster()
  if(slice)yield
  const g=new T.BufferGeometry()
- g.setAttribute('position',new T.Float32BufferAttribute(positions.subarray(0,count*3),3))
- g.setAttribute('paint27',new T.Uint8BufferAttribute(paint.subarray(0,count*4),4,true))
- g.setAttribute('tone27',new T.Float32BufferAttribute(tone.subarray(0,count*4),4))
+ if(count>vertexStart)seal()
  // Match Three's primitive-restart rule, including the 65535 boundary.
  let Index=T.Uint16BufferAttribute
- if(count>65535)for(let i=written-1;i>=0;i--)if(faces[i]>=65535){Index=T.Uint32BufferAttribute;break}
- g.setIndex(new Index(faces.subarray(0,written),1))
- if(!spareRoom27)spareRoom27=scratch
- g.computeBoundingSphere()
+ if(count>65535){
+   search:for(let p=pages.length-1;p>=0;p--){
+     const {faces,indices}=pages[p]
+     for(let j=indices-1;j>=0;j--)if(faces[j]>=65535){Index=T.Uint32BufferAttribute;break search}
+   }
+ }
+ const xyz=new T.Float32BufferAttribute(count*3,3),color=new T.Uint8BufferAttribute(count*4,4,true)
+ if(slice&&count>32768)yield
+ const light=new T.Float32BufferAttribute(count*4,4),index=new Index(written,1)
+ if(slice&&count>32768)yield
+ for(const p of pages){
+   xyz.array.set(p.positions.subarray(0,p.vertices*3),p.vertexStart*3)
+   color.array.set(p.paint.subarray(0,p.vertices*4),p.vertexStart*4)
+   if(slice&&p.vertices>8192)yield
+   light.array.set(p.tone.subarray(0,p.vertices*4),p.vertexStart*4)
+   if(slice&&p.vertices>8192)yield
+   index.array.set(p.faces.subarray(0,p.indices),p.faceStart)
+   if(slice&&p.indices>49152)yield
+ }
+ g.setAttribute('position',xyz)
+ g.setAttribute('paint27',color)
+ g.setAttribute('tone27',light)
+ g.setIndex(index)
+ if(clusters&&!bounds.isEmpty()){
+   // The unpadded cluster bounds already cover each final position. Match
+   // Three's exact center and furthest vertex without reading it twice.
+   const sphere=g.boundingSphere=new T.Sphere()
+   bounds.getCenter(sphere.center)
+   let rr=0
+   for(let start=0;start<count*3;start+=49152){
+     if(slice&&start)yield
+     rr=radiusSq27(xyz.array,start,min(count*3,start+49152),sphere.center,rr)
+   }
+   sphere.radius=Math.sqrt(rr)
+ }else g.computeBoundingSphere()
  const long=main.edges.reduce((p,q)=>p.len>q.len?p:q)
  g.userData.shade={map:shade.map,bounds:shade.bounds,grid:new T.Vector3(long.u,long.v,shade.n)}
  g.addEventListener('dispose',releaseLight27(shade.map))
+ if(clusters)g.userData.clusters28=clusters
  g.userData.windows=windows
  g.userData.screens=screens
  g.userData.wings=plates.length;g.userData.furnished=decor;g.userData.storeys=Array.from(exposed)

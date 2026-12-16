@@ -82,7 +82,7 @@ export function usage27(profile,f){
 }
 export function contents27(plan,i,level){
  let type=usage27(plan.profile,level)
- const site=plan.sites[i]
+ const site=(plan.catalog28||plan.sites)[i]
  if(type==='shop'&&site&&plan.profile.stores?.length){
    let d=Infinity,kind
    for(const shop of plan.profile.stores){

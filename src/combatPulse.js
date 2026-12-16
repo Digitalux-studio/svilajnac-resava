@@ -17,7 +17,7 @@ const {cos,sin,hypot,min,max}=Math
 export function aimRay(g,s,online){
  const p=g.p,camera=s.aim?.car===g.driving?s.aim:null
  const lift=online&&s.structures?.layoutRevision?s.structures.lift(p.x,p.z):0
- const o=online?(lift?{x:p.x,y:p.y+lift,z:p.z}:p):camera?.o||p
+ const o=online||g.walk28?.inside?(lift?{x:p.x,y:p.y+lift,z:p.z}:p):camera?.o||p
  const d=camera?.d||{x:-sin(p.angle)*cos(p.pitch),y:sin(p.pitch),z:-cos(p.angle)*cos(p.pitch)}
  const touch=g.touchAim??(s.touch??=!!globalThis.matchMedia?.('(pointer:coarse)').matches)
  s.assist=false
@@ -40,7 +40,7 @@ export function aimRay(g,s,online){
      const rank=offset+l*.002
      if(rank>=score)continue
      const aim={x:x/l,y:y/l,z:z/l}
-     if(g.ray(o,aim,l,ignore)<l-(v.vehicle?2.9:.16))continue
+     if((g.sight28||g.ray).call(g,o,aim,l,ignore)<l-(v.vehicle?2.9:.16))continue
      score=rank;corrected=aim;s.assist=true
    }
  }

@@ -5,7 +5,7 @@
 import {tip27,restore27,buckle27} from './fracture27.js'
 import {interiorDisplay27} from './roomShell27.js'
 import {furnish27} from './roomProps27.js'
-import {cutMesh27} from './cutMesh27.js'
+import {cutMesh27,prepareCut28} from './cutMesh27.js'
 import {parkedKey} from './cityIndex27.js'
 import {repaintDamage12} from './damageView12.js'
 const singles={mary:'mary',stevan:'stevan',dome:'dome',prestige:'prestige',church:'church',museum:'museum',town:'town',
@@ -58,7 +58,69 @@ function restore(part){
 }
 export function cityWear27(scene){
  const bindings=new Map(),modified=new Set(),moving=new Map()
- const openings=new Set(),activeRooms=new Map(),born=new WeakMap()
+ const openings=new Set(),activeRooms=new Map(),born=new WeakMap(),walkParts=new Set()
+ // Prepare off-screen triangle replacements while the visitor is still
+ // on the street. A job belongs to the exact live tile and opening set.
+ // Nothing in the source batch is changed before the whole lot is ready.
+ const preparing=new Set()
+ let epoch=0
+ const previewStats={slices:0,activated:0,canceled:0}
+ function forget(part){
+   const q=part.pending28
+   if(!q)return
+   q.it?.return()
+   q.result?.dispose()
+   preparing.delete(part);part.pending28=null;previewStats.canceled++
+ }
+ function ensureIndex(){
+   if(indexed)return
+   indexed=linking=true;scene.traverse(track);linking=false
+ }
+ function advance(part,visit,until){
+   let q=part.pending28
+   if(q&&q.face!==visit){forget(part);q=null}
+   if(!q){
+     part.pending28=q={it:prepareCut28(part,visit),face:visit,result:null}
+     preparing.add(part)
+   }
+   q.epoch=epoch
+   if(!q.it)return true
+   do{
+     const {value,done}=q.it.next()
+     if(done){q.result=value;q.it=null;return true}
+     previewStats.slices++
+   }while(until===Infinity||performance.now()<until)
+   return false
+ }
+ function warm28(visit,budget){
+   ensureIndex()
+   const list=bindings.get(visit.item.key)
+   if(!list)return true
+   const until=budget===Infinity?Infinity:performance.now()+budget
+   for(const part of list){
+     // A destructible surface may temporarily have a different mask.
+     // Leave its hand-off to the same-frame restoration below.
+     if(walkParts.has(part)||part.cut||part.plan)continue
+     if(!advance(part,visit,until))return false
+   }
+   return true
+ }
+ function install(part,visit){
+   if(part.pending28?.face!==visit){
+     forget(part)
+     return cutMesh27(part,visit)
+   }
+   advance(part,visit,Infinity)
+   const patch=part.pending28.result
+   preparing.delete(part);part.pending28=null
+   if(patch)patch.activate()
+   previewStats.activated++
+   return patch
+ }
+ function unmask28(part){
+   part.entrance28?.dispose()
+   part.entrance28=part.owner28=null;walkParts.delete(part)
+ }
  let time=0
  let rooms
  function prime(){rooms??=interiorDisplay27(scene,furnish27)}
@@ -79,6 +141,7 @@ export function cityWear27(scene){
    }
  }
  function apply(part,a,f){
+   if(part.pending28)forget(part)
    const health=state.hp[a.id]
    if(part.start==null&&a.kind===2&&health>0){
      const amount=1-health*.01
@@ -114,6 +177,8 @@ export function cityWear27(scene){
    const links=byNode.get(node)
    if(!links)return
    for(const part of links){
+     if(part.pending28)forget(part)
+     if(walkParts.has(part))unmask28(part)
      part.cut?.dispose();part.cut=part.plan=null;openings.delete(part)
      modified.delete(part)
      const set=bindings.get(part.key)
@@ -127,10 +192,36 @@ export function cityWear27(scene){
    if(key!=null)place.model.userData.owner27=key
  }
  function car(node,seed){node.userData.owner27=parkedKey(seed)}
- function update(g,dt,shards){
+ function clip28(visit){
+   let changed=false
+   const list=bindings.get(visit.item.key)
+   if(list)for(const part of list){
+     if(walkParts.has(part)){part.entrance28?.lod();continue}
+     part.cut?.dispose();part.cut=null;part.attempted=false
+     part.entrance28=install(part,visit)
+     part.owner28=visit
+     walkParts.add(part);changed=true
+   }
+   return changed
+ }
+ function update(g,dt,shards,visit=null,visitors=null){
    const next=g.disaster?.structures||null
-   if(!next&&!state)return false
+   if(preparing.size)for(const part of preparing){
+     // A pristine lot is identical before and after joining a match.
+     // Changes in the new room are invalidated separately by apply().
+     if(part.pending28.epoch!==epoch||next!==state&&modified.has(part))forget(part)
+   }
+   epoch++
+   if(!next&&!state&&!visit&&!visitors?.size&&!walkParts.size)return false
    let refresh=false
+   // A remote entrance can become the viewer's own. Keep its exact
+   // facade patch alive through this hand-off and across other arrivals.
+   for(const part of walkParts){
+     const face=part.owner28
+     if(face!==visit&&visitors?.get(face.item.id)!==face){
+       unmask28(part);refresh=true
+     }
+   }
    time+=Math.max(0,dt||0)
    const newRoom=next!==state
    if(newRoom){
@@ -139,7 +230,7 @@ export function cityWear27(scene){
      if(modified.size)refresh=true
      modified.clear();moving.clear();openings.clear();state=next;revision=stamp=0
    }
-   if(state&&!indexed){indexed=linking=true;scene.traverse(track);linking=false}
+   if(state||visit||visitors?.size)ensureIndex()
    if(state&&state.revision!==revision){
      stamp=state.changesAfter(stamp,id=>{
        const a=state.items[id],list=bindings.get(a.key)
@@ -178,8 +269,14 @@ export function cityWear27(scene){
    }
    // Cut all material layers of a parcel together, including original
    // signs and glass. Keep distant lots on the cheaper shaded LOD.
+   // A walkable facade combines existing breaks and doors in one clip.
+   // Restore the original indices before every new cut, including LOD
+   // replacements streaming in after the visitor entered the room.
+   if(visit&&clip28(visit))refresh=true
+   if(visitors?.size)for(const other of visitors.values())if(clip28(other))refresh=true
    let processing
    for(const part of openings){
+     if(walkParts.has(part))continue
      const {point:p,earlier:q}=part.plan
      const d=min((g.p.x-p.x)**2+(g.p.z-p.z)**2,q?(g.p.x-q.x)**2+(g.p.z-q.z)**2:Infinity)
      if(d>159**2&&part.attempted){
@@ -199,5 +296,5 @@ export function cityWear27(scene){
    if(refresh)scene.userData.filmChanged=true
    return refresh
  }
- return {track,detach,staticPlace,car,update,bindings,moving,modified,prime,get rooms(){return rooms},get active(){return indexed}}
+ return {track,detach,staticPlace,car,update,bindings,moving,modified,prime,warm28,previewStats,get preparing(){return preparing.size},get rooms(){return rooms},get active(){return indexed}}
 }

@@ -129,3 +129,10 @@
  #hud #tach{width:9em}
  #hud #notice{top:calc(var(--t21) + var(--radar21) + 8px)}
 }
+/* The same movement stick remains captured across a doorstep. Keep the
+   Disaster controls and the light/TV in distinct cells. */
+#hud[data-floor28]:not([data-floor28=""]) #pads [data-key=KeyF],
+#hud[data-floor28]:not([data-floor28=""]) #pads [data-key=KeyB],
+#hud[data-floor28]:not([data-floor28=""]):not(.battle) #pads [data-key=KeyV]{display:none}
+#hud[data-floor28]:not([data-floor28=""]) #touch #pads [data-key=light27]:not([hidden]){grid-area:2/3;color:#ffdd92}
+#hud[data-floor28]:not([data-floor28=""]) #touch #pads #tv27:not([hidden]){grid-area:1/3;color:#9dffed;border-color:#9dffed}

@@ -28,7 +28,7 @@ export function orion27(city,candidates,affect,burst){
    // Damage nearby facades only where their nearest face is exposed to
    // the same wave. Resolve all contacts before changing the shared layout.
    const hits=[]
-   if(structure)hits.push([{item:structure.item,point:orb},1])
+   if(structure)hits.push([{item:structure.item,point:orb,pane28:structure.pane28},1])
    city.within(x,z,radius,a=>{
      if(a===structure?.item||y>a.h+radius)return
      let px=0,pz=0,near=radius*radius
