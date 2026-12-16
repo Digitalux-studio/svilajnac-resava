@@ -1,4 +1,4 @@
-# Svilajnac · Operacija Resava · V27
+# Svilajnac · Operacija Resava · V28
 
 **[Iza fasada · Trejler i obilazak](https://svilajnac-resava.vercel.app/#v27)**
 
@@ -6,15 +6,25 @@ Pogledaj minut igre, istraži dve etaže kuće u Vračarskoj ili isprobaj proboj
 
 **[Pokreni igru](https://svilajnac-resava.vercel.app/)** · [Šetnja](https://svilajnac-resava.vercel.app/#setnja) · [Vožnja](https://svilajnac-resava.vercel.app/#voznja) · [Priča](https://svilajnac-resava.vercel.app/#prica) · [Druga smena](https://svilajnac-resava.vercel.app/#smena) · [Disaster solo](https://svilajnac-resava.vercel.app/#disaster) · [Lobi](https://svilajnac-resava.vercel.app/#soba=)
 
-V27 možeš igrati direktno u pregledaču ili instalirati sa sajta. Jedan metar u igri odgovara jednom metru na karti. Deo fasada i dvorišta je procenjen. [Pregled grada](GRAD27.md) sadrži izvore reljefa, ulice, kadrove i poznata odstupanja.
+V28 radi u pregledaču i kao instalirana veb aplikacija. Verziju koju si pokrenuo vidiš na početnom ekranu. Jedan metar u igri odgovara jednom metru na karti. Deo fasada i dvorišta je procenjen. [Pregled grada](GRAD27.md) sadrži izvore reljefa, ulice, kadrove i poznata odstupanja.
 
-### Jedna kuća, dva načina igre
+### Od ulice do sprata
 
-1. [Uđi u kuću u Vračarskoj](https://svilajnac-resava.vercel.app/#enterijer). Obiđi sobe, pritisni **E** za sprat, **L** za svetlo i **T** za program na televizoru. **F** te vraća na ulicu. Na telefonu koristi dugmad uz levu ivicu.
-2. [Pogledaj tu istu kuću u režimu Disaster](https://svilajnac-resava.vercel.app/#proboj). Klik ili **Q** šalje impuls. Kad se prašina slegne, kroz dovoljno širok otvor u prizemlju možeš da prođeš. Na spratu se vidi presek prostorije. Drugi otvor može ostati na drugom mestu, zajedno sa prvim.
-3. U [slobodnoj šetnji](https://svilajnac-resava.vercel.app/#setnja) okreni se ka obližnjoj fasadi i pritisni **E**. U objektu sa više krila ili spratova isti taster menja deo zgrade, a u jednom prostoru pali svetlo. Lokali sa osobljem imaju poseban obilazak i razgovore.
+U meniju **Obilazak** izaberi **Do sprata** za šetnju ili **U kući** za Disaster. U oba slučaja počinješ napolju u Vračarskoj. Isti prolaz postoji i kod drugih kuća. Izađi iz auta ako voziš.
 
-Raspored u 9.218 zatvorenih objekata nastaje iz osnove zgrade, namene, visine i sprata. Sobe su izmišljene za igru. Kroz neoštećena stakla vidi se pojednostavljena dubina. Pumpa ima posebno modelovanu prodavnicu sa ulazom sa ulice. Otvorena pijaca, tribine, nadstrešnica i ulazni portal nemaju stanove.
+Za drugu lokaciju u šetnji uvećaj mapu i izaberi obris kuće, čak i ako nema kućni broj. Obris postaje žut, a ulaz svetlozelen. **Ruta** vodi do prilaza. **Do ulaza** te postavlja napolje, licem prema vratima.
+
+1. Priđi vratima. Otvoriće se sama. Nastavi pravo kroz hodnik do stepenica. Uđi u krak koji vodi nagore i prati ogradu na podestu. Za povratak siđi niz stepenice i izađi kroz ulaz. U prizemlju je izlaz označen zelenom bojom na maloj mapi.
+2. Na računaru hodaš pomoću **W A S D**, a pogled okrećeš mišem ili strelicama. Na telefonu drži desnu palicu napred duž stepenica. Pomoć pri skretanju prati zavoj sve dok držiš smer. Otpusti palicu da staneš ili promeni smer da upravljaš ručno.
+3. **L** menja svetlo, **T** upravlja televizorom na tvojoj etaži ako ga ima. Na telefonu koristi dugmad uz levu ivicu. Lokali sa osobljem zadržavaju poseban razgovor i obilazak preko **E**.
+
+Raspored u 9.218 objekata osmišljen je za igru na osnovu njihovog oblika i namene. Sve etaže povezane su u istoj 3D sceni. Dok hodaš, igra priprema objekat kom prilaziš. Pumpa ima zasebno modelovanu prodavnicu. Otvorena pijaca, tribine, nadstrešnica i ulazni portal nemaju stanove.
+
+U režimu **Disaster** svaki prozor ima zasebna stakla. U Vračarskoj 14 popni se na prvi sprat i pogledaj kroz dvokrilni prozor kod zelene fotelje. Prvi pogodak razbija samo pogođeno okno. Sledeći prolazi kroz taj otvor ka ulici ili iz ulice u sobu. Susedno okno, prečka i zid ostaju na mestu. Krhotine kratko padaju, a oštre ivice ostaju na ramu. Stanje se deli sa ostalim igračima do kraja partije.
+
+U priči **Tuđi dug** možeš da sačuvaš položaj i na spratu ili stepenicama. Ako je mesto u međuvremenu postalo nedostupno, igra prvo traži slobodno mesto kod ulaza iste kuće.
+
+Za probu na lokalnoj kopiji ili serveru sa V28 dodaj na kraj adrese `#v28` ili `#disaster-ulaz`. Dodavanjem `#ulaz=397685200` možeš zadati i identifikator druge zgrade. Za partiju sa drugim igračima svi, uključujući server, treba da koriste V28. Posle ažuriranja zatvori stare kartice ili instaliranu igru i otvori je ponovo.
 
 ### Tuđi dug
 
@@ -113,6 +123,20 @@ npm run build
 Pokreni lokalni HTTP server iz foldera `public`, na primer pomoću `python -m http.server 8080 --bind 127.0.0.1 --directory public` iz korena projekta. Otvori [lokalnu igru](http://127.0.0.1:8080/). Za instalaciju na telefonu koristi javni HTTPS link iznad.
 
 Za samostalni HTML koji se pokreće dvoklikom koristi `node build.cjs --standalone` i otvori `public/standalone.html`. To izdanje radi bez servera. Komanda `npm test` proverava veb izdanje, manifest, spisak fajlova za čuvanje, komande i oznake izvora.
+
+### Provere kuća i prozora
+
+`npm run test:rooms` proverava ulaze, spratove, staklo i mrežne partije. `npm run test:routes` prolazi kroz priču, a `npm run check:city` ponovo izračunava i poredi podatke o ulazima, stepeništima i oknima sa datotekama u projektu. Za potpun prolaz kroz grad pokreni sledeće komande u novom PowerShell prozoru iz korena projekta.
+
+```powershell
+$env:ALL_ROOMS28='1'
+$env:ALL_STAIRS28='1'
+$env:ALL_POSES28='1'
+$env:ALL_WINDOWS28='1'
+npm.cmd run test:rooms
+```
+
+Ako proveravaš izmene i na serveru, opcija `ARENA_STALL=1` uz `npm test` dodaje proveru povratka posle privremenog zastoja.
 
 ## Automatska objava
 

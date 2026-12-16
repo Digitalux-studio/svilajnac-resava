@@ -1,4 +1,4 @@
-# Svilajnac u igri V27
+# Svilajnac u igri V28
 
 U igri se može obići **137 imenovanih ulica** i istražiti **9 218 zamišljenih enterijera**. Položaji puteva, obrisi mnogih zgrada i oblik doline potiču iz geografskih podataka. Izgled fasada je delom procenjen. Prostorije, vrata i nameštaj osmišljeni su za igru i ne prikazuju unutrašnjost stvarnih privatnih objekata.
 
@@ -113,19 +113,23 @@ U igri [put](https://www.openstreetmap.org/way/146454581) i [kolosek](https://ww
 
 ### Šta se može obići
 
-U režimu **Slobodna šetnja** priđi peške vidljivoj fasadi na manje od 4,7 m i okreni se ka njoj. Kada se pojavi ponuda za obilazak, pritisni **E** ili dodirni **Uđi**. Kod lokala ponuda može biti u prikazu izloga. Tokom obilaska **E** vodi na sledeću stanicu, a u zgradi sa samo jednom stanicom upravlja svetlom. **F** vraća igrača napolje. [Obilazak](src/roomGallery27.js) se pokreće van aktivnih zadataka.
+U **Slobodnoj šetnji** i režimu **Disaster** priđi vratima peške i nastavi napred dok se otvaraju. Na sprat se ide [stepenicama](src/stairMesh28.js). Zgrada, ulica i igrač ostaju u istoj sceni. Promena etaže ne zahteva mrežni zahtev ili otvaranje menija. U lokalima sa osobljem ostaju posebni razgovori i interakcije. U [uputstvu](README.md#od-ulice-do-sprata) su komande za računar i telefon.
 
 | Obuhvat modela | Broj | Šta obuhvata |
 | --- | ---: | --- |
 | Građevinski objekti u [igri](src/cityIndex27.js) | 9 223 | 9 215 osnova registra i 8 zasebno postavljenih objekata |
 | Otvoreni objekti | 4 | Pijaca, tribine, nadstrešnica i kapija |
 | Zatvoreni objekti | 9 219 | Svi preostali objekti, uključujući već opremljen NIS `1082292215` |
-| Zamišljeni enterijeri za obilazak | 9 218 | Zatvorene zgrade osim NIS-a |
-| Etaže u obilasku | 11 904 | Prizemlja i viši spratovi |
+| Zamišljeni prohodni enterijeri | 9 218 | Zatvorene zgrade osim NIS-a |
+| Etaže | 11 904 | Prizemlja i viši spratovi |
 | Osnove po etažama | 11 910 | Svaka etaža bez podele ili pojedinačno krilo |
-| Stanice obilaska | 11 913 | Po jedna za svaku osnovu i tri dodatne za uske spojeve |
+| [Ulazi](src/entrances28.js) | 9 222 | Glavni i dodatni prolazi u zamišljenim enterijerima |
+| Zgrade na više nivoa | 2 512 | Imaju najmanje jedan sprat iznad prizemlja |
+| [Stepeništa](src/stairs28.js) | 2 693 | Veze između etaža, uključujući zasebna krila |
 
-Na dva tlocrta delovi zgrade povezani su izrazito uskim spojem. U modelu `-6652` razmak između uglova osnove iznosi 0,408 m u prizemlju i na prvom spratu. U prizemnom modelu `-6777` iznosi 0,591 m. To su razmaci pre dodavanja debljine zidova. Pošto igrači ne mogu da prođu kroz te spojeve, [obilazak](src/roomTour27.js) nudi zasebnu stanicu sa druge strane svakog od njih. Tako oba dela ostaju dostupna uz očuvan oblik fasade.
+Na dva tlocrta delovi zgrade povezani su izrazito uskim spojem. U modelu `-6652` razmak između uglova osnove iznosi 0,408 m u prizemlju i na prvom spratu. U prizemnom modelu `-6777` iznosi 0,591 m. Obe kuće imaju po dva ulaza, a prva ima stepenište u svakom delu. Još dva objekta imaju dodatna vrata prema dvorištu.
+
+Uvećana mapa u šetnji povezuje obris zgrade sa [ulazom](src/doorView28.js). Odabir ne zahteva kućni broj. Kada postoji više ulaza, igra bira onaj bliži izabranoj tački. Ako se na istom mestu preklapaju različite zgrade, obična oznaka na mapi ostaje bez automatskog izbora zgrade. U pretrazi se 3.637 adresa može povezati sa zgradom po identifikatoru ili položaju. Oznaka adrese zadržava izvorne koordinate, a pešačka ruta do kuće vodi pred ulaz.
 
 ### Kako nastaju prostorije
 
@@ -133,13 +137,31 @@ Na dva tlocrta delovi zgrade povezani su izrazito uskim spojem. U modelu `-6652`
 
 Kod osam zgrada [pravila za više spratove](src/wings27.js) prate uvučene fasade i odvojena krila. Od ukupno 13 viših etaža u toj grupi, 11 ima osnovu različitu od prizemlja. [Geometrijska provera](wings27.test.cjs) poredi njihove ivice s horizontalnim presecima spoljašnjih modela. [Provera enterijera](roomShell27.test.cjs) obuhvata svih 19 delova tih etaža. Ispod svake od 173 svetiljke pronađen je pod. Kroz svih 257 otvora prošao je probni zrak i u 3D prikazu i u proračunu prepreka.
 
+### Prozori u režimu Disaster
+
+[Priprema stakla](makeWindows28.cjs) očitava položaje sa postojećih modela u igri. [Raspored](src/glazing28.js) deli ramove na pojedinačna okna, ostavlja prostor za ulaz i objedinjuje preklopljene oznake. Tamo gde je prostorija ostala bez dnevnog svetla igra dodaje prozor na slobodnom delu zida. Podaci su deo izmišljenog modela grada.
+
+| Prikaz u igri | Broj |
+| --- | ---: |
+| Uspravni paneli na izvornim modelima | 128 313 |
+| Kosi krovni prozori | 273 |
+| Pojedinačna stakla na fasadama i krovovima | 165 588 |
+| Okna na ulaznim vratima | 9 222 |
+| Ukupno lomljivih okana | 174 810 |
+
+Pogodak u okno ne oduzima izdržljivost zgradi. Nakon loma zrak može da prođe kroz otvor u oba smera. Drugi ram, zid, ploča i susedna zgrada i dalje mogu da ga zaustave. Tamo gde dva objekta dele istu ravan zida, [provera](glazing28.test.cjs) prvo obrađuje unutrašnju stranu na kojoj se igrač nalazi. Staklo susedne kuće ostaje zasebno. Položaj stakla na [pokretnim vratima](src/doorGlass28.js) prati krilo. Spoljašnja okna pripadaju režimu Disaster. U šetnji i priči ostaju cela.
+
+[Mrežna partija](src/paneState28.js) beleži kuću i redni broj okna, a krhotine računa svaki uređaj zasebno. Kasniji dolazak u sobu ili obnova veze vraćaju vidljivo oštećenje bez ponavljanja starog zvuka. Kompletno oštećena stakla staju u jedan bit po oknu pre kodiranja poruke. [Zajednički sloj stakla](src/glassView28.js) koristi postojeći odraz ulice i jedan ograničeni skup od najviše 144 [komadića](src/glassFx28.js). Daleko od igrača vidi se pojednostavljena unutrašnjost. Pored glavne kuće igra može da prikaže još dve bliske prostorije drugih igrača ili oštećenih kuća u okviru budžeta memorije.
+
 ### Šta potvrđuju testovi
 
-U [testu obilaska](roomTour27.test.cjs) za svaku od 9 218 zgrada pronađena je fasada koja se može izabrati. Na svih 11 913 stanica provereni su početni položaj i kretanje. U **57 485 proba** igrač je prošao kroz vrata po liniji dužine 92 cm. To su lokalne provere. Test ne prati jednu neprekidnu putanju od ulice do svake prostorije. Spratovi i zasebna krila biraju se komandom.
+[Prolaz ulicom](entrances28.test.cjs), [putanje kroz kuće](traversal28.test.cjs), [oslonac na stepenicama](stairs28.test.cjs) i [kontrole na telefonu](passage28.test.cjs) proveravaju različite delove kretanja. Lokalni testovi prave i proveravaju putanje od vrata do podesta, uz i niz svaki krak. Proveru kretanja treba razlikovati od ručnog obilaska svake sobe ili testa na fizičkom telefonu.
 
-U režimu **Disaster** [isti raspored](src/roomShell27.js) prilagođava se oštećenju zida. U zasebnoj probi na svakoj zgradi otvor je postavljen na sredinu najduže strane prizemlja, na visinu od 1,5 m. Proveren je 3D model svih 9 219 zatvorenih objekata. Svih 37 845 unutrašnjih vrata prizemlja imalo je slobodan prolaz u rasporedu pre i posle tog kontakta.
+[Pravila za prolaz](src/passage28.js) koriste iste [osnove](src/interior28.js) na klijentu i na serveru. Zajednički proračun prati visinu na podestu i stepenicama u oba smera. [Provera mrežne partije](onlineFloors28.test.cjs) uključuje dva klijenta i ponovni ulazak u sobu. Oštećenje zida koristi postojeći raspored, a urušavanje ukida oslonac na spratu.
 
-U detaljnom prikazu svakog od 9 218 prizemlja sa zamišljenim enterijerom ostala je vidljiva bar jedna grupa predmeta. U 866 šupa i dva lokala preostala je samo zidna oprema. Koji će predmeti ostati zavisi od položaja otvora i kasnijih oštećenja.
+[Prikaz kuće](src/walkDisplay28.js) na prilazu priprema sve etaže zajedno. Jedna mreža geometrije sadrži stepenice, otvore u pločama, završne obloge i nameštaj. Igra zadržava do tri nedavno posećena modela uz ciljnu granicu od 14 MiB za geometriju i mape osvetljenja. Aktivni model uvek ostaje dostupan. [Pogled kroz otvore](src/portalView28.js) ograničava iscrtavanje zaklonjenih delova grada iz kuće. [Priprema fasade](src/cityWear27.js) deli računanje na više kadrova i menja sve slojeve tek kada je spreman čitav ulaz. Pri skoku na adresu ili izuzetno brzom prilasku jedan kadar može da traje duže.
+
+[Provera okana](glazing28.test.cjs) prati preseke sa obe strane, uključujući delimično i potpuno otvorena vrata. [Posebni modeli](panelTrace28.test.cjs) obuhvataju krovove, pumpu, tribine i složene fasade. [Provera sinhronizacije](paneState28.test.cjs) uključuje kasniji dolazak i povratak u sobu. [Nastavak priče](storyFloor28.test.cjs) čuva etažu i krilo, zatim ponovo proverava postoji li oslonac na sačuvanom mestu.
 
 ## Kako ponoviti proveru
 
@@ -158,12 +180,17 @@ Iz korena projekta sa instaliranim zavisnostima možeš proveriti teren, ulice, 
 node --test --test-concurrency=2 terrain27.test.cjs streets27.test.cjs carsija27.test.cjs mara27.test.cjs morava27.test.cjs wires27.test.cjs wings27.test.cjs pruning27.test.cjs finish27.test.cjs
 ```
 
-Za brzu proveru enterijera pokreni `node --test roomTour27.test.cjs roomShell27.test.cjs`. Potpuna provera uključuje sve zgrade i spratove. U PowerShell-u je pokreću sledeće komande.
+Za brzu proveru enterijera pokreni `npm run test:rooms`. Potpunu proveru pokreću sledeće komande u PowerShell-u.
 
 ```powershell
-$env:ALL_ROOMS27 = '1'
-node --test --test-concurrency=1 roomTour27.test.cjs roomShell27.test.cjs
-Remove-Item Env:ALL_ROOMS27
+$env:ALL_ROOMS28 = '1'
+$env:ALL_STAIRS28 = '1'
+$env:ALL_WINDOWS28 = '1'
+$env:ALL_POSES28 = '1'
+npm run test:rooms
+Remove-Item Env:ALL_ROOMS28, Env:ALL_STAIRS28, Env:ALL_WINDOWS28, Env:ALL_POSES28
 ```
+
+U korenu projekta `node makeEntrances28.cjs` i `node makeStairs28.cjs` služe za pripremu podataka. Promene fasada proveri sa `node makeWindows28.cjs --check`, a redosled i veličinu mrežnog zapisa sa `node makePaneOffsets28.cjs --check`. Sve izvedene datoteke zajedno možeš da proveriš pomoću `npm run check:city`. Igra koristi priložene fajlove.
 
 Testovi proveravaju podatke, trouglove modela i kretanje na procesoru. Za procenu prikaza i brzine na konkretnom uređaju potrebno je pokrenuti igru. Istorijska poređenja sa prethodnim izdanjima i planskim kotama izvedena su odvojeno od ovih testova.

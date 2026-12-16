@@ -16,7 +16,7 @@ const bundle=require('esbuild').buildSync({
 })
 new Function('module','require',bundle.outputFiles[0].text)(mod,require)
 const {createStructures,ORION}=mod.exports
-const origin='http://127.0.0.1:4567',version='resava-online-3'
+const origin='http://127.0.0.1:4567',version='resava-online-4'
 
 test('A dense update after an earlier baseline applies all contacts on first receipt',()=>{
   const host=createStructures(),guest=createStructures()

@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!--/WEB-->
 <meta name="kanal27" content="__KANAL27__">
-<title>Svilajnac V27 · Tuđi dug i Disaster</title>
+<title>Svilajnac V28 · Tuđi dug i Disaster</title>
 <style>/*FONTS*/
 /*CSS*/</style></head>
 <body>
@@ -33,14 +33,14 @@
 <canvas id="screen"></canvas>
 <div id="shade"></div>
 <div id="home" hidden>
-  <div id="stamp"><i></i> SVILAJNAC <em></em> SRBIJA <b>1:1</b> <strong id="stamp21">V27</strong></div>
+  <div id="stamp"><i></i> SVILAJNAC <em></em> SRBIJA <b>1:1</b> <strong id="stamp21">V28</strong></div>
   <div id="choices">
     <div class="logo"><h1><img src="__LOGO12__" width="1500" height="708" alt="Svilajnac — Operacija Resava"></h1></div>
     <div id="modes">
      <button class="mode" data-mode="story"><svg><use href="#location"/></svg><span>Tuđi dug<small id="storyTag26">10 poglavlja · 3 kraja</small></span><svg><use href="#arrow"/></svg></button>
      <button class="mode" data-mode="shift"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8l4-5h10l4 5-9 13zM3 8h18M9 8l3-5 3 5-3 13z"/></svg><span>Druga smena<small id="shiftTag27">15 likova · 18 tragova</small></span></button>
      <button class="mode" data-mode="free"><svg><use href="#car"/></svg><span>Slobodna vožnja<small>6 automobila  ·  Istraži Svilajnac</small></span><svg><use href="#arrow"/></svg></button>
-     <button class="mode" data-mode="walk"><svg><use href="#walking"/></svg><span>Slobodna šetnja<small>Kuće, spratovi i lokali</small></span><svg><use href="#arrow"/></svg></button>
+     <button class="mode" data-mode="walk"><svg><use href="#walking"/></svg><span>Slobodna šetnja<small>Kroz vrata do sprata</small></span><svg><use href="#arrow"/></svg></button>
      <button class="mode" data-mode="mission"><svg><use href="#mission"/></svg><span>Operacija Resava<small>Prekini signal u tri zone i izbegni poteru</small></span><svg><use href="#arrow"/></svg></button>
      <button class="mode" data-mode="race"><svg><use href="#flag"/></svg><span>Trka na vreme<small>Gradski krug  ·  3,27 km  ·  35 kapija</small></span><svg><use href="#arrow"/></svg></button>
      <button class="mode" data-mode="disaster"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="5" r="3"/><circle cx="5" cy="18" r="3"/><circle cx="19" cy="18" r="3"/><path d="m10 7-4 8m8-8 4 8M8 18h8"/></svg><span>Disaster<small>Multiplayer · 15 na 15 · Solo</small></span><svg><use href="#arrow"/></svg></button>
@@ -88,15 +88,30 @@
        <img loading="lazy" src="__FILMPOSTER27__" alt="">
        <span><small>01:00</small>Trejler</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3l15 9-15 9z" fill="currentColor"/></svg></button><!--/WEB-->
        <button type="button" id="explore27"><img loading="lazy" src="__ROOMPOSTER27__" alt="">
-       <span><small>Vračarska</small>Uđi u kuću</span><svg><use href="#arrow"/></svg></button>
+       <span><small>Šetnja</small>Do sprata</span><svg><use href="#arrow"/></svg></button>
+       <button type="button" id="walkMatch28"><img loading="lazy" src="__MATCHPOSTER28__" alt="">
+       <span><small>Disaster · Solo</small>U kući</span><svg><use href="#arrow"/></svg></button>
        <button type="button" id="breach27"><img loading="lazy" src="__CUTPOSTER27__" alt="">
        <span><small>Disaster · Solo</small>Proboj</span><svg><use href="#arrow"/></svg></button>
      </div>
-     <div class="kicker">Slobodna šetnja &nbsp; / &nbsp; 10 lokacija</div>
+     <div class="kicker">Slobodna šetnja &nbsp; / &nbsp; 10 lokacija <button id="studio28" type="button" hidden>Kamera &nbsp; 9:16</button></div>
    </div>
    <div id="tourCards"></div>
    <footer>Izaberi lokaciju za početak šetnje <span>1 – 9, 0 &nbsp; Izaberi &nbsp; · &nbsp; Esc &nbsp; Nazad</span></footer>
  </section>
+ <dialog id="movie28" aria-labelledby="movieTitle28">
+  <div>
+   <div class="kicker">Svilajnac &nbsp; / &nbsp; Alpha 28</div>
+   <h2 id="movieTitle28">Kamera</h2>
+   <p id="report28" role="status">Snimak iz igre bez zvuka i komandi. Ostavi aplikaciju otvorenu do kraja snimanja.</p>
+   <label>Obilazak<select id="subject28"><option value="city">Grad · 12 kadrova</option><option value="house">Kuća · Disaster</option></select></label>
+   <label>Format<select id="shape28"><option value="tall">9:16 · 1080 × 1920</option><option value="small">9:16 · 720 × 1280</option><option value="wide">16:9 · 1920 × 1080</option></select></label>
+   <button type="button" id="capture28">Snimi</button>
+   <a id="saveClip28" download hidden>Preuzmi WebM</a>
+   <button type="button" id="leave28">Nazad</button>
+  </div>
+  <canvas hidden id="monitor28" aria-label="Pregled snimka"></canvas>
+ </dialog>
  <!--WEB--><dialog id="theater27" aria-label="Svilajnac V27 · Trejler">
    <video id="film27" playsinline controls preload="none" aria-label="Snimak iz igre sa instrumentalnom muzikom"></video>
    <div id="filmInfo27" role="status" hidden>Snimak trenutno nije dostupan. Obilazak možeš pokrenuti i bez interneta.</div>
@@ -149,8 +164,8 @@
  <div id="guide" class="panel" hidden>
   <div class="kicker">OPERACIJA RESAVA</div><h2>Komande</h2>
   <p><b>Druga smena</b> · Prati trag do lokala, priđi pultu i pritisni <b>E</b>. Odluke se čuvaju zajedno sa pričom <b>Tuđi dug</b>. <b>Y</b> pokreće radnju, <b>C</b> otvara telefon sa zadatkom, adresom kuće, garderobom i čuvanjem igre. <b>X</b> udarac, <b>Q</b> napad, <b>G</b> uzmi novac. U slobodnoj šetnji <b>N</b> bira komšijske priče.</p>
-  <p><b>Disaster</b> · Zauzmi zone sa ekipom ili izdrži tri talasa solo. <b>V</b> menja opremu, u meču to uradi peške u svojoj bazi. <b>M</b> bira cilj. Zgrade, spomenici i vozila iz grada mogu da se unište. Kroz otvor u prizemlju možeš da uđeš u sobu. Pukotine, šut i olupine ostaju do kraja partije.</p>
-  <p><b>Obilazak kuća</b> · U slobodnoj šetnji priđi fasadi, pogledaj prema njoj i pritisni <b>E</b>. Isti taster menja sprat ili krilo. U prizemnici pali i gasi svetlo. <b>L</b> menja svetlo, <b>T</b> uključuje TV ako ga stan ima, a <b>F</b> vraća na ulicu. Raspored i oprema soba su zamišljeni.</p>
+  <p><b>Disaster</b> · Zauzmi zone sa ekipom ili izdrži tri talasa solo. <b>V</b> menja opremu, u meču to uradi peške u svojoj bazi. <b>M</b> bira cilj. Zgrade, spomenici i vozila iz grada mogu da se unište. Kroz otvor u prizemlju možeš da uđeš u sobu. U prozoru se lomi samo pogođeno okno. Kroz otvor možeš da pucaš u oba smera. Razbijeno staklo, šut i olupine ostaju do kraja partije.</p>
+  <p><b>Od ulice do sprata</b> · U šetnji možeš da uvećaš mapu, izabereš obris kuće i dodirneš <b>Do ulaza</b>. U šetnji i režimu Disaster priđi ulaznim vratima. Otvaraju se sama. Uđi peške i popni se stepenicama. Na telefonu drži palicu napred da prati zavoj, a na računaru skreni mišem na podestu. Vrati se niz stepenice i izađi kroz vrata. <b>L</b> menja svetlo, <b>T</b> uključuje TV ako ga soba ima. Raspored soba je zamišljen.</p>
   <p>U šetnji priđi izlogu i pritisni <b>E</b> za podatke o lokalu. Na mapi izaberi jedan od 15 lokala sa ulazom. <b>E</b> kod pulta, <b>F</b> za izlaz. Za 12 pečata prati <b>G</b>. Za obilazak kuća pritisni <b>7</b>, za prethodnu <b>Shift + 7</b>. Za 45 detalja fasada pritisni <b>6</b>, za prethodni <b>Shift + 6</b>. Za panorame pritisni <b>K</b>, za polja i prugu kreni unazad sa <b>Shift + K</b>. <b>O</b> otvara foto-patrolu, <b>I</b> ide duž ulice, <b>Shift + I</b> nazad, <b>U</b> prekida zadatak. Za obilazak 137 ulica pritisni <b>J</b>, za prethodnu <b>Shift + J</b>. U misiji impulsima isključi dronove pa drži <b>E</b> u žutom krugu.</p>
   <div id="controls">
     <span>Hodanje i vožnja</span><b>W A S D</b>
@@ -169,7 +184,7 @@
  </div>
  <div id="settings" class="panel" hidden>
    <header class="settings-head">
-    <div><div class="kicker">SVILAJNAC &nbsp; / &nbsp; V27</div><h2>Podešavanja</h2></div>
+    <div><div class="kicker">SVILAJNAC &nbsp; / &nbsp; V28</div><h2>Podešavanja</h2></div>
     <div class="stats21"><b id="render21"></b><span id="frame21"></span></div>
    </header>
    <div class="settings-body">

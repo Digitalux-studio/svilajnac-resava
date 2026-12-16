@@ -359,7 +359,10 @@ test('Displaced, stale, coarse and cancelled predictions cannot reopen a wall or
    const c=createStructures(),a=itemFor(c,397685200),e=sides27(a)[0]
    let calls=0
    const display=interiorDisplay27(new Scene(),(...args)=>{calls++;furnish27(...args)})
-   const orb={...at(e,1.4,2),d:{x:-e.nx,y:0,z:-e.nz}}
+   // The centre now has an actual pane. Predict a breach on solid wall.
+   const orb={...at(e,1.4,2,e.len*.45),d:{x:-e.nx,y:0,z:-e.nz}}
+   assert.equal(c.preview({...orb,...at(e,1.4,2)}),undefined)
+   assert(c.preview(orb))
    display.prepare(c,[orb],orb,Infinity)
    assert(calls>0)
    if(mode==='stale'){
@@ -369,7 +372,7 @@ test('Displaced, stale, coarse and cancelled predictions cannot reopen a wall or
    if(mode==='cancel')display.cancel()
    if(mode==='history')c.damage({item:a,point:at(e,1.4,0,e.len*.1)},6)
    calls=0
-   c.damage({item:a,point:at(e,mode==='miss'?2.7:1.4)},6)
+   c.damage({item:a,point:at(e,mode==='miss'?2.7:1.4,0,e.len*.45)},6)
    const plan=c.holes.get(a.id)
    display.step(new Map([[plan,mode==='coarse'?66**2:4]]),.016)
    const mesh=display.live.get(a.key)
