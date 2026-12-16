@@ -1,6 +1,7 @@
 // Planar arcade car, SI units, fixed simulation step. +side, +steer and
 // +yawRate point towards the driver's right. The map uses the opposite yaw.
 import {nearby,ground} from './layout.js'
+import {pedal27,touchBrake27,rack27,lock27} from './touchDrive27.js'
 
 const {min,max,abs,hypot,sin,cos,tan,atan,atan2,exp,sign,sqrt}=Math
 const clamp=(v,lo,hi)=>max(lo,min(hi,v))
@@ -79,8 +80,8 @@ export function powertrain(c,k,dt,wet,terrain,slope=0,touch=null){
   const w=k.KeyW||k.ArrowUp,s=k.KeyS||k.ArrowDown
   // On touch the brake button only stops the car. A backward stick
   // gesture requests reverse via the normal stop-then-shift sequence.
-  const brakeInput=touch?unit(touch.brake||0):+(!!w&&!!s)
-  const demand=touch?unit(touch.throttle||0)-unit(touch.reverse||0):+!!w-+!!s
+  const demand=touch?pedal27(touch,c.speed):+!!w-+!!s
+  const brakeInput=touch?touchBrake27(touch,demand,c.speed):+(!!w&&!!s)
   const request=brakeInput?0:sign(demand)
   const v=abs(c.speed),rev=c.gear<0
   const change=request!==0&&rev!==(request<0)
@@ -138,9 +139,10 @@ export function powertrain(c,k,dt,wet,terrain,slope=0,touch=null){
   // Keep small corrections easy at speed while preserving tight parking turns.
   const key=touch?clamp(touch.steer||0,-1,1):+!!(k.KeyD||k.ArrowRight)-+!!(k.KeyA||k.ArrowLeft)
   const crossing=key*c.turn<0
-  c.turn=approach(c.turn,key,dt*(crossing?9:key?5.05:7.8))
+  c.turn=touch?rack27(c.turn,key,v,dt):approach(c.turn,key,dt*(crossing?9:key?5.05:7.8))
   const lateralMax=race?20.8:15.7*(1-.16*c.demand*c.demand)
-  const lock=min(.568,atan(lateralMax*grip*base/(v*v+11)))
+  const limit=atan(lateralMax*grip*base/(v*v+11))
+  const lock=touch?lock27(v,limit,race):min(.568,limit)
   c.steer=c.turn*(.61+.39*abs(c.turn))*lock
   const flick=c.handbrake*unit((v-2)/5)
   const balance=race?1:1+unit(v/9)*clamp((c.frontLoad-front)*.55,-.09,.08)
@@ -150,7 +152,7 @@ export function powertrain(c,k,dt,wet,terrain,slope=0,touch=null){
   const assist=unit((abs(c.drift)-.29)*2.18)*unit(v*.25)
   const rate=clamp(aim,-2.67,2.67)*(1-.88*assist)+1.58*assist*sign(c.side*c.speed)
   const response=(race?13-5*flick:(11.7-4.2*flick-1.5*unit(v/18))*weight)*(crossing?1.48:1)
-  c.yawRate+=(rate-c.yawRate)*(1-exp(-dt*response))
+  c.yawRate+=(rate-c.yawRate)*(1-exp(-dt*response*(touch&&!key?1.52:1)))
   if(v<.25)c.yawRate*=v*4
   return grip
 }

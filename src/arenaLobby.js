@@ -102,7 +102,7 @@ export function arenaLobby({solo,begin,receive,leavePlayer,fail,notice,prepare})
     <button id="arenaDirect">Moj uređaj</button>
    </div>
    <div class="arFine" id="arenaRoute"></div>
-   <div class="arFine">Osvoji sve zone ili vodi na isteku. Povratak za 20 s. U svakoj zoni možeš da srušiš paviljon, spomenik i auto. Promeni opremu u svojoj bazi.</div>
+   <div class="arFine">Osvoji sve zone ili vodi na isteku. Povratak za 20 s. Zgrade, spomenici i vozila trpe štetu u celom gradu. U svojoj zoni izaberi opremu, uključujući bacač Orion.</div>
    <button id="arenaSolo">Igraj sam</button>
   </div>
   <div class="arStack" id="arenaEntry">
@@ -176,7 +176,7 @@ export function arenaLobby({solo,begin,receive,leavePlayer,fail,notice,prepare})
  }
  const pending=new Map()
  let net=null,fallbackTimer,starting=false
- let finalState=null
+ let lastState=null,citySnapshot=null
  let phase='idle',host=false,code='',id=null,players=[],long=false,name=''
  const count=team=>players.filter(p=>p.team===team).length
  function selectMode(value){
@@ -198,7 +198,7 @@ export function arenaLobby({solo,begin,receive,leavePlayer,fail,notice,prepare})
    starting=$('Start').disabled=false
    $('Start').textContent='Pokreni partiju'
    phase='idle'
-   finalState=null
+   lastState=citySnapshot=null
    net?.close()
    net=null
    for(const key of pending.keys())clearPending(key)
@@ -369,7 +369,9 @@ export function arenaLobby({solo,begin,receive,leavePlayer,fail,notice,prepare})
        if(players.some(p=>p.id===from)){
          net.send(from,packet('room',from))
          if(phase==='game')net.send(from,packet('start',from))
-         if(finalState)net.send(from,finalState)
+         // An authenticated guest may have missed several city deltas.
+         // Restore just this guest without changing the shared sequence.
+         if(lastState)net.send(from,citySnapshot?{...lastState,props:citySnapshot()}:lastState)
        }
        return
      }
@@ -503,9 +505,12 @@ export function arenaLobby({solo,begin,receive,leavePlayer,fail,notice,prepare})
  },true)
  return {open,leave,get active(){return dialog.open},
    send:(to,msg)=>phase==='game'&&(dedicated||players.some(p=>p.id===to))&&net.send(to,msg),
-   broadcast(msg){
+   broadcast(msg,snapshot){
      if(!host||phase!=='game')return
-     if(msg.t==='over')finalState=msg
+     if(msg.t==='snap'||msg.t==='over'){
+       lastState=msg
+       citySnapshot=msg.t==='snap'?snapshot:null
+     }
      if(!pending.size)return net.broadcast(msg)
      for(const p of players)if(p.id)net.send(p.id,msg)
    }

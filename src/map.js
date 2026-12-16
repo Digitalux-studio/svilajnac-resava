@@ -1,6 +1,6 @@
 import {ground,datum,modelNames} from './layout.js'
 import {directory,addresses,highlights,locate} from './retail.js'
-import {mapRoute} from './walk-route.js'
+import {mapRoute,pedestrianIndex} from './walk-route.js'
 import {onFootway17} from './footways17.js'
 import {promenade,inCarsija} from './layout.js'
 import {locationText,readPosition} from './coordinates.js'
@@ -336,12 +336,39 @@ function guidance(c,line,project,width){
 
 // The first street segment changes much less often than the car's position.
 // Only a change of segment, destination, or travel mode asks A* for a path.
-class Navigation {
-  constructor(){this.clear()}
+export class Navigation {
+  constructor(blocks){this.index=blocks&&pedestrianIndex(blocks);this.clear()}
   clear(){this.key='';this.path=[];this.segment=null;this.start=null;this.filter=null;this.line=divide(this.path)}
-  update(p,target,driving){
+  // On foot keep the obstacle detours, even when the nearest road changes.
+  // Advancing along a route only trims visited waypoints. Replan after a
+  // deviation, never on a stationary HUD tick.
+  follow(p,target,key,cars){
+    let plan=key!==this.key
+    if(!plan&&this.path.length>1&&dist(p,this.start)>.61){
+      this.start=xy(p)
+      const path=this.path
+      while(path.length>2&&dist(path[1],p)<1.35&&this.index.clear(p,path[2])){
+        this.anchor=path[1]
+        path.splice(1,1)
+        if(!this.local)this.line=divide(path)
+      }
+      const a=this.anchor,b=path[1]
+      const drift=foot(p.x,p.z,[a.x,a.z,b.x,b.z]).d
+      plan=drift>3.2||drift>.7&&!this.index.clear(p,b)
+    }
+    if(plan){
+      this.key=key;this.start=this.anchor=xy(p);this.segment=null;this.filter=null
+      this.local=inCarsija(p.x,p.z)&&inCarsija(target.x,target.z)
+      this.path=mapRoute(xy(p),xy(target),false,this.index,cars).map(xy)
+      this.line=this.local?{part:this.path,gaps:[]}:divide(this.path)
+    }
+    if(this.path.length){this.path[0].x=p.x;this.path[0].z=p.z}
+    return this.line.part
+  }
+  update(p,target,driving,cars){
     if(!target){if(this.key)this.clear();return this.line.part}
     const key=target.x+' '+target.z+' '+Number(driving)
+    if(!driving&&cars&&this.index)return this.follow(p,target,key+' walk',cars)
     const local=!driving&&inCarsija(p.x,p.z)&&inCarsija(target.x,target.z)
     if(key!==this.key||!this.start||dist(this.start,p)>(local?.96:2.6)){
       if(local){
@@ -379,7 +406,7 @@ export class MapUI {
     this.list=byId('atlasSearchBody')
     this.selectedBox=byId('atlasSelected')
     this.aux=document.createElement('canvas')
-    this.nav=new Navigation()
+    this.nav=new Navigation(city.blocks)
     this.routeLine=[];this.preview=divide([]);this.markers=[]
     this.pointers=new Map()
     this.layer=new StreetLayer()
@@ -642,9 +669,9 @@ export class MapUI {
     if(!place||!this.g)return
     const dest=this.selected=locate(place)
     const free=this.g.mode==='free'
-    const path=free?mapRoute(xy(this.g.p),dest,!!this.g.driving).map(xy):[]
+    const path=free?mapRoute(xy(this.g.p),dest,!!this.g.driving,this.nav.index,this.g.cars).map(xy):[]
     this.preview=divide(path,onward(path,this.g.driving))
-    if(free&&!this.g.driving&&inCarsija(dest.x,dest.z)&&inCarsija(this.g.p.x,this.g.p.z))this.preview={part:mapRoute(xy(this.g.p),dest,false),gaps:[]}
+    if(free&&!this.g.driving&&inCarsija(dest.x,dest.z)&&inCarsija(this.g.p.x,this.g.p.z))this.preview={part:path,gaps:[]}
     const line=this.preview.part,offRoad=this.preview.gaps.reduce((sum,pair)=>sum+meters(pair),0)
     const metersAway=line.length?meters(line):dist(dest,this.g.p)
     byId('atlasType').textContent=place.business?place.category:place.number?'Kućni broj':place.site?'Mesto':place.car?'Vozilo':place.pin?'Izabrana tačka':'Ulica'
@@ -981,7 +1008,7 @@ export class MapUI {
   }
   draw(g,big=false){
     this.g=g
-    this.routeLine=this.nav.update(g.p,g.target,!!g.driving)
+    this.routeLine=this.nav.update(g.p,g.target,!!g.driving,g.mode==='free'?g.cars:null)
     if(big){
       if(!this.width)this.resize()
       this.paintAtlas(g)

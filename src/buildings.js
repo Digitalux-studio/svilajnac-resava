@@ -1,4 +1,5 @@
 import {corner19} from './pocerska19.js'
+import {windowRooms27,paneRooms27,roomVertex27} from './roomView27.js'
 import {shade19,dress19} from './street19.js'
 import setback11 from './setback11.json'
 import * as T from 'three'
@@ -710,6 +711,7 @@ function materials(atlas) {
   // Room tint is one byte on the existing window stream. It is constant
   // per pane and stable as the building crosses the LOD boundary.
   const lightable=new Set(Object.entries(atlas.rects).filter(([key])=>/^(?:w|casement)\d+$/.test(key)).map(([,rect])=>rect))
+  glass.userData.rooms27=new Set(Object.entries(atlas.rects).filter(([key])=>/^w\d+$/.test(key)).map(([,rect])=>rect))
   const roomShader=shader=>{
     shader.uniforms.dusk=shared.twilight
     shader.vertexShader=shader.vertexShader
@@ -721,31 +723,35 @@ function materials(atlas) {
   const evening=[
     'float transmission=1.-smoothstep(.115,.94,diffuseColor.a);',
     'vec3 room=mix(vec3(1.,.427,.154),vec3(1.,.741,.478),vInterior);',
-    'totalEmissiveRadiance+=room*transmission*step(.001,vInterior)*(.294+1.22*vInterior)*dusk;'
+    'totalEmissiveRadiance+=room*transmission*step(.11,vInterior)*(.294+1.22*vInterior)*dusk;'
   ].join('\n')
-  const probe=streetProbe(atlas)
-  glass.customProgramCacheKey=()=>'svilajnac window 19'
+  const probe=streetProbe(atlas),sheet=windowRooms27()
+  glass.addEventListener('dispose',()=>sheet.dispose())
+  glass.customProgramCacheKey=()=>'svilajnac window 27'
   glass.onBeforeCompile=shader=>{
     roomShader(shader)
+    shader.uniforms.roomSheet27={value:sheet}
     shader.uniforms.streetProbe={value:probe}
     shader.uniforms.sun19=shared.sun
-    shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 pane19;')
-      .replace('#include <begin_vertex>','#include <begin_vertex>\npane19=(modelMatrix*vec4(position,1.)).xyz;')
+    shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 pane19;\n'+roomVertex27)
+      .replace('#include <begin_vertex>','#include <begin_vertex>\npane19=(modelMatrix*vec4(position,1.)).xyz;\nvRoom27=windowType27(vMapUv,interior,pane19-cameraPosition);')
     shader.fragmentShader=shader.fragmentShader
-      .replace('#include <common>','#include <common>\nuniform sampler2D streetProbe; varying vec3 pane19; uniform vec3 sun19;')
+      .replace('#include <common>','#include <common>\nuniform sampler2D streetProbe; varying vec3 pane19; uniform vec3 sun19;\n'+paneRooms27)
       .replace('#include <roughnessmap_fragment>', 'float glass11=clamp((1.-diffuseColor.a)*1.39,0.,1.);float roughnessFactor=.80-.625*glass11;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=.055*glass11;')
       .replace('#include <emissivemap_fragment>',[
         // The dry glass picks up more street light at grazing angles. The
         // trim and lettering are opaque in the existing window opacity map.
         'vec3 eye11=normalize(vViewPosition);',
-        'float grazing11=1.-max(0.,dot(eye11,normal));',
+        'float facing27=max(0.,dot(eye11,normal));',
+        'float grazing11=1.-facing27;',
         'grazing11*=grazing11;',
         'float mirror11=glass11*(.195+.469*grazing11*grazing11);',
         'vec3 direction=inverseTransformDirection(reflect(-eye11,normal),viewMatrix);',
         'vec2 coord=vec2(.5+atan(direction.z,direction.x)*.15915494,.505+.51*direction.y);',
         // A virtual street across the window, including lateral parallax. No screen readback.
         'vec3 n19=inverseTransformDirection(normal,viewMatrix);',
+        'if(vRoom27.z>0.&&diffuseColor.a<.83)diffuseColor.rgb=roomView27(diffuseColor,vMapUv,pane19-cameraPosition,n19,vColor.rgb,facing27);',
         'float lateral19=dot(pane19.xz,vec2(-n19.z,n19.x));',
         'float warp19=fract(lateral19*.53)-.5;',
         'coord.x+=.036*sin(.126*lateral19)+.003*warp19;',
@@ -801,8 +807,9 @@ class Batch {
     this.coating=null
     if(material.userData.wall)this.patina=[]
     this.lamps=material.userData.lamps
+    this.rooms27=material.userData.rooms27
     if(this.lamps)this.interior=[]
-    this.p=[];this.n=[];this.c=[];this.i=[]
+    this.p=[];this.n=[];this.c=[];this.i=[];this.ranges27=[]
     if(material.map)this.uv=[]
   }
   point(p,n,k,a,u,v) {
@@ -831,6 +838,9 @@ class Batch {
       if(this.lamps.has(uv)){
         const hash=Math.imul(round(a[0])*31+round(a[2])*73+round(a[1])*127,0x9e3779b9)>>>0
         if(hash%100<36)value=31+((hash>>>8)%218)
+        // Codes 1..18 are unlit room layouts on near home panes only.
+        // Lighted windows keep their exact original intensity (31..248).
+        else if(this.rooms27?.has(uv))value=1+((hash>>>8)%18)
       }
       this.light=value
     }
@@ -855,6 +865,8 @@ class Batch {
     }else if(this.uv)g.setAttribute('uv',new T.Float32BufferAttribute(this.uv,2))
     if(this.patina)g.setAttribute('patina',new T.Uint8BufferAttribute(this.patina,4,true))
     g.setIndex(this.i)
+    g.userData.lots27=this.ranges27
+    g.userData.panels27=true
     // Bounding sphere is evaluated after applying the terrain.
     const m=new T.Mesh(g,this.m)
     m.castShadow=detail>0
@@ -1485,7 +1497,7 @@ function marketFacade(r,e,s,b,index,occupied){
 // Detached homes use a private front step and, only when the street is
 // visible in front of the door, a short path across the lawn. Sample the
 // indexed roads and footprint grid once at build time, never while playing.
-function pathToDoor(r,e,x,span,rnd){
+function pathToDoor(r,e,x,span,rnd,id){
   const {p}=e,{trim,wall,lot}=r
   if(!lot?.nearest||!lot?.outside)return 0
   const start=p(x,.02,.13),road=lot.nearest(start[0],start[2])
@@ -1506,6 +1518,9 @@ function pathToDoor(r,e,x,span,rnd){
     if(!available(x+shift*d-width,d)||!available(x+shift*d+width,d))break
     length=d
   }
+  // At the bend on Požarevački put the triangulated asphalt flares
+  // beyond the centre-line estimate. End the paving at its real edge.
+  if(id===-2362)length=min(length,3.54)
   if(length<1)return 0
   const n=max(1,round(length/.71))
   const color=choose(rnd,[0xaea49a,0xaaa9a2,0xc0b599,0x9e938a])
@@ -1609,7 +1624,7 @@ function domestic(r,e,s,rank,rnd){
     return cottage(homeAPI,r,e,s)
   }
   let path=0
-  if(full&&main&&!e.tight&&len>3)path=pathToDoor(r,e,x0,pitch,rnd)
+  if(full&&main&&!e.tight&&len>3)path=pathToDoor(r,e,x0,pitch,rnd,s.id)
   if(full){
     dwelling(s.home20&&e.tight?tightHomeAPI:homeAPI,r,e,s,rank,cols,pitch,x0,rail,garage)
     if(main)cornice(homeAPI,r,e,s)
@@ -1761,14 +1776,18 @@ function balcony(r,p,s,x,y,width,older,rnd){
   }
 }
 
-function canopy(r,p,x,w,y,index,frame) {
+function canopy(r,p,x,w,y,index,frame,id) {
   const {trim,panes,atlas}=r
-  const l=x-w/2,h=x+w/2,front=1.38,rear=.17,low=y-.44
+  // Keep the fixing below the shop sign. On these low lintels the original
+  // fall and valance crossed the walking envelope over the raised pavement.
+  const short=id===397312905||id===397312906||id===397312907||id===825784740
+  const l=x-w/2,h=x+w/2,front=1.38,rear=.17,low=short?max(2.36,y-.44):y-.44
+  const hem=short?.116:.25
   const uv=atlas.rects['awning'+index]
   panes.face(p(l,low,front),p(h,low,front),p(h,y,rear),p(l,y,rear),white,uv)
   panes.face(p(l,y-.02,rear),p(h,y-.02,rear),p(h,low-.02,front),p(l,low-.02,front),white,uv,.76)
-  label(panes,p,x,low-.123,front,w,.25,uv)
-  strip(trim,p,x,low-.22,front+.012,w,.026,.054,frame)
+  label(panes,p,x,low-hem*.5+.002,front,w,hem,uv)
+  strip(trim,p,x,low-hem+.03,front+.012,w,.026,.054,frame)
   box(trim,p,x,y+.021,.158,w+.11,.117,.223,frame)
   for(const u of [l+.12,h-.12]){
     trim.face(p(u,low-.12,.12),p(u,low-.12,front),p(u,low-.07,front),p(u,low-.07,.12),frame)
@@ -1778,6 +1797,14 @@ function canopy(r,p,x,w,y,index,frame) {
 
 function storefront(r,edge,s,name,rnd,local,entrance) {
   const {trim,panes,atlas,lod}=r,{len,p}=edge
+  // A backing panel spans the shallow ground floor and the unrestricted
+  // sign band above it. Keep its entire face at the ground-floor setback.
+  // Otherwise its upper edge leans out through both windows and the door.
+  const backing=(u,y,v)=>{
+    const point=p(u,0,v)
+    point[1]=y
+    return point
+  }
   const count=clamp(round(len/8.45),1,8),pitch=(len-.36)/count
   for(let i=0;i<count;i++){
     const w=pitch-.32,x=.18+pitch*(i+.5)
@@ -1795,7 +1822,7 @@ function storefront(r,edge,s,name,rnd,local,entrance) {
       continue
     }
     if(lod===2){
-      box(trim,p,x,boxHeight/2,.039,w+.11,boxHeight,.13,frame)
+      box(trim,backing,x,boxHeight/2,.015,w+.11,boxHeight,.13,frame)
       box(trim,p,x,.081,.19,doorW+.31,.17,.45,0xaba499)
       for(const dir of [-1,1]){
         const u=x+.5*dir*(doorW+display)
@@ -1814,7 +1841,7 @@ function storefront(r,edge,s,name,rnd,local,entrance) {
     if(lod===2){
       box(trim,p,x,pos,.151,w+.12,.85,.26,frame)
       strip(trim,p,x,boxHeight+.074,.313,w+.28,.077,.34,iron)
-      if(enabled)canopy(r,p,x,w-.08,pos-.445,canopyStyle,frame)
+      if(enabled)canopy(r,p,x,w-.08,pos-.445,canopyStyle,frame,s.id)
       if(sign&&style===1){
         const u=x-w*.5+.17
         box(trim,p,u,2.87,.57,.055,.065,1.02,iron,true)
@@ -3135,9 +3162,9 @@ function buildOne(r,bldg){
   })
   const main=scores.indexOf(max(...scores))
   let scales=survey?null:frontageDepth(r,bldg,edges)
-  // Apply the same offline curb limit to the lower-detail thresholds so
-  // that steps do not appear on the walkway when switching detail levels.
-  const cap=kind==='house'&&setback11[id]
+  // Reuse the measured curb limits at every detail. This also covers the
+  // Hilandarska balcony and hospital steps beside narrow service lanes.
+  const cap=setback11[id]
   if(cap&&cap.length===edges.length)
     scales=scales?cap.map((s,i)=>min(s,scales[i])):cap
   const corner=old||kind==='shop'&&rnd()<.46
@@ -3237,7 +3264,14 @@ export function createArchitecture(lot={}){
     const [wall,tile=wall,panes=wall,trim=wall]=streams
     const r={atlas,lod,wall,tile,panes,trim,lot,setback}
     let count=0
-    for(const b of buildings)if(b.poly?.length>=3){buildOne(r,b);if(++count%[12,4,1][lod]===0)yield}
+    for(const b of buildings)if(b.poly?.length>=3){
+      buildOne(r,b)
+      for(const stream of streams){
+        const ranges=stream.ranges27,end=stream.p.length
+        if(end&&(ranges.length===0||ranges[ranges.length-1]!==end))ranges.push(b.id,end)
+      }
+      if(++count%[12,4,1][lod]===0)yield
+    }
     for(const stream of streams){stream.finish(group,lod);if(lod)yield}
     return group
   }

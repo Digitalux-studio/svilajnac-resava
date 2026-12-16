@@ -4,7 +4,7 @@ import outlets from './outlets.json'
 
 // Coordinates of each entrance come from the shopfront layer. Positive local Z
 // faces the road. Keep the shop glass, parallax, signs and playable doors.
-const sites=new Map(outlets.map(o=>[o.id,[o.x,o.z,o.a]]))
+const sites=new Map(outlets.map(o=>[o.id,[o.x,o.z,o.a,o.building]]))
 const grill=sites.get('zar-mance-4008290916'),sides=[-1,1]
 export const frontBlocks18=sides.map(s=>solid(grill,s*3.75,1,3.84,1.25,1.08))
 const steel=0x46505b,white=0xf2eee4,silver=0xbabbb9,red=0xae3328,glass=0x354b5c,wood=0x684335
@@ -44,7 +44,14 @@ function atlas(original){
 // No alpha passes, animated reflections or per-sign draw calls.
 function block(key,name,x,z,radius){
  const b=parkBuilder15(name,{k:'front'+key+'v18',x,z,radius})
- const {root,at,point:p,slab:box,bar,level,quad}=b
+ const {root,point:p,slab:box,bar,level,quad}=b
+ // The origin of a store includes its building id. Unlabelled turns around
+ // a corner keep the same parcel. Pavements use a separate, unowned range.
+ let owner
+ function at(origin,key=origin[3]){
+   if(key!==undefined){owner=key;b.section27(key)}
+   b.at(origin)
+ }
  function sign(P,index){
    // The builder reserves 0..4 for its shared palette. Rows 3+ are UV tags
    // resolved once after the batch has been built, before any GPU upload.
@@ -105,6 +112,7 @@ function block(key,name,x,z,radius){
    }
  }
  function steps(left,right,depth){
+   b.section27()
    // Cut each row of slabs back to where it meets the road or the sidewalk.
    const n=Math.ceil((right-left)/.937)
    const q=(j,k)=>{
@@ -114,6 +122,7 @@ function block(key,name,x,z,radius){
    level(0)
    for(let j=0;j<n;j++)for(let k=0;k<5;k++)
      quad([q(j,k),q(j+1,k),q(j+1,k+1),q(j,k+1)],k===4?0x988778:[0xd2c4af,0xcbbba8,0xc3b49e][(j+k*2)%3],2,.975)
+   b.section27(owner)
  }
  return {at,box,level,panel,deck,quad,bar,p,canopy,planter,finish,sign,steps,floor:b.floorPoint,paving:b.paving}
 }
@@ -170,14 +179,24 @@ function crossroads(){
 }
 
 function depots(){
- const {at,box,deck,panel,level,canopy,finish,quad,floor,paving}=block('B','Agrooprema · servisna linija',-673,191,72)
- function doors(left,right,count,color,gateIndices){
+ const {at,box:slab,deck,panel:face,level,canopy,finish,quad,floor,paving}=block('B','Agrooprema · servisna linija',-673,191,72)
+ // At the inspection shop the sidewalk converges on the last three gates.
+ // Keep a gate, its rails and its signal in one depth frame. The backing
+ // sheet at .114 m, the main shop and the overhead signs stay in place.
+ let depth=1
+ const fit=u=>Math.max(.09,Math.min(1,(.425-.0145*u)/.224))
+ const offset=z=>depth===1?z:.114+(z-.114)*depth
+ const box=(x,z,y,w,d,...args)=>slab(x,offset(z),y,w,d*depth,...args)
+ const panel=(x,y,z,...args)=>face(x,y,offset(z),...args)
+ function doors(left,right,count,color,gateIndices,taper=false){
    const pitch=(right-left)/count
+   if(taper)depth=fit(right)
    level(0)
    panel((left+right)/2,-.1,.114,right-left,4.18,0xc8c8bc,2,.6)
    panel((left+right)/2,-.1,.167,right-left,.532,0x727775,2)
    for(let j=0;j<count;j++){
      const c=left+pitch*(j+.5),gate=gateIndices.includes(j)
+     if(taper)depth=fit(c+pitch/2)
      const w=pitch-(gate?1.13:.55),frame=gate?steel:silver
      level(0)
      if(gate){
@@ -204,6 +223,7 @@ function depots(){
        for(let k=0;k<15;k++)panel(c+(k/15-.464)*w,.47,.155,.022,1.189,0x979992)
      }
    }
+   depth=1
  }
 
  // Cut the loading aprons against the surveyed inner pavement edge, in metres
@@ -222,7 +242,7 @@ function depots(){
      }
    }
  }
- at(sites.get('agrooprema'))
+ at(sites.get('agrooprema'),null)
  apron([[-22.72,7.24],[-17,8.44],[-11.55,9.23],[-11.55,7.32],[-8.55,7.32],[-8.55,9.7],[0,11],[8.34,11.68],[11.56,10.75],[22,11.53],[42.58,12.015]],.023)
  level(1)
  for(const u of [7.58,20.32,39.33])for(const k of sides)paving(u+2.19*k,.63,.091,6.75,.058,0xe4d5ac,4)
@@ -231,6 +251,7 @@ function depots(){
    paving(u,4.46,1.39,.255,.057,steel,4)
    for(let i=0;i<17;i++)paving(u+.022+i*.081,4.472,.034,.233,.064,silver,4)
  }
+ at(sites.get('agrooprema'))
  doors(-22.71,-4.4,3,0x415c62,[1])
  doors(4.41,42.51,6,0x415c62,[0,2,5])
  level(0)
@@ -247,13 +268,14 @@ function depots(){
    box(u,.932,y-.075,.452,.167,.203,steel)
    panel(u,y-.042,1.022,.399,.113,0xfff3db)
  }
- at(sites.get('agrooprema-14004345586'))
+ at(sites.get('agrooprema-14004345586'),null)
  apron([[-8.55,14.41],[14.69,14.32]],5.14)
  apron([[17.07,14.31],[28.97,14.26]],5.14)
  level(1)
  for(const u of [7.56,13.75,19.93])for(const k of sides)paving(u+1.62*k,5.23,.087,7.95,.061,0xf1d796,4)
+ at(sites.get('agrooprema-14004345586'))
  doors(-8.557,-4.479,1,0x305366,[])
- doors(4.46,29.245,4,0x305366,[0,1,2])
+ doors(4.46,29.245,4,0x305366,[0,1,2],true)
  level(0)
  box(10.32,.224,3.586,37.92,.314,.524,0x345a70)
  panel(10.32,3.567,.401,37.92,.083,0xf2b242)
@@ -261,15 +283,17 @@ function depots(){
  panel(12.82,3.55,.492,9.76,1.12,-3)
  for(let i=0;i<3;i++){
    const u=7.56+6.19*i
+   depth=fit(u+3.1)
    level(1)
    box(u+2.68,.351,2.84,.18,.22,.524,steel)
    for(let j=0;j<2;j++)panel(u+2.68,2.902+j*.228,.47,.112,.14,i===2&&j===0?0x74cf83:0xc03626)
    level(2)
    for(let j=0;j<7;j++)panel(u+2.27,1.753+.112*j,.332,.138,.052,0xfaf9eb)
  }
+ depth=1
  // Brick piers flank a high ribbon of translucent industrial glazing.
- for(const [x,z,a,w] of [[-732.84,177.485,-1.69347,18.45],[-667.525,185.235,1.4151,18.19],[-647.595,178.62,-1.657,29.64],[-609.565,182.14,1.4781,30.45]]){
-   at([x,z,a])
+ for(const [x,z,a,w,id] of [[-732.84,177.485,-1.69347,18.45,398052545],[-667.525,185.235,1.4151,18.19,398052545],[-647.595,178.62,-1.657,29.64,398052543],[-609.565,182.14,1.4781,30.45,398052543]]){
+   at([x,z,a],id)
    level(0)
    panel(0,2.526,.242,w-.44,1.156,0xddd9ce,2)
    panel(0,2.624,.269,w-.58,.931,glass,4,.55,1.28)
@@ -291,8 +315,8 @@ function depots(){
 // extend a generic porch over the pavement or into a neighbour's plot.
 function houses(b,rows){
  const {at,level,box,panel,bar}=b
- for(const [x,z,a,w,f,accent] of rows){
-   at([x,z,a])
+ for(const [x,z,a,w,f,accent,id] of rows){
+   at([x,z,a],id)
    const h=f===2?6.16:3.08
    level(0)
    box(0,.072,h-.23,w-.08,.214,.225,accent,2)
@@ -341,10 +365,10 @@ function corner(){
    for(let j=0;j<6;j++)panel(u,.568+j*.318,.324,.144,.106,0xefcc58)
  }
  houses(b,[
-   [-570.34,213.89,-.1453,6.97,2,0xd3aa7a],[-557.85,215.72,-.1449,6.99,1,0xebdfbc],
-   [-551.6,216.625,-.1441,5.59,1,0xa76449],[-545.68,217.50,-.1477,6.32,2,0xe4decb],
-   [-539.70,218.65,-.2355,5.87,1,0x986e57],[-533.59,220.19,-.2579,6.74,1,0xe9d8b6],
-   [-602.33,239.09,2.4316,7.13,1,0xb78969]
+   [-570.34,213.89,-.1453,6.97,2,0xd3aa7a,398403221],[-557.85,215.72,-.1449,6.99,1,0xebdfbc,398403223],
+   [-551.6,216.625,-.1441,5.59,1,0xa76449,398403224],[-545.68,217.50,-.1477,6.32,2,0xe4decb,398403226],
+   [-539.70,218.65,-.2355,5.87,1,0x986e57,398403227],[-533.59,220.19,-.2579,6.74,1,0xe9d8b6,398403228],
+   [-602.33,239.09,2.4316,7.13,1,0xb78969,398403545]
  ])
  return finish()
 }
@@ -373,9 +397,9 @@ function bakery(){
    for(let j=0;j<16;j++)panel(side*2.778,.216+j*.171,.268,.178,.118,j%2?0xb63530:0xe1d6c4)
  }
  houses(b,[
-   [-508.7,229.15,-.4053,6.67,2,0xeddfc7],[-488.61,237.49,-.4794,12.77,2,0xd6ac86],
-   [-498.95,266.78,2.6519,13.05,1,0xe9dabc],[-473.53,288.14,2.6327,12.64,1,0xca9877],
-   [-460.78,295.35,2.5746,11.75,1,0xebe5d8]
+   [-508.7,229.15,-.4053,6.67,2,0xeddfc7,398403235],[-488.61,237.49,-.4794,12.77,2,0xd6ac86,398403231],
+   [-498.95,266.78,2.6519,13.05,1,0xe9dabc,398400268],[-473.53,288.14,2.6327,12.64,1,0xca9877,398400267],
+   [-460.78,295.35,2.5746,11.75,1,0xebe5d8,398400266]
  ])
  return finish()
 }
@@ -384,8 +408,8 @@ function passage(){
  const b=block('E','Naspram Aleje · Strelac',-342,424,76)
  const {at,box,panel,level,canopy,planter,finish}=b
  houses(b,[
-   [-374.22,377.90,2.1791,16.66,1,0xb78a66],[-358.15,402.49,2.1675,6.07,2,0xe3d1af],
-   [-355.56,412.2,2.0818,10.96,2,0x8e6652],[-340.3,454.81,2.3072,10.84,1,0xd7b79b]
+   [-374.22,377.90,2.1791,16.66,1,0xb78a66,397317280],[-358.15,402.49,2.1675,6.07,2,0xe3d1af,398401354],
+   [-355.56,412.2,2.0818,10.96,2,0x8e6652,398401353],[-340.3,454.81,2.3072,10.84,1,0xd7b79b,398400260]
  ])
  at(sites.get('strelac-4008290915'))
  // Shallow brise-soleil only. The corner is directly up against the service lane.

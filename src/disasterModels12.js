@@ -183,7 +183,14 @@ function helmet(p){
 // Compact silhouettes for the crowd. Only occupied team / kit batches draw.
 function pulse(p,k){
  return sculpt(({add,box,hull})=>{
-   if(k===5){
+   if(k===6){
+     add(new T.IcosahedronGeometry(.105,1),p.glow,0,.052,.28)
+     for(let i=0;i<3;i++){
+       add(new T.TorusGeometry(.143,.022,5,16),i===1?p.glow:p.trim,0,.052,.13+i*.155)
+     }
+     for(const sign of [-1,1])box(sign*.136,.055,.276,.049,.068,.49,p.body)
+     box(0,-.06,.11,.072,.16,.09,black)
+   }else if(k===5){
      add(new T.IcosahedronGeometry(.119,1),p.trim)
      add(new T.TorusGeometry(.127,.019,4,12),p.glow,0,0,0,.37)
      add(new T.TorusGeometry(.125,.014,4,12),silver,0,0,0,-.93)
@@ -284,6 +291,8 @@ function setup(root){
    local.makeTranslation(at.x,at.y+.016,at.z)
    t.cap(temp.multiplyMatrices(body,pose[4]).multiply(local),undefined,this.alpha)
  }
+ let rubble
+ const grade=(x,z)=>ground(x,z)+(rubble?.layoutRevision?rubble.lift(x,z):0)
  function actor(u,a,time,dt,q,d){
    const team=u.team?1:0,kit=teams[team],speed=abs(u.speed||0)
    const style=abs(a.id|0)%3
@@ -298,18 +307,18 @@ function setup(root){
      a.run=T.MathUtils.lerp(a.run??0,T.MathUtils.smoothstep(speed,1.48,4.29),blend)
      a.phase=(a.phase+dt*speed/(1.424+1.74*a.run))%1
    }else a.flash=0
-   const y=ground(a.x,a.z)+rise(a.x,a.z)+.09
+   const y=grade(a.x,a.z)+rise(a.x,a.z)+.09
    crowd.emit(a,y,a.alive?time:a.fellAt,q)
    if(!a.alive)return
    const h=a.handCenter
-   const k=u.kit>=0&&u.kit<6?u.kit:2
+   const k=u.kit>=0&&u.kit<7?u.kit:2
    const use=kit.gear[k]??=batch('Polje '+team+' · '+k,pulse(palette[team],k),16)
    const stagger=hitWeight(a.hit26)
    base.makeRotationFromEuler(euler.set(.192*stagger+(k===4?.84:-.14)*a.flash,a.yaw,.19*stagger,'YXZ'))
      .setPosition(h.x,h.y+.021,h.z)
    use(base)
    if(a.flash>.01){
-     local.makeTranslation(0,k===4?.34:.019,k===3?.625:k===2?.445:.22)
+     local.makeTranslation(0,k===4?.34:.019,k===3?.625:k===6?.51:k===2?.445:.22)
      local.scale(at.setScalar(.176*a.flash))
      kit.burst(temp.multiplyMatrices(base,local))
    }
@@ -318,9 +327,9 @@ function setup(root){
    const t=u.team?1:0,x=u.x,z=u.z,c=cos(u.yaw),s=sin(u.yaw)
    const row=vehicles[i]??={angle:0}
    row.angle=(row.angle-dt*(u.speed||0)/.418)%tau
-   const y=ground(x,z)+.058
-   const pitch=Math.atan(.5*(ground(x-s,z-c)-ground(x+s,z+c)))
-   const roll=Math.atan(.5*(ground(x+c,z-s)-ground(x-c,z+s)))
+   const y=grade(x,z)+.058
+   const pitch=Math.atan(.5*(grade(x-s,z-c)-grade(x+s,z+c)))
+   const roll=Math.atan(.5*(grade(x+c,z-s)-grade(x-c,z+s)))
    base.makeRotationFromEuler(euler.set(pitch,u.yaw,roll,'YXZ')).setPosition(x,y,z)
    // Keep wheels grounded while contact compresses the corresponding
    // side of the painted shell. A disabled patrol stays as a dark hulk.
@@ -355,6 +364,7 @@ function setup(root){
      previous=state
    }
    if(!state)return
+   rubble=state.structures
    const eye=observer||state.p||state.player||state
    const x=eye.x||0,z=eye.z||0
    const range=q===2?265:q===1?205:150
@@ -368,7 +378,7 @@ function setup(root){
      const d=Math.hypot(u.x-x,u.z-z)
      if(d>=range)continue
      if(frustum){
-       bounds.center.set(u.x,ground(u.x,u.z)+1.1,u.z)
+       bounds.center.set(u.x,grade(u.x,u.z)+1.1,u.z)
        bounds.radius=a.alive?1.6:2.12
        if(!frustum.intersectsSphere(bounds))continue
      }
@@ -379,10 +389,10 @@ function setup(root){
    crowd.finish()
    count=0
    for(const v of state.vehicles){
-     if(v.hp<=0||count>=8)continue
+     if(v.disabled||v.hp<=0||count>=8)continue
      if(Math.hypot(v.x-x,v.z-z)>=range)continue
      if(frustum){
-       bounds.center.set(v.x,ground(v.x,v.z)+1,v.z)
+       bounds.center.set(v.x,grade(v.x,v.z)+1,v.z)
        bounds.radius=3.6
        if(!frustum.intersectsSphere(bounds))continue
      }
@@ -399,16 +409,18 @@ function setup(root){
  }
 }
 export function createDisasterModels(scene){
- let update,root
+ // The owner is created on first entering Disaster. Attach *all* batches
+ // now so the tiny warmup pass includes even the first patrol flash.
+ const root=new T.Group()
+ root.name='Disaster · posade i patrole'
+ root.visible=false
+ scene.add(root)
+ const update=setup(root)
  return {
    update(state,time,dt,quality=1,frustum,observer){
      if(!state){
-       if(root?.visible){root.visible=false;update(null)}
+       if(root.visible){root.visible=false;update(null)}
        return
-     }
-     if(!root){
-       root=new T.Group();root.name='Disaster · posade i patrole'
-       scene.add(root);update=setup(root)
      }
      root.visible=true
      update(state,time,min(.11,max(0,dt||0)),quality,frustum,observer)

@@ -1,6 +1,8 @@
 import {dem,elevation} from './elevation.js'
 // Approximate grading for rigid public structures. Preserve the slope
-// between sites and blend the edge of each plot into the surveyed grid.
+// between sites and blend the edge of each plot into the terrain grid.
+// V27 preserves these pads and their interpolating neighbours in the source
+// data. Apply this pass once, before the renderer and simulation sample it.
 export function gradeLots(data){
  const [ox,oz,nx,nz,step,cm]=dem
  const pads=[

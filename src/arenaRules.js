@@ -3,11 +3,14 @@ import {botController} from './arenaBots.js'
 import {applyDamage12} from './damage12.js'
 import {kits,cellCost,span,splash} from './combatPulse.js'
 import {createStructures} from './destruction26.js'
+import {orion27,ORION} from './orion27.js'
 export {kits}
 const {sin,cos,hypot,min,max,round,abs}=Math
 const dist=(a,b)=>hypot(a.x-b.x,a.z-b.z)
 const q=x=>round(x*100)/100
 export const sides=['Policija','Gerila']
+// Maximum unacknowledged travel the room can accept from a driver.
+export const driveBudget=24
 const sites=[
  [0,0,'Mara'],[-57.9,127.26,'Stevan'],['posta','Pošta'],
  ['park','Gradski park'],['skolskiTrg','Školski trg'],['topPark','Topoljar'],
@@ -30,6 +33,8 @@ export function canEquip(u,zones){
 export function createMatch({long,players,air,cars,fill=true}){
  const zones=field(long,air),people=new Map(),drones=[],effects=[]
  const structures=createStructures()
+ let resync=false,nextSync=0
+ if(air.withDamage)air=air.withDamage(structures)
  const fieldAir={
    clear:(x,z)=>air.clear(x,z)&&!structures.blocked(x,z),
    place(u,x,z,pad=.35){
@@ -110,8 +115,8 @@ export function createMatch({long,players,air,cars,fill=true}){
      }
    }
  }
- function dent(c,amount,x,z,source){
-   applyDamage12(c,amount,x,z)
+ function dent(c,amount,x,z,source,panel){
+   applyDamage12(c,amount,x,z,panel)
    const driver=people.get(c.driver)
    if(driver){
      hurt(driver,round(amount*47),source)
@@ -123,15 +128,39 @@ export function createMatch({long,players,air,cars,fill=true}){
  const clear=air.clearPulse??air.clear
  function open(a,b){
    const steps=Math.ceil(dist(a,b)/.3)
-   for(let i=1;i<steps;i++)if(!clear(a.x+(b.x-a.x)*i/steps,a.z+(b.z-a.z)*i/steps))return false
+   if(air.clearPath){if(!air.clearPath(a,b,steps))return false}
+   else for(let i=1;i<steps;i++)if(!clear(a.x+(b.x-a.x)*i/steps,a.z+(b.z-a.z)*i/steps))return false
    const x=b.x-a.x,y=(b.y??1.2)-(a.y??1.2),z=b.z-a.z,len=hypot(x,y,z)
    return len<.05||!structures.trace(a,{x:x/len,y:y/len,z:z/len},len)
  }
  const validDir=d=>Array.isArray(d)&&d.length===3&&d.every(Number.isFinite)&&abs(hypot(...d)-1)<=.02
+ function candidates(u,visit){
+   for(const v of people.values())if(u.team!==v.team&&v.hp&&v.car<0&&v.immune<=now)visit(v,0,.69,v.y-.35)
+   for(const v of drones)if(u.team!==v.team&&v.hp)visit(v,1,1.04,v.y)
+   for(const v of zones)if(u.team!==v.owner&&v.hp)visit(v,2,.74,1.2)
+   for(const v of fleet)if(v.damage<1&&v.driver!==u.id&&people.get(v.driver)?.team!==u.team)visit(v,3,1.55,1)
+ }
+ function affect(u,v,k,amount,kit){
+   const [,,,electric,hull]=kits[kit]
+   u.tags++;u.points+=5
+   if(k===0)hurt(v,round(amount),u)
+   else if(k===3)dent(v,amount*hull/220,u.x,u.z,u)
+   else{
+     v.hp=max(0,v.hp-round(amount*electric))
+     if(!v.hp){
+       if(k===1)v.respawn=now+20
+       else v.repair=now+18
+     }
+   }
+   if(v.hp===0||v.damage>=1)u.points+=35
+ }
+ const orion=orion27(structures,candidates,
+   (orb,v,k,f)=>affect(orb.source,v,k,kits[ORION][2]*f,ORION),
+   (orb,hit)=>beam({...orb.start,team:orb.team,kit:ORION,id:orb.source.id},orb,hit?4:-1))
  function pulse(u,dir,continuous=false){
    if(u.next>now+1e-6||u.ready>now||!validDir(dir))return
    const length=hypot(...dir),dx=dir[0]/length,dy=dir[1]/length,dz=dir[2]/length
-   const [,delay,power,electric,hull]=kits[u.kit]
+   const [,delay,power]=kits[u.kit]
    const cost=cellCost(u.kit)
    if(u.charge<cost){u.ready=now+1.25;return}
    // Preserve the fractional remainder of a room tick only for a continuous
@@ -140,10 +169,11 @@ export function createMatch({long,players,air,cars,fill=true}){
    u.flash=now+.14;u.immune=0;u.pulses++
    u.charge-=cost
    if(u.charge<cost)u.ready=now+1.25
+   if(u.kit===ORION){orion.launch(u,{x:dx,y:dy,z:dz},u);return}
    let target,kind=-1,len=span(u.kit)
    if(dy<0)len=min(len,-u.y/dy)
    for(let t=.15;t<len;t+=.3)if(!clear(u.x+dx*t,u.z+dz*t)){len=t;break}
-   const structure=structures.trace(u,{x:dx,y:dy,z:dz},len)
+   const structure=structures.trace(u,{x:dx,y:dy,z:dz},len,.31)
    if(structure)len=structure.distance
    function check(v,k,r,y){
      const x=v.x-u.x,z=v.z-u.z,h=y-u.y
@@ -154,42 +184,38 @@ export function createMatch({long,players,air,cars,fill=true}){
      if(!open(u,v))return
      target=v;kind=k;len=t
    }
-   function candidates(visit){
-     for(const v of people.values())if(u.team!==v.team&&v.hp&&v.car<0&&v.immune<=now)visit(v,0,.69,v.y-.35)
-     for(const v of drones)if(u.team!==v.team&&v.hp)visit(v,1,1.04,v.y)
-     for(const v of zones)if(u.team!==v.owner&&v.hp)visit(v,2,.74,1.2)
-     for(const v of fleet)if(v.damage<1&&people.get(v.driver)?.team!==u.team)visit(v,3,1.55,1)
-   }
-   candidates(check)
+   candidates(u,check)
    const end={x:u.x+dx*len,y:u.y+dy*len,z:u.z+dz*len}
-   if(!target&&structure)structures.damage(structure,u.kit)
+   if(!target&&structure)structures.damage({item:structure.item,point:end},u.kit)
    beam(u,end,kind)
    const base=power*(1-.15*len/85)*(u.bot?.61:1)
-   function affect(v,k,amount){
-     u.tags++;u.points+=5
-     if(k===0)hurt(v,round(amount),u)
-     else if(k===3)dent(v,amount*hull/220,u.x,u.z,u)
-     else{
-       v.hp=max(0,v.hp-round(amount*electric))
-       if(!v.hp){
-         if(k===1)v.respawn=now+20
-         else v.repair=now+18
-       }
-     }
-     if(v.hp===0||v.damage>=1)u.points+=35
-   }
-   if(target)affect(target,kind,base)
-   if(u.kit===5)candidates((v,k,r,y)=>{
+   if(target)affect(u,target,kind,base,u.kit)
+   if(u.kit===5)candidates(u,(v,k,r,y)=>{
      if(v===target)return
      const distance=hypot(v.x-end.x,v.z-end.z,y-end.y)
-     if(distance<splash&&open(end,v)&&open(u,v))affect(v,k,base*(.88-.5*distance/splash))
+     if(distance<splash&&open(end,v)&&open(u,v))affect(u,v,k,base*(.88-.5*distance/splash),u.kit)
    })
+ }
+ function contact(u,c,m){
+   if(c.driver!==u.id||c.damage>=1||!Number.isFinite(m.impact)||m.impact<=0||now<u.impact)return
+   u.impact=now+.32
+   const severity=min(.72,m.impact),other=Number.isInteger(m.other)?fleet[m.other]:null
+   if(other&&other!==c&&other.damage<1&&dist(c,other)<5.1)dent(other,severity*.92,c.x,c.z,u)
+   else if(Number.isInteger(m.lot))structures.contact(m.lot,c,severity)
+   dent(c,severity,c.x-sin(c.angle),c.z-cos(c.angle),undefined,m.panel)
  }
  function input(id,m){
    const u=people.get(id)
    if(!m||!u||!u.hp||winner!==null||m.life!==u.life||![m.x,m.z,m.a,m.y].every(Number.isFinite)||
       abs(m.a)>1e5||!Number.isInteger(m.c)||m.c< -1||m.c>=fleet.length)return
+   if(m.repairCity===true&&now>=nextSync){resync=true;nextSync=now+.45}
    const c=fleet[m.c],enter=m.c!==u.car
+   // Resolve the driver's last contact at the confirmed vehicle position
+   // even if it is still too early to complete the seat change.
+   if(!c&&u.car>=0&&m.exitCar===u.car){
+     contact(u,fleet[u.car],m)
+     if(!u.hp)return
+   }
    if(enter&&now<u.switchAt)return
    if(c&&enter&&(u.car!==-1||c.driver!==-1||c.damage>=1||dist(u,c)>5||dist(m,c)>1.5))return
    if(!c&&enter&&dist(u,m)>4)return
@@ -202,14 +228,11 @@ export function createMatch({long,players,air,cars,fill=true}){
    }
    u.travel=enter?1:max(0,limit-travel)
    if(enter){dismount(u);u.car=m.c;if(c)c.driver=id;u.switchAt=now+.3}
-   u.x=m.x;u.z=m.z;u.yaw=m.a;u.y=min(3,max(1,m.y));u.last=now
+   u.x=m.x;u.z=m.z;u.yaw=m.a;u.y=min(3,max(1,m.y))+(structures.layoutRevision?structures.lift(m.x,m.z):0);u.last=now
    u.active=m.active===true
    if(c){
      c.x=u.x;c.z=u.z;c.angle=m.a
-     if(Number.isFinite(m.impact)&&m.impact>0&&now>=u.impact){
-       u.impact=now+.32
-       dent(c,min(.72,m.impact),c.x-sin(c.angle),c.z-cos(c.angle))
-     }
+     contact(u,c,m)
    }
    if(!u.active||!u.hp){u.hold=null;return}
    if(Number.isInteger(m.k)&&kits[m.k]&&u.kit!==m.k&&canEquip(u,zones))u.kit=m.k
@@ -253,9 +276,10 @@ export function createMatch({long,players,air,cars,fill=true}){
        if(!u.hp||!u.active||now-u.last>.22)u.hold=null
        else pulse(u,u.hold,true)
      }
-     u.travel=min(u.car<0?6:24,u.travel+dt*(u.car<0?12:65))
+     u.travel=min(u.car<0?6:driveBudget,u.travel+dt*(u.car<0?12:65))
    }
    bots?.(now,dt)
+   orion.step(dt)
    for(const z of zones){
      if(!z.hp&&z.repair<=now)z.hp=100
      const present=[0,0]
@@ -291,14 +315,16 @@ export function createMatch({long,players,air,cars,fill=true}){
    if(!Array.from(people.values()).some(p=>p.team===u.team)){winner=1-u.team;reason='leave'}
  }
  function snapshot(){
-   return {t:winner===null?'snap':'over',seq:++seq,left:Math.ceil(left),winner,reason,kills:[...kills],
+   const props=structures.packet(seq+1,resync||winner!==null)
+   resync=false
+   return {t:winner===null?'snap':'over',seq:++seq,elapsed:round(now*1000),left:Math.ceil(left),winner,reason,kills:[...kills],
      p:Array.from(people.values(),u=>[u.id,q(u.x),q(u.z),q(u.yaw),Math.ceil(u.hp),round(u.shield),u.car,u.life,
        max(0,Math.ceil(u.respawn-now)),u.kit,u.points,u.tags,+(u.flash>now),+(u.immune>now),u.team,u.kills,u.deaths,
        u.charge,max(0,round((u.ready-now)*1000)),u.pulses]),
      d:drones.map(d=>[q(d.x),q(d.z),q(d.y),d.hp,d.cycle]),
      z:zones.map(z=>[z.owner,round(z.progress*100),+z.contested,z.hp]),
-     c:fleet.map(c=>[q(c.x),q(c.z),q(c.angle),c.driver,q(c.damage),...(c.dents||[]).map(q)]),
-     props:structures.snapshot(),fx:effects.splice(0)}
+     c:fleet.map(c=>[q(c.x),q(c.z),q(c.angle),c.driver,c.damage>=1?1:min(.99,q(c.damage)),...(c.dents||[]).map(q)]),
+     props,orbs:orion.packet(),fx:effects.splice(0)}
  }
  return {step,input,leave,snapshot,people,zones,drones,fleet,structures}
 }

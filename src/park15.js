@@ -66,12 +66,13 @@ export function createPark15(){
    slab(t,n*1.032+.516,-.161,.286,1.024,.013,stone,2)
  }
  finish('Resavski park · plato i prilazi',false)
- at(center)
+ b.section27('kolo');at(center)
  slab(0,0,-.016,1.55,1.39,.036,0x222427)
  slab(0,0,.02,1.484,1.342,.766,0x302b2b,2)
  slab(0,0,.786,1.506,1.368,.03,0x2a292f)
  slab(0,0,.816,1.375,1.29,.009,0x3f3e40)
- kolo15(root,center,pavingY15+.823)
+ kolo15(root,center,pavingY15+.823).userData.owner27='kolo'
+ b.section27()
  // Four groups, with two facing benches per table and clear axes between them.
  for(const [x,z,r] of tables){
    at(center,x,z,r);level(0)

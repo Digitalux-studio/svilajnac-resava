@@ -1,5 +1,7 @@
 import {grade14,walk14} from './resava14.js'
-// OpenGeoHub GEDTM30 v1.2, Ho & Hengl, CC BY 4.0. Derived as described in RELJEF.md.
+// V27. Ho & Hengl, OpenGeoHub GEDTM30 v1.2 (CC BY 4.0), checked against
+// Mapzen N44E021. See IZVORI.md. Filtering, road crossfalls and footprint
+// adjustments are baked into the same 16 m GTM6 grid, at real vertical scale.
 import {gunzipSync} from 'fflate'
 import bytes from '../data/relief.bin'
 

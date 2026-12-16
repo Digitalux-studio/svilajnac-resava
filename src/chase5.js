@@ -13,6 +13,7 @@ export function chaseRig(){
  let sway=0,accel=0
  return function(cam,g,dt,t,h,reset){
    const c=g.driving,back=!!g.held.KeyC,a=c.angle,cs=cos(a),sn=sin(a)
+   const phone=g.touchAim&&!g.disaster
    const cut=reset||c!==last||hypot(x-c.x,z-c.z)>5||!dt
    const ease=(v,w,f)=>cut?w:v+(w-v)*(1-Math.exp(-f*dt))
    const m=reduced?0:1
@@ -27,10 +28,10 @@ export function chaseRig(){
    load=ease(load,c.pitch*12,6)
    bank=ease(bank,clamp(c.yawRate*.019+c.roll*.14-sway*.023,-.039,.039),5.6)
    lead=ease(lead,clamp(c.yawRate*.63+(c.steer||0)*.84*rollIn,-.92,.92),6.3)
-   const path=a-clamp(c.drift,-.45,.45)*.64*smooth(2,9,c.speed)
-   yaw=cut?a:yaw+wrap(path-yaw)*(1-Math.exp(-dt*(6.3+abs(c.yawRate)*2.2)))
-   if(g.t>g.lookTime&&v>1&&!(g.disaster&&(g.held.fire||g.held.KeyQ))){
-     const r=Math.exp(-dt*3.6)
+   const path=a-clamp(c.drift,-.45,.45)*(phone?.34:.64)*smooth(2,9,c.speed)
+   yaw=cut?a:yaw+wrap(path-yaw)*(1-Math.exp(-dt*((phone?10.8:6.3)+abs(c.yawRate)*2.2)))
+   if(g.t>g.lookTime&&v>(phone?.28:1)&&!(g.disaster&&(g.held.fire||g.held.KeyQ))){
+     const r=Math.exp(-dt*(phone?5.8:3.6))
      g.orbit*=r;g.orbitY*=r
    }
    const angle=yaw+(back?PI:0)+g.orbit,sa=sin(angle),ca=cos(angle)
@@ -46,8 +47,9 @@ export function chaseRig(){
    }else{
      const span=5.59+.87*k+(.19*load+.24*accel)*m
      const height=1.21-.15*k+.26*(back?1:0)
-     const arc=direct?0:sway*m
+     const arc=direct?0:sway*m*(phone?.55:1)
      arm.set(sa*span+ca*arc,1.24+k*.95+(g.disaster?0:g.orbitY*3.52)-.2*load*m-slope*.6,ca*span-sa*arc)
+     if(phone)arm.y+=.52*(1-smooth(4,14,speed))
      const max=arm.length()
      arm.normalize()
      let clear=max
@@ -64,7 +66,7 @@ export function chaseRig(){
      const ahead=direct?0:lead*smooth(4,12,v)
      cam.lookAt(c.x-sa*3.65+ca*ahead,h+1.11+slope*.54-.09*load*m,c.z-ca*3.65-sa*ahead)
      cam.fov=54.8+13.4*k*m+Math.max(0,4-dist)*3+clamp(v-speed,-3,3)*.28*m+Math.max(0,1.25-cam.aspect)*20
-     cam.rotateZ(m*(direct?0:bank))
+     cam.rotateZ(m*(direct?0:bank)*(phone?.56:1))
    }
    if(g.disaster){
      // Give the arcade sight continuous vertical control, including targets

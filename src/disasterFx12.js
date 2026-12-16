@@ -24,6 +24,12 @@ export function disasterFX(scene,shadow){
    m.frustumCulled=false;m.count=0;root.add(m);return m
  }
  const line=batch(new T.CylinderGeometry(.72,1,1,5),0xffffff,56)
+ line.setColorAt(0,colors[0])
+ const orb=batch(new T.IcosahedronGeometry(1,1),0xffffff,60)
+ const trail=batch(new T.CylinderGeometry(.88,.03,1,8),0xffffff,60)
+ trail.setColorAt(0,colors[0])
+ trail.material.transparent=true;trail.material.opacity=.72
+ trail.material.blending=T.AdditiveBlending;trail.material.depthWrite=false
  const markers=[0,1].map(t=>batch(icon(t),colors[t],48))
  const frustum=new T.Frustum(),bounds=new T.Sphere(new V(),.6)
  let arena
@@ -65,13 +71,28 @@ export function disasterFX(scene,shadow){
    aim.o.copy(cam.position);aim.o.y-=ground(cam.position.x,cam.position.z)
    cam.getWorldDirection(aim.d);aim.car=g.driving;s.aim=aim
    response(g,s,cam,t)
+   if(s.orbs?.length||orb.count){
+     orb.count=trail.count=0
+     for(const v of s.orbs||[]){
+       a.set(v.x,ground(v.x,v.z)+v.y,v.z)
+       if(a.distanceToSquared(cam.position)<.27)continue
+       b.set(v.d.x,v.d.y,v.d.z).normalize()
+       q.setFromUnitVectors(y,b)
+       const r=.149+.022*Math.sin(t*31+v.id)
+       place(orb,a,q,scale.set(r,r*1.28,r))
+       trail.setColorAt(trail.count,colors[v.team])
+       const len=Math.min(2.07,a.distanceTo(cam.position)*.68)
+       place(trail,a.addScaledVector(b,-len*.5),q,scale.set(.177,len,.177))
+     }
+     if(trail.count)trail.instanceColor.needsUpdate=true
+   }
    line.count=markers[0].count=markers[1].count=0
    for(const u of s.targets||s.actors||s.units){
      const drone=u.drone||(u.hp===undefined&&u.life!==undefined)
      if((drone?u.life:u.hp)<=0||u.disabled||u.driving)continue
      const d=Math.hypot(g.p.x-u.x,g.p.z-u.z)
      if(d>65)continue
-     a.set(u.x,ground(u.x,u.z)+(drone?u.y+.8:u.vehicle?2.92:2.22),u.z)
+     a.set(u.x,ground(u.x,u.z)+(drone?u.y+.8:(s.structures?.lift(u.x,u.z)||0)+(u.vehicle?2.92:2.22)),u.z)
      bounds.center.copy(a)
      if(s.online&&!frustum.intersectsSphere(bounds))continue
      place(markers[u.team],a,cam.quaternion,scale.setScalar(Math.min(.39,.102+d*.0059)))

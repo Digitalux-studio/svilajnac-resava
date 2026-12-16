@@ -1,14 +1,15 @@
 import * as T from 'three'
 import {bike} from './cycles.js'
 import {cycles,lamps,seats,bands,terraces,posts,steps} from './promenade.js'
+import {paving27,seatBorder27,cover27,lampDetails27,octagonalBoard27} from './carsija27.js'
 import {shared} from './graphics.js'
-const {sin,cos,atan2,hypot,PI,sqrt,min,max}=Math
+const {sin,cos,PI,min,max}=Math
 const tau=PI*2, iron=0x343539,dark=0x202129,chrome=0x918f8c,low=0x545258,marble=0xb6b2ae
 const wood=[0x914f30,0x905332,0x955437,0xa5643b,0x8b4a29,0x84462c]
 const pick=(arr,n)=>arr[Math.floor(n*arr.length)]
 const cube=new T.BoxGeometry(),tube=new Map()
 function merge(){
- const pos=[],norm=[],rgb=[],ids=[]
+ const pos=[],norm=[],rgb=[],ids=[],courses=[]
  const mtx=new T.Matrix4(),rot=new T.Quaternion(),c=new T.Color(),s=new T.Vector3(),o=new T.Vector3(),p=new T.Vector3(),n=new T.Vector3(),axis=new T.Vector3(0,1,0)
  function add(g,color,x,y,z,w,h,d,a=0,lean=0){
    const base=pos.length/3,q=g.attributes.position,b=g.attributes.normal
@@ -30,6 +31,18 @@ function merge(){
    else for(let j=0;j<q.count;j++)ids.push(base+j)
  }
  function box(...a){add(cube,...a)}
+ // A convex horizontal inlay in the same indexed batch as the furniture.
+ function top(color,y,points,tiles){
+   const base=pos.length/3
+   c.setHex(color)
+   for(let i=0;i<points.length;i++){
+     const [x,z]=points[i]
+     pos.push(x,y,z);norm.push(0,1,0);rgb.push(c.r,c.g,c.b)
+     if(tiles)courses.push(tiles[i][0],tiles[i][1])
+     else courses.push(.5,.5) // solid plate, no stone joints
+   }
+   for(let i=1;i<points.length-1;i++)ids.push(base,base+i,base+i+1)
+ }
  function cyl(col,x,y,z,r,h,k=8,rt=r,a=0){
    const ratio=Math.round(rt/r*100)/100,id=k+'/'+ratio
    if(!tube.has(id))tube.set(id,new T.CylinderGeometry(ratio,1,1,k))
@@ -45,12 +58,13 @@ function merge(){
    let g=new T.BufferGeometry()
    g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(norm,3));g.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
    g.setIndex(ids)
+   if(courses.length)g.setAttribute('uv',new T.Float32BufferAttribute(courses,2))
    const m=new T.Mesh(g,mat)
    m.castShadow=shadow;m.receiveShadow=true
    m.position.y=.09;m.updateMatrix();m.matrixAutoUpdate=false
    group.add(m)
  }
- return {box,cyl,bar,finish,add}
+ return {box,cyl,bar,finish,add,top}
 }
 function point(x,z,a){
  const c=cos(a),s=sin(a)
@@ -72,10 +86,9 @@ function materials(){
  lit=new T.MeshStandardMaterial({vertexColors:true,roughness:.43,emissive:0xffdfaf})
  stone=new T.MeshStandardMaterial({vertexColors:true,roughness:.69,metalness:.05})
  stone.onBeforeCompile=s=>{
-   s.vertexShader='varying vec3 walk;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n walk=position;')
-   s.fragmentShader='varying vec3 walk;\n'+s.fragmentShader.replace('#include <map_fragment>',`
-    mat2 angle=walk.z<91.?mat2(.984,-.179,.179,.984):mat2(.902,-.432,.432,.902);
-    vec2 grid=angle*walk.xz*11.;
+   s.vertexShader='varying vec2 paving27;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n paving27=uv;')
+   s.fragmentShader='varying vec2 paving27;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+    vec2 grid=paving27;
     vec2 uv=abs(fract(grid)-.5);
     vec3 h=fract(floor(grid).xyx*.1031);
     h+=dot(h,h.yzx+33.33);
@@ -104,6 +117,10 @@ export function makeQuarter(lo,hi){
    cyl(iron,x,4.204,z,.309,.05,16,.302)
    glow.cyl(0xfff2db,x,4.165,z,.212,.06,12,.273)
    cyl(iron,x,4.254,z,.287,.067,16,.048)
+   if(z<139){
+     lampDetails27(metalwork,x,z,pt,iron,dark)
+     continue
+   }
    const [u,v]=pt(.275,0)
    cyl(iron,u,.708,v,.139,.422,12,.164)
    cyl(dark,u,.933,v,.157,.022,12)
@@ -117,11 +134,12 @@ export function makeQuarter(lo,hi){
    cyl(iron,x,.018,z,.117,.036)
  }
  for(const [x,z,oct,a] of seats.filter(local)){
-   const sides=oct?8:4,w=oct?1.524:2.36,d=oct?1.524:1.89
+   const sides=oct?8:4,w=oct?1.524:2.36,d=oct?1.524:1.89,first=z<139
    const plank=()=>pick(wood,rnd())
    if(oct){
-     cyl(0x857f79,x,.148,z,1.523,.296,8,1.523,a+PI/8)
-     cyl(dark,x,.395,z,1.255,.39,8,1.255,a+PI/8)
+     const plinth=first?.388:.296,core=first?1.017:1.255
+     cyl(0x857f79,x,plinth/2,z,1.523,plinth,8,1.523,a+PI/8)
+     cyl(dark,x,.395,z,core,.39,8,core,a+PI/8)
      cyl(0x443225,x,.782,z,1.035,.421,8,1.035,a+PI/8)
    }else{
      box(marble,x,.19,z,w*2-.1,.38,d*2-.1,a)
@@ -132,9 +150,15 @@ export function makeQuarter(lo,hi){
      let b=a+tau*j/sides,pt=point(x,z,b)
      let r=oct?w:j%2?w:d,l=oct?0:j%2?d:w
      let length=rp=>oct?rp*.828-.009:2*(l-r+rp)-.06
-     function edge(col,h,t,depth,th,wide=length(t),off=0){
-        let [u,v]=pt(off,t)
-        timber.box(col,u,h,v,wide,th,depth,b)
+     if(!oct&&first){
+       // The square seats stop at an exposed stone corner (photo 2).
+       const [u,v]=pt(l-.73,r-.73)
+       box(marble,u,.817,v,.427,.16,.427,b)
+     }
+     function edge(col,h,t,depth,th){
+        const [u,v]=pt(0,t)
+        if(oct&&first)octagonalBoard27(timber,col,u,h,v,length(t),th,depth,b)
+        else timber.box(col,u,h,v,!oct&&first?2*(l-(h<.5?.56:.95)):length(t),th,depth,b)
      }
      for(let k=0;k<5;k++)edge(plank(),.428,r-.061-.104*k,.099,.083)
      for(let k=0;k<4;k++)edge(plank(),.521+k*.11,r-.523-k*.01,.083,.101)
@@ -150,12 +174,19 @@ export function makeQuarter(lo,hi){
      }
      for(let t=0;t<5;t++){
        const [u,v]=pt((rnd()-.5)*(len-.12),distance-.095-rnd()*.24)
-       const h=.17+.311*rnd()
+       const h=(oct&&first?.296:.17)+.311*rnd()
        cyl(pick([0x899248,0x849759,0x596b37,0x598152,0x6b8939],rnd()),u,.86+h*.28,v,.051+rnd()*.059,h,5,.011)
        cyl(pick([0xb7a2cf,0xf1d78a,0xbc9caa],rnd()),u,.835+h*.76,v,.039,.087,4,.018)
      }
-     const [lightX,lightZ]=pt(0,distance-.118)
-     glow.box(0xffddaf,lightX,.961,lightZ,.125,.043,.072,b)
+     if(oct&&first){
+       seatBorder27(drains,pt)
+       // Keep the inset light above the soil rather than buried inside it.
+       const [u,v]=pt(0,distance-.064)
+       glow.box(0xffddaf,u,1.001,v,length(distance-.064),.019,.033,b)
+     }else{
+       const [lightX,lightZ]=pt(0,distance-.118)
+       glow.box(0xffddaf,lightX,.961,lightZ,.125,.043,.072,b)
+     }
    }
  }
  for(const [x,z,a,col] of terraces.filter(local)){
@@ -207,21 +238,8 @@ export function makeQuarter(lo,hi){
      box(0x797573,l,.00783*m,n,.206,.018+.0157*m,.071,a)
    }
  }
- for(const [x,z,u,v,w] of bands.filter(local)){
-   const a=atan2(z-v,u-x),l=hypot(u-x,z-v),pt=point(x,z,a)
-   drains.box(0x585758,(x+u)/2,.004,(v+z)/2,l,.008,w,a)
-   const [c,d]=pt(l/2,-w/2-.018)
-   drains.box(0x242424,c,.004,d,l,.008,.018,a)
-   for(let m=9.4;m<l;m+=16.72){
-      const [xx,zz]=pt(m,.27)
-      drains.cyl(0x3d3b39,xx,.004,zz,.286,.009,20)
-      drains.cyl(0x575453,xx,.012,zz,.261,.009,20)
-      for(let i=-5;i<=5;i++){
-        let [X,Z]=pt(m,.27+i*.04)
-        drains.box(0x323234,X,.017,Z,sqrt(.226**2-(i*.04)**2)*2,.006,.009,a)
-      }
-   }
- }
+ paving27(drains,bands.filter(local))
+ cover27(drains,point,local)
  for(const b of cycles.filter(local))bike(metalwork,...b)
  metalwork.finish(g,metal)
  timber.finish(g,bronze)

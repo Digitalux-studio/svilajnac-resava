@@ -1500,17 +1500,17 @@ function emitterParts(){
 // Fictional field devices. Each kit has an independently authored profile
 // and indicator shapes. Cache the indexed surfaces only after first use.
 const deviceCache=[]
-const deviceNames=['Iskra','Eho','Talas','Spektar','Žaoka','Nova']
+const deviceNames=['Iskra','Eho','Talas','Spektar','Žaoka','Nova','Orion']
 const deviceTips=[[0,.027,-.245],[0,.048,-.234],[0,.013,-.486],[0,.055,-.63],
- [-.085,.26,-.31],[0,.051,-.198]]
+ [-.085,.26,-.31],[0,.051,-.198],[0,.062,-.59]]
 function arcadeDevice(k){
   const body=new Surface(),metal=new Surface(),grip=new Surface(),light=new Surface(),glass=new Surface()
   const parts=[body,metal,new Surface(),grip,light,glass]
-  const ink=[0x48eeff,0xff69df,0x80ffb6,0xffcb42,0x749aff,0xff5823][k]
-  const caseColor=[0xdde9ed,0x693785,0x137a69,0x8a2516,0x3549a0,0xea6a25][k]
+  const ink=[0x48eeff,0xff69df,0x80ffb6,0xffcb42,0x749aff,0xff5823,0x6cfff6][k]
+  const caseColor=[0xdde9ed,0x693785,0x137a69,0x8a2516,0x3549a0,0xea6a25,0x442577][k]
   const mask=parts[2]
   gloveParts(grip,mask,metal,k===3)
-  // Glove pads and a brushed wrist band follow the same anchor on all six.
+  // Glove pads and a brushed wrist band follow the same anchor.
   metal.round([.059,-.132,.004],[.066,.026,.081],gun,.011,[.28,.11,-.32],1)
   for(let j=0;j<3;j++)light.block([.04+.012*j,-.123,.035],[.007,.014,.006],ink,[.2,.07,-.33])
   mask.round([0,-.061,-.044],[.075,.185,.089],coal,.028,[.25,0,0])
@@ -1584,6 +1584,28 @@ function arcadeDevice(k){
     }
     glass.ellipsoid([0,.037,-.059],[.019,.013,.017],white,12,6)
     for(let j=0;j<3;j++)light.block([-.038+j*.036,.008,-.014],[.009,.027,.009],ink)
+  }else if(k===6){
+    // Orion: three floating violet hoops around a luminous turquoise core.
+    mask.round([0,-.01,-.251],[.098,.076,.466],coal,.02)
+    body.round([0,.041,-.118],[.168,.12,.149],caseColor,.043)
+    for(const side of [-1,1]){
+      metal.round([side*.099,.045,-.333],[.043,.056,.45],gun,.019)
+      light.round([side*.097,.079,-.33],[.012,.011,.39],ink,.004)
+      for(let j=0;j<5;j++)body.round([side*.097,.067,-.155-j*.075],[.051,.034,.014],caseColor,.005)
+    }
+    for(let i=0;i<3;i++){
+      const z=-.19-i*.17,r=.111-i*.007
+      const ring=rad=>samples(28,t=>[rad*cos(t*tau),.063+rad*sin(t*tau),z])
+      body.pipe(ring(r),.021,caseColor,8,true)
+      light.pipe(ring(r-.021),.005,ink,6,true)
+      for(let j=0;j<6;j++){
+        const a=tau*j/6+i*.4
+        metal.round([r*cos(a),.063+r*sin(a),z],[.039,.043,.057],silver,.009,[0,0,a],1)
+      }
+    }
+    light.ellipsoid([0,.063,-.354],[.061,.061,.064],ink,18,9)
+    glass.ellipsoid([0,.063,-.329],[.031,.031,.039],white,14,6)
+    for(let i=-1;i<=1;i++)light.block([i*.032,.054,-.038],[.012,.04,.008],ink)
   }else{
     // Nova: a sealed copper sphere with curved light seams.
     const xyz=[0,.047,-.094]
@@ -1620,7 +1642,7 @@ export function createPulse(){
   const panel=pulseDisplay()
   const materials=[trimMaterial,alloy,soot,polymer,bright.clone(),bright,panel.material]
   for(let i=0;i<emitter.length;i++)add(handheld,emitter[i],materials[i],false,false)
-  const colors=[0x71edff,0xf7a7ff,0x68ffc2,0xffda56,0x92a7ff,0xff704c]
+  const colors=[0x71edff,0xf7a7ff,0x68ffc2,0xffda56,0x92a7ff,0xff704c,0x74ffe2]
   const variants=[]
   const accent=bright.clone(),shell=trimMaterial.clone()
   let variant=-1,current=handheld
@@ -1636,7 +1658,7 @@ export function createPulse(){
           const model=variants[kit]=new T.Group()
           const geo=deviceCache[kit]??=arcadeDevice(kit)
           model.name=deviceNames[kit]
-          model.scale.setScalar(kit===3?.81:kit===5?.744:.826)
+          model.scale.setScalar(kit===3?.81:kit===5?.744:kit===6?.691:.826)
           for(let j=0;j<geo.length;j++)add(model,geo[j],materials[j],false,false)
           root.add(model)
         }
@@ -1651,7 +1673,7 @@ export function createPulse(){
       }
     }
     if(current!==handheld){
-      const arc=kit===4?sin(kick*PI):0,orb=kit===5?kick:0
+      const arc=kit===4?sin(kick*PI):0,orb=kit===5?kick:kit===6?-kick*.47:0
       current.position.set((kit===3?.19:.151)-arc*.158,-.157+.026*arc+.02*orb,-.322-.12*orb)
       current.rotation.set(.063-.8*arc+.17*orb,.142+.63*arc,-.078-.59*arc+.09*orb,'YXZ')
       current.updateMatrix()

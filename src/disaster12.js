@@ -6,6 +6,7 @@ import {obstacles,rand} from './traffic12.js'
 import {applyDamage12} from './damage12.js'
 import {kits,aimRay,cellCost,span,splash,sceneImpact} from './combatPulse.js'
 import {createStructures} from './destruction26.js'
+import {orion27,ORION} from './orion27.js'
 const {cos,sin,hypot,atan2,abs,min,max}=Math
 const distance=(a,b)=>hypot(a.x-b.x,a.z-b.z)
 const xyz=(x,y,z)=>({x,y,z})
@@ -17,13 +18,29 @@ export function startDisaster(g){
  const vehicles=Array.from({length:8},(_,i)=>member(i+14,true))
  const actors=[...vehicles,...units],space=obstacles()
  space.init(g.solids.grid)
- const s=g.disaster={p:g.p,seed:15,units,vehicles,actors,space,air:droneSpace(g),bolts:[],wave:1,limit:120,drops:0,
-   structures:createStructures(),kit:0,kitName:kits[0][0],select(i=(s.kit+1)%kits.length){
+ const structures=createStructures(),air=droneSpace(g).withDamage(structures),clear=space.clear
+ space.clear=(x,z,m)=>clear(x,z,m,structures)
+ const s=g.disaster={p:g.p,seed:15,units,vehicles,actors,space,air,bolts:[],wave:1,limit:120,drops:0,
+   structures,kit:0,kitName:kits[0][0],select(i=(s.kit+1)%kits.length){
      if(!Number.isInteger(i)||!kits[i])return
      s.kit=i;s.kitName=kits[i][0]
      g.info(s.kitName+'   ·   '+(i+1)+' / '+kits.length)
    },
    clear(){for(const v of vehicles)if(v.body)g.world.removeCollider(v.body,false)}}
+ s.orion=orion27(structures,(_,visit)=>{
+   for(const v of s.targets){
+     if((!v.team&&!v.vehicle)||v.disabled||(v.drone?v.life:v.hp)<=0)continue
+     visit(v,v.vehicle?3:v.drone?1:0,v.vehicle?1.63:v.drone?1.04:.67,v.y)
+   }
+   for(const c of g.cars)if(c!==g.driving&&c.damage<1)visit(c,3,1.52,.94)
+ },(a,v,k,f)=>{
+   if(k===3&&!v.vehicle)applyDamage12(v,kits[ORION][2]*f*kits[ORION][4]/220,a.x,a.z)
+   else affect(g,v,ORION,f,a)
+ },(a,hit)=>{
+   g.emit('burst',a)
+   if(!hit)sceneImpact(g,a.start,a.d,span(ORION)-a.remaining,ORION,0)
+ })
+ s.orbs=s.orion.flying
  replenish(g,true)
  deploy(g)
  g.world.step()
@@ -32,7 +49,7 @@ export function startDisaster(g){
 // scattering the patrols through the roofs, river and private yards.
 function replenish(g,first){
  const s=g.disaster,p=g.p,slots=[],walk=[],a=p.angle
- if(!first&&!s.actors.some(u=>u.respawn<=g.t&&(u.hp<=0||distance(p,u)>=165))){
+ if(!first&&!s.actors.some(u=>!u.disabled&&u.respawn<=g.t&&(u.hp<=0||distance(p,u)>=165))){
    s.next=g.t+.65
    return
  }
@@ -57,7 +74,7 @@ function replenish(g,first){
  }
  for(const list of [walk,slots])list.sort((a,b)=>a.rank-b.rank)
  for(const u of s.actors){
-   if(u.hp>0&&distance(p,u)<165||u.respawn>g.t)continue
+   if(u.disabled||u.hp>0&&distance(p,u)<165||u.respawn>g.t)continue
    const car=u.vehicle
    const slot=(car?slots:walk).find(l=>!s.actors.some(o=>o!==u&&(o.hp>0||o.body)&&distance(o,l)<(o.vehicle?(car?12:4):car?4:4.8))&&!g.cars.some(o=>distance(l,o)<4.7))
    if(!slot)continue
@@ -106,18 +123,47 @@ function down(g,u){
    u.disabled=true;u.speed=0;u.hp=1;u.damage=1;g.emit('burst',eye(u))
  }else u.respawn=g.t+9
 }
+function affect(g,hit,kit,scale,dest){
+ const s=g.disaster,[,,power,electric,hull]=kits[kit]
+ const award=!!hit.team
+ if(award){g.hits++;g.score+=10;g.emit('tag')}
+ const amount=power*scale
+ if(hit.vehicle)applyDamage12(hit,amount*hull/220,dest.x,dest.z)
+ if(hit.drone){hit.burn=.12;hit.life=max(0,hit.life-amount*electric/21)}
+ else hit.hp=max(0,hit.hp-amount*(hit.vehicle?hull:1)/27)
+ if(hit.vehicle&&hit.damage>=1)hit.hp=0
+ if((hit.drone?hit.life:hit.hp)<=0){
+   down(g,hit)
+   if(award){
+     g.score+=hit.vehicle?140:hit.drone?100:60;s.drops++;g.play('checkpoint')
+     g.hp=min(100,g.hp+6)
+   }
+ }
+}
 function shoot(g){
  const p=g.p,s=g.disaster,kit=s.kit,cost=cellCost(kit)
  if(g.charge<cost){g.load();return}
- const [,delay,power,electric,hull]=kits[kit],range=span(kit)
+ const [,delay,power,,hull]=kits[kit],range=span(kit)
  const {o,d}=aimRay(g,s,false),ignore=g.driving?.body||g.human
+ g.charge-=cost;g.cool=delay;g.kick=1;g.fired++;g.play('pulse')
+ if(g.charge<cost)g.load()
+ if(kit===ORION){
+   s.orion.launch(o,d,{team:0})
+   return
+ }
  const block=g.world.castRay(new R.Ray(o,d),range,true,undefined,undefined,ignore)
  let len=block?.timeOfImpact??range,hit=null
  if(d.y<0)len=min(len,-o.y/d.y)
- const structure=s.structures.trace(o,d,len)
+ const owner=block&&g.solids?.handles?.get(block.collider.handle)
+ let structure=s.structures.trace(o,d,len,.135)
+ if(owner!==undefined){
+   const index=s.structures.lookup.get(owner)
+   if(index!=null&&s.structures.hp[index]&&(!structure||structure.distance>=len-.135))
+     structure={item:s.structures.items[index],distance:len}
+ }
  if(structure)len=structure.distance
  for(const u of s.targets){
-   if(!u.team||u.disabled||(u.drone?u.life:u.hp)<=0)continue
+   if((!u.team&&!u.vehicle)||u.disabled||(u.drone?u.life:u.hp)<=0)continue
    const x=u.x-o.x,y=u.y-o.y,z=u.z-o.z
    const t=x*d.x+y*d.y+z*d.z
    if(t<.01||t>len+(u.vehicle?2.9:0))continue
@@ -130,23 +176,9 @@ function shoot(g){
  const dest=xyz(o.x+d.x*len,o.y+d.y*len,o.z+d.z*len)
  const origin=g.driving?xyz(p.x,1.61,p.z):xyz(p.x+cos(p.angle)*.2,p.y-.18,p.z-sin(p.angle)*.2)
  beam(s,origin,dest,0)
- g.charge-=cost;g.cool=delay;g.kick=1;g.fired++;g.play('pulse')
- if(g.charge<cost)g.load()
- function affect(hit,scale){
-   g.hits++;g.score+=10;g.emit('tag')
-   const amount=power*scale
-   if(hit.vehicle)applyDamage12(hit,amount*hull/220,dest.x,dest.z)
-   if(hit.drone){hit.burn=.12;hit.life=max(0,hit.life-amount*electric/21)}
-   else hit.hp=max(0,hit.hp-amount*(hit.vehicle?hull:1)/27)
-   if(hit.vehicle&&hit.damage>=1)hit.hp=0
-   if((hit.drone?hit.life:hit.hp)<=0){
-     down(g,hit);g.score+=hit.vehicle?140:hit.drone?100:60;s.drops++;g.play('checkpoint')
-     g.hp=min(100,g.hp+6)
-   }
- }
- if(hit)affect(hit,1)
+ if(hit)affect(g,hit,kit,1,dest)
  else if(structure){
-   s.structures.damage(structure,kit)
+   s.structures.damage({item:structure.item,point:dest},kit)
    sceneImpact(g,o,d,len,kit,0)
  }else if(block&&block.timeOfImpact===len){
    const car=g.cars.find(c=>c.body.handle===block.collider.handle)
@@ -160,9 +192,9 @@ function shoot(g){
  if(kit===5){
    g.emit('burst',dest)
    for(const v of s.targets){
-     if(v===hit||!v.team||v.disabled||(v.drone?v.life:v.hp)<=0)continue
+     if(v===hit||(!v.team&&!v.vehicle)||v.disabled||(v.drone?v.life:v.hp)<=0)continue
      const r=hypot(v.x-dest.x,v.z-dest.z,v.y-dest.y)
-     if(r<splash&&clearShot(g,o,v)&&clearShot(g,dest,v))affect(v,.88-.5*r/splash)
+     if(r<splash&&clearShot(g,o,v)&&clearShot(g,dest,v))affect(g,v,kit,.88-.5*r/splash,dest)
    }
  }
 }
@@ -209,19 +241,20 @@ function stepPatrol(g,u,dt){
  u.wait-=dt;u.flash=max(0,u.flash-dt*6.5)
  const d=distance(u,p)
  if(d>112)return
+ if(s.structures.layoutRevision)u.y=(u.vehicle?1.74:1.28)+s.structures.lift(u.x,u.z)
  if(u.vehicle)advancePatrol(g,u,dt)
  else{
    // Short patrol on the actual curb, never a straight line through houses.
    const phase=g.t*.86+u.id*2.6,offset=sin(phase)*min(2.35,u.room)
-   const x=u.cx+offset*u.dx,z=u.cz+offset*u.dz
+   const dx=u.cx+offset*u.dx-u.x,dz=u.cz+offset*u.dz-u.z
+   const step=hypot(dx,dz),k=step>.0001?min(1,dt*2.15/step):0
+   // The curb target can be clear on the far side of a wreck. Check
+   // the actual next foot position as the patrol catches up to it.
+   const x=u.x+dx*k,z=u.z+dz*k
    const free=hypot(x-p.x,z-p.z)>(g.driving?2.35:.72)&&s.space.clear(x,z,.34)&&!s.structures.blocked(x,z)
      &&!s.vehicles.some(c=>hypot(x-c.x,z-c.z)<3.1)
-   const step=hypot(u.x-x,u.z-z)
-   u.speed=free?min(2.15,step/dt):0
-   if(free&&step>.0001){
-     const k=u.speed*dt/step
-     u.x+=(x-u.x)*k;u.z+=(z-u.z)*k
-   }
+   u.speed=free&&k?min(2.15,step/dt):0
+   if(free){u.x=x;u.z=z}
    const target=u.target
    const a=target&&u.wait>1?atan2(u.x-target.x,u.z-target.z):atan2(-u.dx*cos(phase),-u.dz*cos(phase))
    u.yaw+=atan2(sin(a-u.yaw),cos(a-u.yaw))*min(1,dt*7)
@@ -281,6 +314,7 @@ export function stepDisaster(g,dt,fire){
  if(!s.targets||s.targets.length!==s.actors.length+g.foes.length)s.targets=s.actors.concat(g.foes)
  if(!fire)s.assist=false
  if(fire&&g.cool<=0&&!g.reload)shoot(g)
+ s.orion.step(dt)
  for(const u of s.actors)stepPatrol(g,u,dt)
  for(const u of g.foes)stepDrone(g,u,dt)
  if(!g.hp)g.finish(false)

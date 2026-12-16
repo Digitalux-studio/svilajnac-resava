@@ -14,7 +14,7 @@ const setups=[
  {map:gold,bin:d1,h:.39,az:-1.14,tint:0xffd8aa,env:.471,intensity:4.38,hemi:.88,horizon:0xffddbf,expo:1.01},
  {map:dusk,bin:d2,h:.218,az:1.98,tint:0xff8952,env:.24,intensity:2.41,hemi:.47,horizon:0xcfb4c8,expo:1.16}
 ]
-export const shared={sun:{value:new T.Vector3(0,1,0)},carLight:{value:new T.Vector4(9000,9000,0,1)},stopLight:{value:0},wet:{value:.6},clock:{value:0},twilight:{value:0}}
+export const shared={sun:{value:new T.Vector3(0,1,0)},carLight:{value:new T.Vector4(9000,9000,0,1)},fireLight27:{value:new T.Vector4()},stopLight:{value:0},wet:{value:.6},clock:{value:0},twilight:{value:0}}
 export function makeShadow(){
  const c=document.createElement('canvas');c.width=c.height=128
  const ctx=c.getContext('2d'),g=ctx.createRadialGradient(64,64,0,64,64,64)
@@ -166,5 +166,5 @@ export function atmosphere(scene,renderer,initial=0){
   }
  }
  quality(1)
- return {update,quality,sky,setFilm,ready:sky(initial),sunlight,dome,get index(){return at}}
+ return {update,quality,sky,setFilm,ready:sky(initial),sunlight,dome,direction:sun,get index(){return at}}
 }

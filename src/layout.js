@@ -103,7 +103,8 @@ if(typeof __BASE11__==='undefined'||!__BASE11__){restoreRail11(data);park11(data
 const clear13=new Set('-56.72,277.05 -46.91,319.6 -184.4,558.98 -243.22,381.66 -247.98,387.22 -159.11,588.11 -165.04,596.83 -172.21,595.09 -161.53,605.62 -144.69,594.06 -151.01,597.36 -163.6,582.08 -164.16,601.07 -155.84,571.74 -156.86,596.23 -156.28,604.8 -178.69,596.86 -184.4,595.99 -151.46,475.02 -150.04,482.8 -143.84,483.73 -161.22,475.77 -172.15,466.63'.split(' '))
 for(const p of data.plants)if(clear13.has(p[0]+','+p[1]))p[2]=0
 data.buildings=data.buildings.filter(b=>![-1610,-7322,-658,-6571].includes(b[0]))
-data.plants.push([-149.33,471.38,3.76,0,'burgundy'],[-158.03,472.39,4.3,0,'round'],[-124.2,490.83,7.9,1],[-176.9,451.82,5.2,0])
+// Keep the hotel tree and its collider on the lawn outside the west wall.
+data.plants.push([-149.33,471.38,3.76,0,'burgundy'],[-158.03,472.39,4.3,0,'round'],[-124.2,490.83,7.9,1],[-178.06,450.65,5.2,0])
 for(let i=0;i<10;i++)data.plants.push([-153.22+.66*i,473.7-.24*i,.73+.14*Math.sin(i*2),3,i%4===2?'burgundy-round':'round'])
 for(const o of data.props)if(o[0]===-171.57&&o[1]===603.73){o[0]=-169.3;o[1]=605.23}
 clearPark14(data)
@@ -118,6 +119,7 @@ clearFence16(data)
 prepareQuay17(data)
 import {arrangePetra18} from './petra18.js'
 arrangePetra18(data)
+import {fitKerbs27} from './kerbs27.js'
 // Offline ground edits at the 43 measured carriageway contacts. Keep the
 // original plot ids, store references, entrances, pins and physics in sync.
 if(typeof __BASE19__==='undefined'||!__BASE19__){
@@ -134,6 +136,7 @@ if(typeof __BASE19__==='undefined'||!__BASE19__){
     for(const a of bayAddresses)if(a.osmid===b[0]){a.x=b[1];a.z=b[2]}
   }
   for(const k in tiles)Object.assign(data.tiles[k],tiles[k])
+  fitKerbs27(data,bayOutlets)
 }
 // V20, Nikole Tesle, -5823. Move the pole along the pavement, clear
 // of the garage and the entrance. Keep the wire's far endpoint fixed.
@@ -170,7 +173,7 @@ import {prepareQuay17} from './quaySite17.js'
 export {ground,datum}
 export function pairs(f){let a=[];for(let i=0;i<f.length;i+=2)a.push([f[i],f[i+1]]);return a}
 // Wall colliders alone cannot reject a teleport into the middle of a polygon.
-const buildingGrid=new Map()
+export const buildingGrid=new Map()
 for(const [id,x,z,f] of data.buildings){
  if(pumpLots.includes(id)||id===398033592)continue
  let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity
@@ -369,8 +372,8 @@ export function dropOff(to){
  if(to.promenade||inCarsija(to.x,to.z))return to.z<120?{x:-32,z:15}:{x:-98,z:224}
  return to
 }
-export function route(from,to,driving=true,main=false){
- const accept=r=>!driving||r[6]!==4&&(!main||r[6]>=2)
+export function route(from,to,driving=true,main=false,walkLink){
+ const accept=r=>driving?r[6]!==4&&(!main||r[6]>=2):!walkLink||walkLink(r)
  const goal=driving?dropOff(to):to
  const a=nearest(from.x,from.z,accept),b=nearest(goal.x,goal.z,accept)
  if(a.r===b.r)return [from,a,b,to]

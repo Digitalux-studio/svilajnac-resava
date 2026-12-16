@@ -6,7 +6,7 @@ export const local16=(X,Z)=>[(X-x)*C+(Z-z)*S,(Z-z)*C-(X-x)*S]
 const P=campusPoint16
 export const courtGate16=P(0,-29.38)
 export const gate16=[-216.23,409.75],turn16=[-239.16,436.86]
-export const north16=[gate16,[-186.54,374.63],[-174.9,365.56],[-165.72,364.54]]
+export const north16=[]
 export const fork16=[[-182.23,382.74],[-184.47,385.39],[-191.54,393.6],[-218.29,424.63],[-232.58,442.51]]
 export const main16=[P(0,-1.22),P(0,-8),P(0,-20.72),P(0,-23.6),courtGate16]
 export const exit16=[main16[2],gate16]
@@ -30,7 +30,11 @@ export function prepareCampus16(data){
  const path=id=>data.roads.find(r=>r[5]===id)[3]
  path(1523986231).splice(2,0,...main16[2])
  path(1523986232).splice(2,0,...courtGate16)
- path(1473738958).splice(6,0,...shore16[2])
+ const avenue=path(1473738958)
+ avenue.splice(6,0,...shore16[2])
+ // Share the prepared path from the school gate to the actual deck.
+ north16.length=0
+ for(let i=4;i<avenue.length;i+=2)north16.push([avenue[i],avenue[i+1]])
  const extra=(n,width,pts)=>data.roads.push(['',width,4,pts.flat(),false,-160000-n])
  extra(1,4.9,main16)
  extra(2,2.8,side16)

@@ -1,5 +1,6 @@
 import {yard} from './yard.js'
-import {nearest,ground} from './layout.js'
+import {moravaRail27} from './morava27.js'
+import {data,overhead,nearest,ground} from './layout.js'
 import {dressFurniture,finish11 as F} from './yard11.js'
 import {arch,archHeight,breezeBlock,concreteScreen,footing,forged,garden,planted} from './frontage19.js'
 import {bow20,cue20,fan20,inset20,piers20,plaster20,rail20,screen20,stone20,tone20} from './fence20.js'
@@ -553,6 +554,26 @@ function shelter(b,g,e,d,name){
     panel(s,.586,1.06,U.town)
   }
 }
+// Each span follows its posts in the map, sometimes with the previous
+// span between them. Match by position as well, since adjacent spans
+// are drawn in different tiles and their local X axes can be reversed.
+function wirePole(o,end){
+  const x=o.x+end*.5*o.w*cos(o.a),z=o.z-end*.5*o.w*sin(o.a)
+  for(let j=1;j<=3;j++){
+    const p=data.props[o.seed-j]
+    if(p?.[3]==='pole'&&(x-p[0])**2+(z-p[1])**2<.25**2)return p
+  }
+}
+function lowerArm(o){
+  // At a transition a pole can inherit the simpler of two span types.
+  for(let j=1;j<=3;j++){
+    const seed=o.seed+j,w=data.props[seed]
+    if(w?.[3]!=='wire'||overhead[seed]?.[0]!==3)continue
+    const span={x:w[0],z:w[1],a:w[2],w:w[4],seed}
+    if(wirePole(span,-1)===data.props[o.seed]||wirePole(span,1)===data.props[o.seed])return true
+  }
+  return false
+}
 function utilityPole(b,d,e,o){
   if(o.arm){
    const s=o.arm
@@ -563,12 +584,19 @@ function utilityPole(b,d,e,o){
   }
   if(o.lines===3){
    b.box(0,5.065,0,.12,.097,.586,iron,U.zinc)
-   for(let z of [-.208,.208])b.post(0,z,5.085,5.249,.052,gun,U.paint,6)
+   for(let z of [-.208,.208])b.post(0,z,5.085,5.249,.052,gun,U.paint,d?6:3)
   }
   b.post(0,0,-.245,6.551,.144,0xdad7cd,U.concrete,d===2?10:5,.094,true)
   b.box(0,5.757,0,.119,.119,.942,gun,U.zinc)
-  if(!d)return
   for(let s of [-1,1]){
+    // The far tile can meet a medium-detail span. Two crossed, double-
+    // sided triangles keep that tiny contact visible from both roads.
+    if(!d){
+      const z=s*.338,foot=[0,5.77,z]
+      b.face(foot,[-.044,6.056,z],[.044,6.056,z],null,iron,U.paint)
+      b.face(foot,[0,6.056,z-.044],[0,6.056,z+.044],null,iron,U.paint)
+      continue
+    }
     b.post(0,s*.338,5.77,6.056,.044,iron,U.paint,6)
     b.tube([0,5.41,0],[0,5.734,s*.396],.024,steelTone,U.zinc,4)
     if(d===2){
@@ -589,16 +617,31 @@ function utilityPole(b,d,e,o){
     }
   }
 }
-function wire(b,d,w,n=2){
+function wire(b,d,o){
+  const {w,lines:n=2}=o
   if(!d||w<.31)return
   const count=d===2?min(20,max(4,ceil(w/3.1))):4
   const sag=min(1.02,.03*w)
+  const sn=sin(o.a),cs=cos(o.a),base=ground(o.x,o.z)
+  function anchor(end){
+    const p=wirePole(o,end)
+    const x=p?p[0]-o.x:end*w*.5*cs,z=p?p[1]-o.z:-end*w*.5*sn
+    const yaw=p?p[2]-o.a:0,side=cos(yaw)<0?-1:1
+    const y=ground(o.x+x,o.z+z)-base
+    return v=>[x*cs-z*sn+side*v*sin(yaw),y+(abs(v)<.3?5.22:6.032),x*sn+z*cs+side*v*cos(yaw)]
+  }
+  const left=anchor(-1),right=anchor(1)
   for(let z of n===3?[-.338,.338,-.208,.208]:n<=1?[.338]:[-.338,.338]){
-    const P=t=>[w*(t-.5),(abs(z)<.3?5.22:6.032)-sag*4*t*(1-t),z]
+    const start=left(z),end=right(z)
+    const P=t=>{
+      const v=blend(start,end,t)
+      v[1]-=sag*4*t*(1-t)
+      return v
+    }
     if(d===2)b.pipe(sample(count,P),.013,ink,U.solid,3)
     else for(let i=0;i<count;i++){
       const a=P(i/count),q=P((i+1)/count)
-      b.face(a,q,[q[0],q[1]+.034,z+.017],[a[0],a[1]+.034,z+.017],ink)
+      b.face(a,q,[q[0],q[1]+.034,q[2]+.017],[a[0],a[1]+.034,a[2]+.017],ink)
     }
   }
 }
@@ -961,8 +1004,8 @@ function prototype(o,d){
     case 'pole':utilityPole(b,d,e,o);break
     case 'wall':boundary(b,d,w,o.name==='plava',seed,false,o.railStyle);break
     case 'bollard':bollard(b,d);break
-    case 'rail':bridgeRail(b,d,w,o.name==='Resava');break
-    case 'wire':wire(b,d,w,o.lines);break
+    case 'rail':if(!moravaRail27(o))bridgeRail(b,d,w,o.name==='Resava');break
+    case 'wire':wire(b,d,o);break
   }
   return [b,g,e]
 }
@@ -1000,6 +1043,7 @@ export function createFurniture(){
       if(!o||!Number.isFinite(o.x)||!Number.isFinite(o.z))continue
       if(!d&&!distant.has(o.k))continue
       if(o.k==='canopy')continue
+      if(o.k==='pole'&&o.lines!==3&&lowerArm(o))o={...o,lines:3}
       if(o.k==='direction'){
         const replacement=approaches.get(o.x+','+o.z)
         if(replacement){

@@ -1,7 +1,8 @@
 import {arenaLobby} from './arenaLobby.js'
-import {createMatch,field,kits,sides,canEquip,letter} from './arenaRules.js'
+import {createMatch,field,kits,sides,canEquip,letter,driveBudget} from './arenaRules.js'
 import {droneSpace} from './droneSpace.js'
-import {aimRay,sceneImpact,span} from './combatPulse.js'
+import {aimRay,sceneImpact,span,cellCost} from './combatPulse.js'
+import {ORION,syncOrbs} from './orion27.js'
 import {createStructures} from './destruction26.js'
 import {park} from './drive5.js'
 
@@ -16,6 +17,7 @@ function valid(m,s){
    [null,-1,0,1].includes(m.winner)&&Array.isArray(m.kills)&&m.kills.length===2&&m.kills.every(Number.isInteger)&&
    shape(m.p,30,17)&&m.p.every(v=>Number.isInteger(v[0])&&v[0]>=0&&v[0]<60&&Number.isInteger(v[9])&&kits[v[9]]&&[0,1].includes(v[14])&&Math.abs(v[1])+Math.abs(v[2])<10000)&&
    shape(m.d,20,5)&&shape(m.z,s.zones.length,4)&&m.z.every(z=>[0,1].includes(z[0]))&&
+   (!m.orbs||m.orbs.length<=60&&shape(m.orbs,m.orbs.length,8)&&m.orbs.every(v=>[0,1].includes(v[1])))&&
    shape(m.c,s.fleet.length,5)&&Array.isArray(m.fx)&&m.fx.length<=48&&shape(m.fx,m.fx.length,7)&&m.fx.every(v=>[0,1].includes(v[0]))
 }
 function relocate(g,x,z,yaw){
@@ -69,7 +71,7 @@ export function arena({g,start,solo,notice,paused}){
  }
  function send(){
    if(!s.life||g.finished||!g.hp)return
-   const p=g.p,c=g.driving,i=g.cars.indexOf(c)
+   const p=g.p,i=g.cars.indexOf(g.driving)
    const active=!paused()&&!document.hidden
    const hold=!!(active&&s.authority&&(g.held.fire||g.held.KeyQ))
    let fire=lastShot
@@ -80,8 +82,15 @@ export function arena({g,start,solo,notice,paused}){
    if(!g.reload)s.reloadSent=false
    const m={t:'move',life:s.life,x:fixed(p.x),z:fixed(p.z),y:fixed(p.y),a:fixed(p.angle),
      c:i,k:chosen??s.kit,active,fire,hold,reload}
-   if(c&&c.damageAt>=0&&s.impactAt!==c.damageAt){
-     s.impactAt=c.damageAt;m.impact=max(0,c.damage-(s.fleet[i].damage||0))
+   if(s.repairCity||s.structures?.missing)m.repairCity=true
+   // A driver can step out between a collision and this 20 Hz send.
+   // Send the final contact with the release, never on the next entry.
+   for(let j=0;j<g.cars.length;j++){
+     const car=g.cars[j],hit=car.collision27
+     if(!hit)continue
+     if(j===i)Object.assign(m,hit)
+     else if(i<0)Object.assign(m,hit,{exitCar:j})
+     car.collision27=null
    }
    lastShot=null
    if(match)match.input(0,m)
@@ -104,7 +113,7 @@ export function arena({g,start,solo,notice,paused}){
  }
  function publish(){
    const m=match.snapshot()
-   lobby.broadcast(m)
+   lobby.broadcast(m,match.structures.snapshot)
    consume(m)
  }
  function receive(id,m){
@@ -118,9 +127,14 @@ export function arena({g,start,solo,notice,paused}){
    heard=performance.now();s.seq=m.seq;s.left=m.left;s.kills=m.kills;s.waiting=false
    const first=!s.life
    if(Array.isArray(m.props)){
-     const structures=s.structures??createStructures()
-     if(structures.restore(m.props))s.structures=structures
-   }
+     if(!s.structures){
+       s.structures=createStructures()
+       s.air=s.air.withDamage(s.structures)
+     }
+     // Rebuild earlier damage silently when joining an active room.
+     s.repairCity=!s.structures.restore(m.props,first||!!s.repairCity)
+     if(!s.repairCity)g.syncStructures(s.structures)
+   }else s.repairCity=true
    for(const z of s.zones){
      const [owner,progress,both,hp]=m.z[z.id]
      if(owner!==z.owner){
@@ -131,7 +145,7 @@ export function arena({g,start,solo,notice,paused}){
    }
    for(const [i,d] of g.foes.entries()){
      const [x,z,y,life,cycle]=m.d[i]
-     if(!life&&d.life)g.emit('burst',d)
+     if(!first&&!life&&d.life)g.emit('burst',d)
      if(life<d.life)d.burn=.15
      if(d.cycle!==cycle)s.air.place(d,x,z)
      Object.assign(d,{tx:x,tz:z,y,life,cycle})
@@ -143,7 +157,7 @@ export function arena({g,start,solo,notice,paused}){
      if(!u){u={id,team,x,z};s.remote.set(id,u)}
      const speed=min(9,hypot(x-u.x,z-u.z)*8)
      if(u.life!==life||distance(u,{x,z})>9){u.x=x;u.z=z}
-     Object.assign(u,{tx:x,tz:z,yaw,hp,shield,kit,immune,speed,life,flash,driving:car>=0})
+     Object.assign(u,{tx:x,tz:z,y:1.28+(s.structures?.lift(x,z)||0),yaw,hp,shield,kit,immune,speed,life,flash,driving:car>=0})
      s.units.push(u)
    }
    s.targets=s.units.concat(g.foes)
@@ -152,19 +166,28 @@ export function arena({g,start,solo,notice,paused}){
    hud.classList.toggle('fallen23',!hp)
    if(s.life!==life){
      relocate(g,x,z,yaw);g.charge=12;g.cool=g.reload=0;g.tap=false
-     s.life=life;s.fired=0;s.pressed=false;chosen=null;lastShot=null
+     s.life=life;s.fired=0;s.pressed=false;s.mismatch=null;chosen=null;lastShot=null
      if(!first)notice('Ponovo u igri  ·  Štit je obnovljen')
    }else if(!hp&&g.hp){
-     relocate(g,x,z,yaw);g.emit('burst',g.p)
+     s.mismatch=null;relocate(g,x,z,yaw);g.emit('burst',g.p)
    }else if(hp){
      // Short grace period for a seat request in flight. Repair a denied claim
      // or a stale movement estimate without rewinding every normal network step.
      const local=g.cars.indexOf(g.driving)
-     if(local!==car||distance(g.p,{x,z})>(car<0?6:25)||car<0&&s.structures?.blocked(g.p.x,g.p.z,0)){
-       s.mismatch??=heard
-       if(heard-s.mismatch>470){
+     // Allow for centimetre rounding at the room's travel limit. A seat
+     // change gets its own grace period even after a stalled position.
+     if(local!==car||distance(g.p,{x,z})>(car<0?6:driveBudget-.01)||car<0&&s.structures?.blocked(g.p.x,g.p.z,0)){
+       if(!s.mismatch||s.mismatch.local!==local||s.mismatch.car!==car)s.mismatch={local,car,at:heard}
+       if(heard-s.mismatch.at>470){
          relocate(g,x,z,yaw)
-         if(car>=0&&g.cars[car])g.enter(g.cars[car])
+         // Enter copies the vehicle pose to the player. Restore both the
+         // vehicle and its collider first or stale prediction wins forever.
+         const c=g.cars[car],row=m.c[car]
+         if(c&&row?.[3]===s.id&&row[4]<1){
+           if(local!==car)park(c)
+           c.x=row[0];c.z=row[1];c.angle=row[2];c.collision27=null
+           g.place(c);g.enter(c)
+         }
          s.mismatch=null
        }
      }else s.mismatch=null
@@ -192,13 +215,15 @@ export function arena({g,start,solo,notice,paused}){
        if(f.driver!==driver)park(c)
        c.angle=a;c.x=x;c.z=z;g.place(c)
      }
-     if(damage!==f.damage||c!==g.driving&&c.damage!==damage){c.damage=damage;c.dents=dents.length?dents:null}
+     if(!first&&damage>=1&&f.damage<1&&distance(g.p,c)<95)g.emit('burst',{x,y:1,z})
+     if(damage!==f.damage||c.damage!==damage){c.damage=damage;c.dents=dents.length?dents:null}
      Object.assign(f,{driver,damage,x,z,a})
    }
+   syncOrbs(s,m.orbs)
    for(const [team,x0,y0,z0,x1,y1,z1,tool,kind] of m.fx){
      const a={x:x0,y:y0,z:z0},b={x:x1,y:y1,z:z1}
-     if(s.bolts.length<56)s.bolts.push({team,a,b,t:.133})
-     if(tool===5)g.emit('burst',b)
+     if(tool!==ORION&&s.bolts.length<56)s.bolts.push({team,a,b,t:.133})
+     if(tool===5||tool===ORION)g.emit('burst',b)
      if(kind!==-1||!kits[tool]||distance(g.p,a)>90)continue
      const len=hypot(x1-x0,y1-y0,z1-z0)
      if(!len||len>=span(tool)-.02)continue
@@ -250,6 +275,9 @@ export function arena({g,start,solo,notice,paused}){
  }
  function tick(dt,pulse){
    const f=1-Math.exp(-dt*19)
+   if(s.orbs)for(const a of s.orbs){
+     a.x+=(a.tx-a.x)*f;a.y+=(a.ty-a.y)*f;a.z+=(a.tz-a.z)*f
+   }
    for(let i=0;i<s.fleet.length;i++){
      const to=s.fleet[i],c=g.cars[i]
      if(to.driver<0||to.driver===s.id||c===g.driving)continue
@@ -279,7 +307,9 @@ export function arena({g,start,solo,notice,paused}){
    if(!pulse||g.cool>0||g.reload||lastShot)return
    lastShot=direction()
    g.kick=1;g.cool=kits[s.kit][1];g.fired++;g.play('pulse')
-   if(!--g.charge)g.load()
+   const cost=cellCost(s.kit)
+   g.charge=max(0,g.charge-cost)
+   if(g.charge<cost)g.load()
    send()
  }
  return lobby
@@ -290,7 +320,7 @@ export function onlineHUD(s,word,touch){
  word('stage',team+'  ·  '+stamp(s.left)+'  ·  Zone '+(s.count||''))
  word('task',s.waiting?'Povezivanje…':s.dead?'Povratak za '+s.dead+' s':z?title(z):goal?title(goal):'Sve zone')
  const action=z?.contested?'Sporna zona':z?.progress?(z.owner===s.team?'Odbrani ':'Preuzimanje ')+round(z.progress*100)+'%':
-    z&&!z.hp?'Relej van mreže':s.base?(touch?'V menja opremu':'1–6 oprema'):goal?sides[goal.owner]:''
+    z&&!z.hp?'Relej van mreže':s.base?(touch?'V menja opremu':'1–7 oprema'):goal?sides[goal.owner]:''
  word('sub',s.dead?'Isključenja  '+s.kills.join(' – '):kits[s.kit][0]+'  ·  '+action)
  word('arenaReturn',s.dead?'Povratak za '+s.dead+' s':'')
  word('score','◈ '+s.shield+'  ·  '+(s.killsMe||0)+' / '+(s.deaths||0))

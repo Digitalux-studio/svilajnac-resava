@@ -58,7 +58,10 @@ export function* drapeSteps(pos,kind,index,stamps){
        // The short descent into the school junction needs a finer drape,
        // especially under the new tiles. Restrict it to the local topography.
        const junction=x>-241&&x<-186&&z>437&&z<487
-       const fine=junction?(kind[loop[0]]===3||kind[loop[0]]===2?1:2):park?(x<-155&&x>-188&&z>492&&z<520?1:2):nearWater?(!h?4:2):hill?4:campus?8:step
+       // The far end of Aleja crosses the bend down from the school terrace.
+       // Only the tightest part of that bend needs the 2 m cuts.
+       const approach=x>-288&&x<-249&&z>460&&z<497
+       const fine=approach?(x>-272&&x<-260&&z>479&&z<485?2:4):junction?(kind[loop[0]]===3||kind[loop[0]]===2?1:2):park?(x<-155&&x>-188&&z>492&&z<520?1:2):nearWater?(!h?4:2):hill?4:campus?8:step
        if(fine<step){cut(loop,0,depth,Math.max(fine,step/4));return}
      }
    }
